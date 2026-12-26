@@ -78,17 +78,22 @@ jobs:
           tar -xzf "$RUNNER_TEMP/uv.tgz" -C "$RUNNER_TEMP" --strip-components=1
           "$RUNNER_TEMP/uv" build --wheel
 
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
+        with:
+          toolchain: "1.94.1"
+          components: "rustfmt, clippy"
+          targets: "wasm32-unknown-unknown"
+
       - name: Check the ADB library
         working-directory: apps/shared-adb-lib
         run: cargo check --jobs 2
 
-      - name: Check and test Rust crates (lusor-format, lusor-drivers, lusor-cli)
+      - name: Check and test Rust crates
         working-directory: crates
         run: |
           cargo fmt --all -- --check
           cargo clippy --workspace --all-targets --jobs 2 -- -D warnings
           cargo test --workspace --jobs 2
-          rustup target add wasm32-unknown-unknown
           cargo check -p lusor-format --target wasm32-unknown-unknown --jobs 2
 
       - name: Build the Android engine DEX

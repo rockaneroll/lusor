@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["lusor-format", "lusor-drivers", "lusor-cli", "lusor-ios-runner", "lusor-ios-native", "phone-cli"]
+members = ["lusor-format", "lusor-drivers", "lusor-cli", "lusor-ios-runner", "lusor-ios-native"]
 
 [workspace.package]
 edition = "2021"
