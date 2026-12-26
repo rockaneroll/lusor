@@ -10,7 +10,7 @@ bundle_id: com.reddit.Reddit
 # Reddit
 
 ## Opening
-- Open it with `device_openApp({app: "com.reddit.frontpage"})` on Android or `device_openApp({app: "com.reddit.Reddit"})` on iPhone.
+- Open it with `phone_open({app: "com.reddit.frontpage"})` on Android or `phone_open({app: "com.reddit.Reddit"})` on iPhone.
 
 ## Signed out, there is no way in
 When no one is signed in, Reddit opens on a full screen welcome page headed "The most real place on the internet" with only two buttons: "Get Started" and "I already have an account". There is no guest, skip or browse option, and Back on Android leaves the app.

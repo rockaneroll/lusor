@@ -10,7 +10,7 @@ author: NikhilRaikwar
 # Perplexity
 
 ## Opening
-- Open it with `device_openApp({app: "ai.perplexity.app.android"})`.
+- Open it with `phone_open({app: "ai.perplexity.app.android"})`.
 
 ## Home
 - The top bar holds Library (top left), Incognito Mode (top right) and Discover (top right).

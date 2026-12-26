@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import LusorClient, { Lusor, LusorEnvironment, LusorError, LusorTimeoutError, type ListedDevice } from "@lusor/sdk";
 import { version } from "../package.json";
+import { adbNotReady, parseAdbDevices, type AdbDevice } from "../../local/src/adb-devices.js";
 import {
   checkRexWatchAvailable,
   emitRexStatus,
@@ -19,8 +20,8 @@ const USAGE = `lusor ${version}: run Lusor's phone agent, scrapes and crawls on 
 
 Usage:
   lusor devices [--wda-url <url>] [--cloud]
-  lusor run "<task>" [--device <id>] [--wda-url <url>] [--read <mode>] [--lang <en|ko>] [--record] [--watch]
-            [--model <provider/model>] [--artifacts <dir>] [--cloud]
+  lusor run "<task>" [--device <id>] [--wda-url <url>] [--read <mode>] [--lang <en|ko>] [--skill <path>]
+            [--record] [--watch] [--model <provider/model>] [--artifacts <dir>] [--cloud]
   lusor scrape <app://address> [--device <id>] [--wda-url <url>] [--formats <list>] [--read <mode>] [--lang <en|ko>]
                [--max-screens <n>] [--record] [--watch] [--model <provider/model>] [--artifacts <dir>] [--cloud]
   lusor scrape <app://tiktok|instagram/reels|youtube/shorts> --formats video [--max-seconds <n>] [--prompt <text>]
@@ -66,7 +67,9 @@ transcripts. --prompt asks each video a question. An iPhone clip carries the app
 ReplayKit Broadcast sends it; an Android clip is video only.
 --lang, --model, --artifacts, --wda-url, --record, --max-seconds, --prompt, --video-prompt and run's --read
 apply to local runs. --lang en or --lang ko selects the active skill language for local runs without
-modifying your shell environment.
+modifying your shell environment. --skill <path> loads a local app skill for a local run, next to the
+built-in ones: a skill folder or its SKILL.md. Repeat it for more skills. A local skill replaces a built-in
+skill of the same name. A path with no skill for the phone, or with a SKILL.md that cannot be loaded, is refused.
 
 interact works on a screen turn by turn. --direct runs phone actions in order with no model, given as
 JSON: one action or a list, such as '[{"type":"state"},{"type":"tap","ref":"e0","seq":1},{"type":"screenshot"}]'.
@@ -76,11 +79,14 @@ state returns a monotonic seq and generational element refs (e0, e1, ...) with e
 {ref, seq?, text, clear?} or {selector, text, clear?}. When a ref is stale or the
 screen changed between turns, that action does not tap or type, though earlier actions in a direct list may
 already have run. The turn's error starts with stale_ref:, and output carries code "stale_ref", expectedSeq,
-currentSeq, and the fresh screen. --code runs a script that uses page with
-no model, supporting page.snapshot(), page.getByRef(ref, seq?), page.tap({ref, seq?}),
-page.fill({ref, seq?}, value), and declarative locators like page.getByText("General").tap().
+currentSeq, and the fresh screen. --code runs a script that uses phone with
+no model, supporting phone.snapshot(opts?), phone.screenshot(), phone.tap(target, opts?),
+phone.longTap(target, opts?), phone.type(target, text, opts?), phone.press(key, target?, opts?),
+phone.back(), phone.home(), phone.scroll(direction), phone.swipe(from, to), phone.open(target, opts?),
+phone.wait(msOrTarget, opts?), phone.text(target), phone.visible(target), and phone.count(target),
+where target is "e0", {ref, seq?}, {text|desc|id|res, index?}, {describe}, or {x, y}.
 --code-file <path> reads that script from a UTF-8 file, or from stdin when <path> is -, avoiding shell
-quoting issues and Windows .cmd newline truncation for multi-line scripts. page.snapshot() returns
+quoting issues and Windows .cmd newline truncation for multi-line scripts. phone.snapshot() returns
 {seq, app, title, elements} where each element uses {ref, type, text, desc, res, box} (type, box, and
 res versus class, frame, and id in direct state). --prompt has the agent do the steps. An address opens
 first, and --fresh-launch stops its app before. A --code, --code-file or --prompt turn needs an address
@@ -133,6 +139,7 @@ const FLAGS = {
   formats: { type: "string" },
   read: { type: "string" },
   lang: { type: "string" },
+  skill: { type: "string" },
   "max-screens": { type: "string" },
   limit: { type: "string" },
   "max-depth": { type: "string" },
@@ -211,17 +218,14 @@ async function runLocally(argv: string[], command: string): Promise<number> {
   return main(argv);
 }
 
-function adbDevices(): Promise<{ serial: string; state: string }[]> {
+function adbDevices(): Promise<AdbDevice[]> {
   return new Promise((resolve, reject) => {
     execFile("adb", ["devices"], { timeout: 15_000 }, (error, stdout, stderr) => {
       if (error) {
         reject(new Refusal("device_route_unavailable", `adb devices could not run: ${(stderr || error.message).trim()}`));
         return;
       }
-      resolve(stdout.split("\n").flatMap((line) => {
-        const [serial, state] = line.trim().split(/\s+/);
-        return serial && state && serial !== "List" && !serial.startsWith("*") ? [{ serial, state }] : [];
-      }));
+      resolve(parseAdbDevices(stdout));
     });
   });
 }
@@ -231,7 +235,7 @@ async function chooseSerial(named: string | undefined): Promise<string> {
   if (named) {
     const found = attached.find((d) => d.serial === named);
     if (!found) throw new Refusal("device_route_unavailable", `no device ${named} is attached over adb; lusor devices lists them`);
-    if (found.state !== "device") throw new Refusal("device_route_unavailable", `device ${named} is ${found.state}; allow USB debugging on it and try again`);
+    if (found.state !== "device") throw new Refusal("device_route_unavailable", adbNotReady(found));
     return named;
   }
   const ready = attached.filter((d) => d.state === "device");

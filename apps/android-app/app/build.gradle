@@ -1,0 +1,73 @@
+plugins {
+    id 'com.android.application'
+}
+
+def generatedEngineAssets = layout.buildDirectory.dir('generated/engineAssets')
+def generatedNoticeAssets = layout.buildDirectory.dir('generated/noticeAssets')
+
+android {
+    namespace 'ai.lusor.local'
+    compileSdk 34
+    buildToolsVersion '34.0.0'
+
+    defaultConfig {
+        applicationId 'ai.lusor.local'
+        // Wireless Debugging pairing uses SSLSockets.exportKeyingMaterial (API 31+).
+        minSdk 31
+        targetSdk 34
+        versionCode 1
+        versionName '0.1.0'
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+    }
+
+    buildFeatures {
+        buildConfig true
+        aidl true
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    sourceSets {
+        main.assets.srcDir generatedEngineAssets
+        main.assets.srcDir generatedNoticeAssets
+        main.java.srcDir '../../android-engine/src'
+    }
+
+    androidResources {
+        noCompress 'dex'
+    }
+}
+
+def buildEngineDex = tasks.register('buildEngineDex', Exec) {
+    def engineSrc = fileTree('../../android-engine/src') { include '**/*.java' }
+    def engineLocal = fileTree('../../android-engine/local') { include '**/*.java' }
+    inputs.files(engineSrc, engineLocal)
+    inputs.file('../../android-engine/build.sh')
+    inputs.file('../scripts/build-engine-dex.sh')
+    outputs.dir(generatedEngineAssets)
+    commandLine 'bash', file('../scripts/build-engine-dex.sh').absolutePath,
+            android.sdkDirectory.absolutePath, generatedEngineAssets.get().asFile.absolutePath
+}
+
+def copyThirdPartyNotices = tasks.register('copyThirdPartyNotices', Copy) {
+    from file('../THIRD_PARTY_NOTICES.txt')
+    into generatedNoticeAssets
+}
+
+tasks.named('preBuild') {
+    dependsOn buildEngineDex
+    dependsOn copyThirdPartyNotices
+}
+
+dependencies {
+    implementation 'dev.rikka.shizuku:api:13.1.5'
+    implementation 'dev.rikka.shizuku:provider:13.1.5'
+}

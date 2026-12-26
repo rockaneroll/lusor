@@ -45,7 +45,7 @@ The package adds these tools:
 | `lusor_crawl` | Starts at one screen and reads each page its rows and tabs open, within a page limit and a depth. See [Crawl](/core/crawl). |
 | `lusor_search` | Searches video apps on a phone and reads each video it finds. |
 | `lusor_agent` | Runs the Lusor phone agent on a task in plain words. It also checks a task, answers its question or stops it. |
-| `lusor_interact` | Works on one screen turn by turn, with a prompt, a `page` script (`page.snapshot()`, `page.getByRef()`, `page.tap()`, `page.longTap()`, `page.fill()`, and `page.getBy*` locators), or exact `direct` actions (`state` with monotonic `seq` and generational `e0`, `e1`, ... refs, `tap` and `fill` by ref or 0-based selector, swipes, typing and screenshots). See [Interact](/interact). |
+| `lusor_interact` | Works on one screen turn by turn, with a prompt, a flat `phone.*` script (`phone.snapshot()`, `phone.tap()`, `phone.longTap()`, `phone.type()`, `phone.press()`, `phone.open()`, `phone.wait()`, `phone.text()`, `phone.visible()`, `phone.count()`), or exact `direct` actions (`state` with monotonic `seq` and generational `e0`, `e1`, ... refs, `tap` and `fill` by ref or 0-based selector, swipes, typing, and screenshots). See [Interact](/interact). |
 | `lusor_account` | Shows the plan and the credits left, gives the steps to connect your own phone, lists and installs catalog apps on a Lusor Phone, and adds, removes or wipes a Lusor Phone. |
 
 The package includes the `lusor-phone` skill. It tells Pi which tool fits a job, how `app://` addresses work, how to use snapshot refs and recover from `stale_ref` using the fresh `screen` in `output`, and how to wait on a running task without starting it twice. When `screen` is absent or too large to inline, the `lusor_interact` tool response instructs Pi to run a fresh `state` call before retrying. The skill also has Pi ask you before it taps a button that buys, deletes, or signs out.
@@ -121,7 +121,7 @@ Install `@lusor/pi-phone-use` when you want the bundled `lusor-phone` skill, 8 h
 
 ### What hardware does `mode: "local"` need in Pi?
 
-Local Android control needs no Mac and no Lusor account, and connects over Wi-Fi `adb connect`, Wireless Debugging, USB `adb`, or Android Emulators. Local iPhone control requires a Mac running the Xcode WebDriverAgent runner (`--wda-url`, USB `iproxy`, or iOS Simulator); for computer-free iPhone pairing on iOS 27, use the [Lusor iPhone TestFlight beta](/help/install-the-iphone-app) with a Lusor account, or add a Cloud Android Lusor Phone ($40/month).
+Local Android control needs no Mac and no Lusor account, and connects over Wi-Fi `adb connect`, Wireless Debugging, USB `adb`, or Android Emulators. Local iPhone control requires a Mac running the Xcode WebDriverAgent runner (`--wda-url`, USB `iproxy`, or iOS Simulator); for no-Mac iPhone pairing in Lusor Cloud, use [Lusor AI](/help/install-the-iphone-app) (TestFlight beta) over Wi-Fi with no computer on iOS 27+, or over Wi-Fi with a one-time Chrome or Edge USB pair on iOS 26 (iOS 26.4+; Wi-Fi only for now), or add a Cloud Android Lusor Phone ($40/month).
 
 ### Are Pi phone sessions recorded automatically?
 

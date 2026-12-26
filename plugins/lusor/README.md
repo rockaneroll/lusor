@@ -16,7 +16,7 @@ Every tool name starts with `lusor_`.
 | `lusor_search` | Search TikTok, Instagram, or YouTube on a phone and watch the video results. |
 | `lusor_map` | List the `app://` screens Lusor already knows for an app without opening it. |
 | `lusor_crawl`, `lusor_check_crawl_status` | Walk an app's tabs and rows, return every page as Markdown, and poll progress or skipped rows. |
-| `lusor_interact`, `lusor_interact_stop` | Open an `app://` screen or continue an open session with a prompt, JavaScript (`page.snapshot()`, `fill`, `tap`, `scroll`), or direct actions (`{ ref, seq }`, `fill`, `setClipboard`, `openUrl`), then close it. |
+| `lusor_interact`, `lusor_interact_stop` | Open an `app://` screen or continue an open session with a prompt, JavaScript (`phone.snapshot()`, `phone.tap()`, `phone.type()`, `phone.scroll()`), or direct actions (`{ ref, seq }`, `fill`, `setClipboard`, `openUrl`), then close it. |
 | `lusor_list_phones`, `lusor_get_phone` | See your phones, whether each is online, and whether it is busy. |
 | `lusor_check_connection` | Check read-only connection status (ready, busy, offline, paused, setting up) and separate API-verified checks from manual on-phone checks without starting pairing or tasks. |
 | `lusor_connect_phone` | Show the steps to pair your own iPhone or Android for the first time and report when it is connected. |
@@ -31,7 +31,7 @@ That is the full 19-tool set when you sign in with OAuth. With an API key instea
 The plugin ships six slash commands and eight portable workflow skills (usable together or individually). Slash commands are client-dependent and appear only in clients that support plugin slash commands; plain-language requests work in every client with the shared skills:
 
 - Commands: `/lusor:setup`, `/lusor:agent`, `/lusor:scrape`, `/lusor:map`, `/lusor:crawl`, `/lusor:interact`.
-- Skills: `lusor` (core tool router and capability discovery), `phone-setup` (connection diagnosis and iPhone or Android pairing), `phone-fleet` (multi-phone selection, queues, lifecycle, and free app installs), `phone-app-data` (scrape, search, map, filtered crawl, interact, and grounded extraction), `phone-tasks` (autonomous phone agent runs, recovery, and human approval), `phone-controls` (screen inspection, direct actions, and watch-only live view handoffs), and `phone-secure-references` (scoped saved-login references and workspace resource handoffs).
+- Skills: `lusor` (core tool router and capability discovery), `phone-setup` (connection diagnosis and iPhone or Android pairing), `phone-account` (entitlements, plan limits, and billing boundaries), `phone-fleet` (multi-phone selection, queues, lifecycle, and free app installs), `phone-app-data` (scrape, search, map, filtered crawl, interact, and grounded extraction), `phone-tasks` (autonomous phone agent runs, recovery, and human approval), `phone-controls` (screen inspection, direct actions, and watch-only live view handoffs), and `phone-secure-references` (scoped saved-login references and workspace resource handoffs).
 
 ## Install
 

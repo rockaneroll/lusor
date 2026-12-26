@@ -10,7 +10,7 @@ bundle_id: com.tinyspeck.chatlyio
 # Slack
 
 ## Opening
-- Open it with `device_openApp({app: "com.Slack"})` on Android or `device_openApp({app: "com.tinyspeck.chatlyio"})` on iPhone.
+- Open it with `phone_open({app: "com.Slack"})` on Android or `phone_open({app: "com.tinyspeck.chatlyio"})` on iPhone.
 - Signed out, a splash screen reads "Picture this: a messaging app, but built for work." with two buttons, "Go on…" and "Sign in". Tap "Sign in" to go straight to the sign-in screen.
 - "Go on…" plays a four-panel intro instead. Tap "Skip intro", then Get Started.
 

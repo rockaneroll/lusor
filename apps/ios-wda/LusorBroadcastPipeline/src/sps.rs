@@ -23,7 +23,10 @@ pub fn add_no_reorder_vui(nal: &[u8]) -> Option<Vec<u8>> {
         return None;
     }
     let rbsp = unescape(escaped);
-    let mut r = BitReader { data: &rbsp, pos: 0 };
+    let mut r = BitReader {
+        data: &rbsp,
+        pos: 0,
+    };
 
     let profile_idc = r.bits(8)?;
     r.bits(16)?; // constraint flags + reserved, level_idc

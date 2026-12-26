@@ -41,17 +41,33 @@ token() { cat "$home_dir/token" 2>/dev/null || true; }
 
 pending_env_file=""
 env_file_handed_off=0
+open_tmp=""
+native_reuse_lock_dir=""
 
-cleanup_pending_env_file() {
+release_native_reuse_lock() {
+  if [ -n "$native_reuse_lock_dir" ]; then
+    local lock_dir="$native_reuse_lock_dir"
+    native_reuse_lock_dir=""
+    rm -f "$lock_dir/pid.$$" 2>/dev/null || true
+    rmdir "$lock_dir" 2>/dev/null || true
+  fi
+}
+
+cleanup_pending_resources() {
+  release_native_reuse_lock
   if [ "$env_file_handed_off" != 1 ] && [ -n "$pending_env_file" ]; then
     rm -f "$pending_env_file" 2>/dev/null || true
     pending_env_file=""
   fi
+  if [ -n "$open_tmp" ]; then
+    rm -rf "$open_tmp" 2>/dev/null || true
+    open_tmp=""
+  fi
 }
-trap cleanup_pending_env_file EXIT
-trap 'cleanup_pending_env_file; exit 129' HUP
-trap 'cleanup_pending_env_file; exit 130' INT
-trap 'cleanup_pending_env_file; exit 143' TERM
+trap cleanup_pending_resources EXIT
+trap 'cleanup_pending_resources; exit 129' HUP
+trap 'cleanup_pending_resources; exit 130' INT
+trap 'cleanup_pending_resources; exit 143' TERM
 
 create_env_file() {
   local target_dir="${1:-$home_dir}"
@@ -201,8 +217,57 @@ rex_phone_block_home() {
   ' 2>/dev/null | head -n 1 || true
 }
 
+inspect_native_block() {
+  local rbin="$1" bid="$2" sid="$3" blabel="$4" include_meta="${5:-0}"
+  local st_raw st st_ok title rkey dev route bstatus target
+  st_ok=false
+  st='{}'
+  if st_raw="$(run_rex "$rbin" block call -b "$bid" status '{}' 2>/dev/null)" \
+    && jq -e 'type == "object"' >/dev/null 2>&1 <<<"$st_raw"; then
+    st="$st_raw"
+    if jq -e '(.status | type) == "string" and (.status | length) > 0 and (.status != "unknown") and has("device")' >/dev/null 2>&1 <<<"$st"; then
+      st_ok=true
+    fi
+  fi
+  title="$(jq -r --arg fallback "$blabel" '.title // .label // $fallback' <<<"$st" 2>/dev/null || echo "$blabel")"
+  rkey="$(jq -r 'if (.reuse_key | type) == "string" then .reuse_key else "" end' <<<"$st" 2>/dev/null || true)"
+  dev="$(jq -r 'if (.device | type) == "object" and (.device.key | type) == "string" then .device.key elif (.requested_device | type) == "string" then .requested_device else "" end' <<<"$st" 2>/dev/null || true)"
+  route="$(jq -r 'if (.device | type) == "object" and (.device.route | type) == "string" then .device.route else "" end' <<<"$st" 2>/dev/null || true)"
+  bstatus="$(jq -r 'if (.status | type) == "string" and (.status | length) > 0 then .status else "unknown" end' <<<"$st" 2>/dev/null || echo "unknown")"
+  target=""
+  if [ "$st_ok" = true ]; then
+    target="$(native_status_target "$st")"
+  fi
+  jq -nc \
+    --arg blockId "$bid" \
+    --arg sessionId "$sid" \
+    --arg title "$title" \
+    --arg reuseKey "$rkey" \
+    --arg device "$dev" \
+    --arg route "$route" \
+    --arg target "$target" \
+    --arg status "$bstatus" \
+    --argjson includeMeta "$([ "$include_meta" = 1 ] && echo true || echo false)" \
+    --argjson statusVerified "$st_ok" \
+    '{
+      blockId: $blockId,
+      sessionId: $sessionId,
+      mode: "block",
+      flavor: "ai.lusor.phone",
+      title: $title,
+      visible: true,
+      status: $status,
+      hasControl: true,
+      url: ("rex://ai.lusor.phone/" + (if $device != "" then $device else $status end))
+    } + (if $reuseKey != "" then {reuseKey: $reuseKey} else {} end)
+      + (if $device != "" then {device: $device} else {} end)
+      + (if $route != "" then {route: $route} else {} end)
+      + (if $target != "" then {target: $target} else {} end)
+      + (if $includeMeta then {statusVerified: $statusVerified} else {} end)'
+}
+
 list_native_blocks() {
-  local rbin="${1:-}"
+  local rbin="${1:-}" include_meta="${2:-0}"
   [ -n "$rbin" ] || { echo "[]"; return 0; }
   local sessions_json sids
   sessions_json="$(run_rex "$rbin" ls --json 2>/dev/null || true)"
@@ -217,34 +282,11 @@ list_native_blocks() {
     [ -n "$blocks_json" ] || continue
     while IFS= read -r b; do
       [ -n "$b" ] || continue
-      local bid blabel st title rkey dev bstatus
+      local bid blabel
       bid="$(jq -r '.block_id // empty' <<<"$b")"
       [ -n "$bid" ] || continue
       blabel="$(jq -r '.label // "Phone"' <<<"$b")"
-      st="$(run_rex "$rbin" block call -b "$bid" status '{}' 2>/dev/null || echo '{}')"
-      title="$(jq -r --arg fallback "$blabel" '.title // .label // $fallback' <<<"$st" 2>/dev/null || echo "$blabel")"
-      rkey="$(jq -r '.reuse_key // empty' <<<"$st" 2>/dev/null || true)"
-      dev="$(jq -r '.device.key // .requested_device // empty' <<<"$st" 2>/dev/null || true)"
-      bstatus="$(jq -r '.status // "unknown"' <<<"$st" 2>/dev/null || echo "unknown")"
-      items+=("$(jq -nc \
-        --arg blockId "$bid" \
-        --arg sessionId "$sid" \
-        --arg title "$title" \
-        --arg reuseKey "$rkey" \
-        --arg device "$dev" \
-        --arg status "$bstatus" \
-        '{
-          blockId: $blockId,
-          sessionId: $sessionId,
-          mode: "block",
-          flavor: "ai.lusor.phone",
-          title: $title,
-          visible: true,
-          status: $status,
-          hasControl: true,
-          url: ("rex://ai.lusor.phone/" + (if $device != "" then $device else $status end))
-        } + (if $reuseKey != "" then {reuseKey: $reuseKey} else {} end)
-          + (if $device != "" then {device: $device} else {} end)')")
+      items+=("$(inspect_native_block "$rbin" "$bid" "$sid" "$blabel" "$include_meta")")
     done < <(jq -c '.blocks[]? | select(.flavor == "ai.lusor.phone")' <<<"$blocks_json" 2>/dev/null)
   done <<< "$sids"
   if [ "${#items[@]}" -eq 0 ]; then
@@ -252,6 +294,123 @@ list_native_blocks() {
   else
     printf '%s\n' "${items[@]}" | jq -s '.'
   fi
+}
+
+resolve_native_lock_session() {
+  local rbin="$1" explicit_session="$2" anchor_block="$3"
+  if [ -n "$explicit_session" ]; then
+    printf '%s' "$explicit_session"
+    return 0
+  fi
+  local sid=""
+  if [ -n "$anchor_block" ]; then
+    sid="$(run_rex "$rbin" api call -s "$anchor_block" session.view 2>/dev/null | jq -r '.session_id // empty' 2>/dev/null || true)"
+  fi
+  if [ -z "$sid" ]; then
+    sid="$(run_rex "$rbin" ls --json 2>/dev/null | jq -r '.sessions[0].session_id // empty' 2>/dev/null || true)"
+  fi
+  printf '%s' "${sid:-default}"
+}
+
+acquire_native_reuse_lock() {
+  local base_dir="$1" lock_session="$2" rk="$3"
+  if [ -L "$base_dir" ]; then
+    die "REXPHONE_HOME ($base_dir) must not be a symlink."
+  fi
+  if [ -e "$base_dir" ] && [ ! -d "$base_dir" ]; then
+    die "REXPHONE_HOME ($base_dir) must be a directory."
+  fi
+  if [ -d "$base_dir" ] && [ ! -O "$base_dir" ]; then
+    die "REXPHONE_HOME ($base_dir) must be owned by the current user."
+  fi
+  if [ ! -d "$base_dir" ]; then
+    (umask 077 && mkdir -p "$base_dir")
+  fi
+  chmod 700 "$base_dir"
+
+  local locks_root="$base_dir/locks"
+  if [ -L "$locks_root" ]; then
+    die "RexPhone lock directory ($locks_root) must not be a symlink."
+  fi
+  if [ -e "$locks_root" ] && [ ! -d "$locks_root" ]; then
+    die "RexPhone lock directory ($locks_root) must be a directory."
+  fi
+  if [ -d "$locks_root" ] && [ ! -O "$locks_root" ]; then
+    die "RexPhone lock directory ($locks_root) must be owned by the current user."
+  fi
+  if [ ! -d "$locks_root" ]; then
+    (umask 077 && mkdir -p "$locks_root")
+  fi
+  chmod 700 "$locks_root"
+
+  local lock_hash lock_dir
+  lock_hash="$(sha256_str "$lock_session"$'\n'"$rk")"
+  lock_dir="$locks_root/native-reuse-$lock_hash.lock"
+
+  local timeout_s="${REXPHONE_REUSE_LOCK_TIMEOUT:-15}"
+  case "$timeout_s" in
+    ''|*[!0-9]*) timeout_s=15 ;;
+  esac
+  [ "$timeout_s" -ge 1 ] || timeout_s=15
+  local max_ticks=$((timeout_s * 10))
+  local tick=0 empty_ticks=0
+
+  while true; do
+    if (umask 077 && mkdir "$lock_dir" 2>/dev/null); then
+      native_reuse_lock_dir="$lock_dir"
+      if ! (umask 077 && : > "$lock_dir/pid.$$"); then
+        release_native_reuse_lock
+        die "failed to write native reuse lock owner file"
+      fi
+      return 0
+    fi
+
+    if [ -L "$lock_dir" ]; then
+      die "RexPhone lock path ($lock_dir) must not be a symlink."
+    fi
+
+    local any_pid=0 any_alive=0 pid_file owner_pid
+    for pid_file in "$lock_dir"/pid.*; do
+      [ -e "$pid_file" ] || continue
+      any_pid=1
+      owner_pid="${pid_file##*.}"
+      case "$owner_pid" in
+        ''|*[!0-9]*)
+          rm -f "$pid_file" 2>/dev/null || true
+          ;;
+        *)
+          if kill -0 "$owner_pid" 2>/dev/null; then
+            any_alive=1
+          else
+            rm -f "$pid_file" 2>/dev/null || true
+          fi
+          ;;
+      esac
+    done
+
+    tick=$((tick + 1))
+    if [ "$any_pid" = 1 ]; then
+      empty_ticks=0
+      if [ "$any_alive" = 0 ] && rmdir "$lock_dir" 2>/dev/null; then
+        if [ "$tick" -lt "$max_ticks" ]; then
+          continue
+        fi
+      fi
+    else
+      empty_ticks=$((empty_ticks + 1))
+      if [ "$empty_ticks" -ge 20 ]; then
+        empty_ticks=0
+        if rmdir "$lock_dir" 2>/dev/null && [ "$tick" -lt "$max_ticks" ]; then
+          continue
+        fi
+      fi
+    fi
+
+    if [ "$tick" -ge "$max_ticks" ]; then
+      die "timed out waiting for native phone block lock for reuse key \"$rk\""
+    fi
+    sleep 0.1
+  done
 }
 
 find_native_block() {
@@ -270,6 +429,13 @@ raw_get() {
 
 raw_post() {
   env -u LUSOR_API_KEY -u LUSOR_API_URL curl -s -m "${3:-5}" -X POST "http://127.0.0.1:$port$1" \
+    -H 'content-type: application/json' \
+    -H "x-rexphone-token: $(token)" \
+    -d "${2:-{\}}"
+}
+
+raw_post_with_code() {
+  env -u LUSOR_API_KEY -u LUSOR_API_URL curl -s -m "${3:-5}" -w '\n%{http_code}' -X POST "http://127.0.0.1:$port$1" \
     -H 'content-type: application/json' \
     -H "x-rexphone-token: $(token)" \
     -d "${2:-{\}}"
@@ -312,10 +478,287 @@ tag_url() {
   local bdir; bdir="$(bridge_dir)"
   node --input-type=module -e '
     import { pathToFileURL } from "node:url";
-    const { tagAppUrl } = await import(pathToFileURL(process.argv[1]).href);
-    const raw = process.argv[2];
+    const { tagAppUrl } = await import(pathToFileURL(process.argv[2]).href);
+    const raw = process.argv[3];
     process.stdout.write(tagAppUrl(raw) || raw);
-  ' -- "$bdir/lusor.mjs" "$raw"
+  ' -- _ "$bdir/lusor.mjs" "$raw"
+}
+
+sha256_str() {
+  if command -v sha256sum >/dev/null 2>&1; then
+    printf '%s' "$1" | sha256sum | awk '{print $1}'
+  elif command -v shasum >/dev/null 2>&1; then
+    printf '%s' "$1" | shasum -a 256 | awk '{print $1}'
+  elif command -v node >/dev/null 2>&1; then
+    printf '%s' "$1" | node -e 'const fs=require("node:fs"),c=require("node:crypto");process.stdout.write(c.createHash("sha256").update(fs.readFileSync(0)).digest("hex"))'
+  else
+    die "need sha256sum, shasum, or node to hash pane targets"
+  fi
+}
+
+wda_udid_target() {
+  printf 'device:wda-udid-sha256:%s' "$(sha256_str "$1"$'\n'"$2")"
+}
+
+normalize_wda_url() {
+  local raw="$1"
+  local bdir; bdir="$(bridge_dir)"
+  command -v node >/dev/null 2>&1 || die "Node 22 or later is required."
+  node --input-type=module -e '
+    import { pathToFileURL } from "node:url";
+    const { normalizeWdaUrl } = await import(pathToFileURL(process.argv[2]).href);
+    const out = normalizeWdaUrl(process.argv[3]);
+    if (!out) process.exit(1);
+    process.stdout.write(out);
+  ' -- _ "$bdir/phones.mjs" "$raw"
+}
+
+resolve_wda_udid() {
+  local expected="$1"
+  local bdir; bdir="$(bridge_dir)"
+  command -v node >/dev/null 2>&1 || die "Node 22 or later is required."
+  node --input-type=module -e '
+    import { pathToFileURL } from "node:url";
+    const { discoverWda, isValidWdaUdid } = await import(pathToFileURL(process.argv[2]).href);
+    const expected = process.argv[3];
+    if (!isValidWdaUdid(expected)) {
+      process.stdout.write(`invalid iPhone UDID key: wda-udid:${expected}`);
+      process.exit(1);
+    }
+    const wda = await discoverWda();
+    const matched = wda.phones.find((p) => p.udid === expected && p.url);
+    if (matched) {
+      process.stdout.write(matched.url);
+      process.exit(0);
+    }
+    if (wda.phones.length > 0) {
+      const reported = wda.phones.map((p) => p.udid ?? "none").join(", ");
+      process.stdout.write(`iPhone runner UDID mismatch: expected "${expected}", reported ${reported}`);
+      process.exit(2);
+    }
+    process.stdout.write(`no iPhone runner matched UDID "${expected}"`);
+    process.exit(2);
+  ' -- _ "$bdir/phones.mjs" "$expected"
+}
+
+resolve_device_selector() {
+  local selector="$1" local_only_flag="$2"
+  local bdir; bdir="$(bridge_dir)"
+  command -v node >/dev/null 2>&1 || die "Node 22 or later is required."
+  local use_stdin=0
+  if [ "$local_only_flag" != 1 ] && [[ "$caller_api_key" =~ [^[:space:]] ]]; then
+    use_stdin=1
+  fi
+  local script='
+    import { readFileSync } from "node:fs";
+    import { pathToFileURL } from "node:url";
+    const { discoverAll, matchPhone, parseDiscoveryCredentialsStdin } = await import(pathToFileURL(process.argv[2]).href);
+    const { resolveEnvOrPersistentCredentials } = await import(pathToFileURL(process.argv[3]).href);
+    const selector = process.argv[4];
+    const localOnly = process.argv[5] === "1";
+    const useStdin = process.argv[6] === "1";
+    const creds = localOnly
+      ? { apiKey: null, apiUrl: undefined }
+      : useStdin
+        ? parseDiscoveryCredentialsStdin(readFileSync(0, "utf8"))
+        : resolveEnvOrPersistentCredentials();
+    const found = await discoverAll({
+      includeCloud: !localOnly,
+      ...(localOnly ? {} : { apiKey: creds.apiKey, apiUrl: creds.apiUrl }),
+    });
+    const candidates = localOnly ? found.phones.filter((p) => p.route !== "cloud") : found.phones;
+    const target = matchPhone(candidates, selector);
+    if (!target) process.exit(2);
+    if (target.route === "wda" && target.udid) {
+      if (!target.url) process.exit(2);
+      process.stdout.write(`wda-udid:${target.udid}\t${target.url}`);
+      process.exit(0);
+    }
+    process.stdout.write(target.key);
+  '
+  if [ "$use_stdin" = 1 ]; then
+    printf '%s\0%s' "$caller_api_key" "$caller_api_url" | node --input-type=module -e "$script" -- _ "$bdir/phones.mjs" "$bdir/lusor.mjs" "$selector" "$local_only_flag" "1"
+  else
+    node --input-type=module -e "$script" -- _ "$bdir/phones.mjs" "$bdir/lusor.mjs" "$selector" "$local_only_flag" "0"
+  fi
+}
+
+is_local_device_target() {
+  case "$1" in
+    device:adb:*|device:wda:*|device:wda-udid-sha256:*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+is_valid_wda_udid_sha256_target() {
+  case "$1" in
+    device:wda-udid-sha256:*)
+      local hex="${1#device:wda-udid-sha256:}"
+      [ "${#hex}" -eq 64 ] || return 1
+      case "$hex" in *[!0-9a-f]*) return 1 ;; esac
+      return 0
+      ;;
+    *) return 1 ;;
+  esac
+}
+
+normalize_device_target() {
+  local raw="$1"
+  case "$raw" in
+    device:adb:*)
+      if [ "${#raw}" -gt 11 ]; then printf '%s' "$raw"; fi
+      ;;
+    device:cloud:*)
+      if [ "${#raw}" -gt 13 ]; then printf '%s' "$raw"; fi
+      ;;
+    device:wda:*)
+      local norm_u
+      norm_u="$(normalize_wda_url "${raw#device:wda:}" 2>/dev/null || true)"
+      if [ -n "$norm_u" ] && [ "$raw" = "device:wda:$norm_u" ]; then
+        printf '%s' "$raw"
+      fi
+      ;;
+    device:wda-udid-sha256:*)
+      if is_valid_wda_udid_sha256_target "$raw"; then
+        printf '%s' "$raw"
+      fi
+      ;;
+    *) ;;
+  esac
+  return 0
+}
+
+is_valid_wda_udid() {
+  local raw="$1"
+  [ -n "$raw" ] || return 1
+  case "$raw" in
+    *[[:cntrl:][:space:]\?#]*) return 1 ;;
+  esac
+  return 0
+}
+
+native_status_target() {
+  local st="$1"
+  local has_target explicit_target dev_is_obj dev_key dev_route dev_url dev_udid req_dev req_wda st_status top_route
+  st_status="$(jq -r 'if (.status | type) == "string" then .status else "" end' <<<"$st" 2>/dev/null || true)"
+  if [ -z "$st_status" ] || [ "$st_status" = "unknown" ]; then
+    return 0
+  fi
+
+  dev_is_obj="$(jq -r '(.device | type) == "object"' <<<"$st" 2>/dev/null || echo false)"
+  if [ "$dev_is_obj" != "true" ]; then
+    return 0
+  fi
+
+  has_target="$(jq -r 'has("target")' <<<"$st" 2>/dev/null || echo false)"
+  explicit_target="$(jq -r 'if (.target | type) == "string" then .target else "" end' <<<"$st" 2>/dev/null || true)"
+  top_route="$(jq -r 'if (.route | type) == "string" then .route else "" end' <<<"$st" 2>/dev/null || true)"
+
+  local valid_explicit=""
+  if [ "$has_target" = "true" ]; then
+    [ -n "$explicit_target" ] || return 0
+    valid_explicit="$(normalize_device_target "$explicit_target")"
+    [ -n "$valid_explicit" ] || return 0
+  fi
+
+  dev_key="$(jq -r 'if (.device.key | type) == "string" then .device.key else "" end' <<<"$st" 2>/dev/null || true)"
+  dev_route="$(jq -r 'if (.device.route | type) == "string" then .device.route else "" end' <<<"$st" 2>/dev/null || true)"
+  dev_url="$(jq -r 'if (.device.url | type) == "string" then .device.url else "" end' <<<"$st" 2>/dev/null || true)"
+  dev_udid="$(jq -r 'if (.device.udid | type) == "string" then .device.udid else "" end' <<<"$st" 2>/dev/null || true)"
+  req_dev="$(jq -r 'if (.requested_device | type) == "string" then .requested_device else "" end' <<<"$st" 2>/dev/null || true)"
+  req_wda="$(jq -r 'if (.wda_url | type) == "string" then .wda_url else "" end' <<<"$st" 2>/dev/null || true)"
+  if [ -z "$dev_key" ] || [ -z "$dev_route" ]; then
+    return 0
+  fi
+  if [ -n "$top_route" ] && [ "$top_route" != "$dev_route" ]; then
+    return 0
+  fi
+
+  local derived=""
+  case "$dev_route" in
+    adb)
+      case "$dev_key" in
+        adb:*) if [ "${#dev_key}" -gt 4 ]; then derived="device:$dev_key"; fi ;;
+      esac
+      ;;
+    cloud)
+      case "$dev_key" in
+        cloud:*) if [ "${#dev_key}" -gt 6 ]; then derived="device:$dev_key"; fi ;;
+      esac
+      ;;
+    wda)
+      local cand_url="$dev_url"
+      if [ -z "$cand_url" ]; then
+        case "$dev_key" in
+          wda:*) cand_url="${dev_key#wda:}" ;;
+        esac
+      fi
+      local norm_url=""
+      if [ -n "$cand_url" ]; then
+        norm_url="$(normalize_wda_url "$cand_url" 2>/dev/null || true)"
+      fi
+      if [ -z "$norm_url" ] || [ "$dev_key" != "wda:$norm_url" ]; then return 0; fi
+      local is_udid_pinned=0 is_url_only=0
+      case "$req_dev" in wda-udid:*) is_udid_pinned=1 ;; esac
+      if [ "$is_udid_pinned" = 0 ]; then
+        if [ -n "$req_wda" ]; then
+          is_url_only=1
+        else
+          case "$req_dev" in wda:*|http://*|https://*) is_url_only=1 ;; esac
+        fi
+      fi
+      if [ "$is_url_only" = 1 ]; then
+        derived="device:wda:$norm_url"
+      elif [ "$is_udid_pinned" = 1 ]; then
+        local exp_udid="${req_dev#wda-udid:}"
+        if ! is_valid_wda_udid "$exp_udid" || [ "$dev_udid" != "$exp_udid" ]; then return 0; fi
+        derived="$(wda_udid_target "$exp_udid" "$norm_url")"
+      elif [ -n "$dev_udid" ]; then
+        if ! is_valid_wda_udid "$dev_udid"; then return 0; fi
+        derived="$(wda_udid_target "$dev_udid" "$norm_url")"
+      else
+        derived="device:wda:$norm_url"
+      fi
+      ;;
+    *) return 0 ;;
+  esac
+  if [ -z "$derived" ]; then return 0; fi
+  if [ -n "$valid_explicit" ] && [ "$valid_explicit" != "$derived" ]; then
+    return 0
+  fi
+  printf '%s' "$derived"
+  return 0
+}
+
+pane_matches_target() {
+  local pane_json="$1" target="$2" url="$3" lo_bool="$4"
+  jq -e \
+    --arg tgt "$target" \
+    --arg u "$url" \
+    --argjson lo "$lo_bool" '
+    if $u != "" then
+      ($lo | not)
+      and ((.hasControl // false) == false)
+      and (if (.target // "") != "" then .target == $tgt else .url == $u end)
+    else
+      ((.hasControl // false) == true)
+      and ((.target // "") != "" and .target == $tgt)
+      and (if (.mode // "") == "block" then
+        ((.statusVerified // false) == true)
+        and (
+          ((.route // "") == "adb" and (.target | startswith("device:adb:")))
+          or ((.route // "") == "cloud" and (.target | startswith("device:cloud:")))
+          or ((.route // "") == "wda" and ((.target | startswith("device:wda:")) or (.target | startswith("device:wda-udid-sha256:"))))
+        )
+        and (if $lo then (.route == "adb" or .route == "wda") else true end)
+      else
+        (if $lo then
+          ((.target | startswith("device:adb:")) or (.target | startswith("device:wda:")) or (.target | startswith("device:wda-udid-sha256:")))
+          and ((.route // "") == "" or .route == "adb" or .route == "wda")
+        else true end)
+      end)
+    end
+  ' >/dev/null 2>&1 <<<"$pane_json"
 }
 
 help_root() {
@@ -586,6 +1029,15 @@ case "$cmd" in
     case "$focus" in true|false) ;; *) die "invalid --focus \"$focus\": use true or false" ;; esac
     case "$ratio" in ''|*[!0-9]*) die "invalid --ratio \"$ratio\": use a percent from 1 to 99" ;; esac
     [ "$ratio" -ge 1 ] && [ "$ratio" -le 99 ] || die "invalid --ratio \"$ratio\": use a percent from 1 to 99"
+    if [ -n "$direct_url" ] && { [ -n "$device" ] || [ -n "$wda_url" ]; }; then
+      die "cannot combine --url with --device or --wda-url"
+    fi
+    if [ -n "$direct_url" ] && [ "$local_only" = 1 ]; then
+      die "cannot combine --url with --local-only"
+    fi
+    if [ -n "$device" ] && [ -n "$wda_url" ]; then
+      die "cannot combine --device with --wda-url"
+    fi
 
     rex_bin="$(find_rex)"
     [ -n "$rex_bin" ] || die "rex CLI not found. Install Rex first."
@@ -609,50 +1061,250 @@ case "$cmd" in
       fi
     fi
 
-    if [ "$resolved_mode" = "block" ]; then
-      if [ -z "$device" ] && [ -z "$wda_url" ]; then
+    local_only_bool=false
+    [ "$local_only" = 1 ] && local_only_bool=true
+    req_target=""
+    req_device_key=""
+    resolved_wda_url=""
+    explicit_reuse_key=0
+    [ -n "$reuse_key" ] && explicit_reuse_key=1
+
+    if [ -n "$direct_url" ]; then
+      case "$direct_url" in
+        http://*|https://*) ;;
+        *) die "url must be a valid http:// or https:// URL" ;;
+      esac
+      direct_url="$(tag_url "$direct_url")"
+      req_target="url-sha256:$(sha256_str "$direct_url")"
+      [ "$reuse_set" = 1 ] && [ -z "$reuse_key" ] && reuse_key="url:default"
+    else
+      if [ -n "$wda_url" ]; then
+        if normalized_wda="$(normalize_wda_url "$wda_url")"; then
+          wda_url="$normalized_wda"
+        else
+          die "invalid --wda-url: $wda_url"
+        fi
+        req_device_key="wda:$wda_url"
+      elif [ -z "$device" ]; then
         bdir="$(bridge_dir)"
         if [ "$local_only" = 1 ]; then
-          found="$(run_phones "$bdir" --local-only 2>/dev/null || echo '{"phones":[]}')"
+          if [ "$resolved_mode" = "block" ]; then
+            found="$(run_phones "$bdir" --local-only 2>/dev/null || echo '{"phones":[]}')"
+          else
+            found="$(run_phones "$bdir" --local-only)"
+          fi
+          selected_phone="$(jq -c '(.phones | map(select(.route != "cloud" and .ready)) | .[0]) // (.phones | map(select(.route != "cloud")) | .[0]) // empty' <<<"$found")"
         else
-          found="$(run_phones "$bdir" 2>/dev/null || echo '{"phones":[]}')"
+          if [ "$resolved_mode" = "block" ]; then
+            found="$(run_phones "$bdir" 2>/dev/null || echo '{"phones":[]}')"
+          else
+            found="$(run_phones "$bdir")"
+          fi
+          selected_phone="$(jq -c '(.phones | map(select(.route != "cloud" and .ready)) | .[0]) // (.phones | map(select(.ready)) | .[0]) // (.phones[0]) // empty' <<<"$found")"
         fi
-        device="$(jq -r '(.phones | map(select(.route != "cloud" and .ready)) | .[0].key) // (.phones | map(select(.ready)) | .[0].key) // (.phones[0].key) // empty' <<<"$found")"
+        if [ -z "$selected_phone" ]; then
+          if [ "$resolved_mode" = "overlay" ]; then
+            die "No phone found. Run \"rexphone devices\" for Android, iPhone, and Lusor Cloud setup."
+          fi
+        else
+          selected_route="$(jq -r '.route // empty' <<<"$selected_phone")"
+          selected_udid="$(jq -r '.udid // empty' <<<"$selected_phone")"
+          if [ "$selected_route" = "wda" ] && [ -n "$selected_udid" ]; then
+            selected_url="$(jq -r '.url // empty' <<<"$selected_phone")"
+            [ -n "$selected_url" ] || die "selected iPhone is missing a verified endpoint"
+            device="wda-udid:$selected_udid"
+            req_device_key="$device"
+            resolved_wda_url="$selected_url"
+            req_target="$(wda_udid_target "$selected_udid" "$selected_url")"
+          else
+            device="$(jq -r '.key // empty' <<<"$selected_phone")"
+            req_device_key="$device"
+          fi
+        fi
+      else
+        case "$device" in
+          adb:*)
+            [ "${#device}" -gt 4 ] || die "invalid Android device key: $device"
+            req_device_key="$device"
+            ;;
+          wda:*)
+            if normalized_wda="$(normalize_wda_url "${device#wda:}")"; then
+              device="wda:$normalized_wda"
+            else
+              die "invalid WDA device key: $device"
+            fi
+            req_device_key="$device"
+            ;;
+          http://*|https://*)
+            if normalized_wda="$(normalize_wda_url "$device")"; then
+              device="wda:$normalized_wda"
+            else
+              die "invalid WDA device key: $device"
+            fi
+            req_device_key="$device"
+            ;;
+          wda-udid:*)
+            expected_udid="${device#wda-udid:}"
+            if resolved_url="$(resolve_wda_udid "$expected_udid")"; then
+              case "$resolved_url" in
+                *$'\n'*) die "unexpected output while resolving iPhone UDID \"$expected_udid\"" ;;
+                http://*|https://*) ;;
+                *) die "no iPhone runner matched \"$expected_udid\"" ;;
+              esac
+              device="wda-udid:$expected_udid"
+              req_device_key="$device"
+              resolved_wda_url="$resolved_url"
+              req_target="$(wda_udid_target "$expected_udid" "$resolved_url")"
+            else
+              die "${resolved_url:-no iPhone runner matched \"$expected_udid\"}"
+            fi
+            ;;
+          cloud:*)
+            [ "${#device}" -gt 6 ] || die "invalid cloud device key: $device"
+            [ "$local_only" != 1 ] || die "cannot open cloud device \"$device\" with --local-only"
+            req_device_key="$device"
+            ;;
+          *)
+            if resolved_out="$(resolve_device_selector "$device" "$local_only")"; then
+              resolved_key="${resolved_out%%$'\t'*}"
+              resolved_url=""
+              if [ "$resolved_out" != "$resolved_key" ]; then
+                resolved_url="${resolved_out#*$'\t'}"
+              fi
+              [ -n "$resolved_key" ] || die "no phone matched \"$device\""
+              if [ "$local_only" = 1 ]; then
+                case "$resolved_key" in adb:*|wda:*|wda-udid:*) ;; *) die "no local phone matched \"$device\"" ;; esac
+              fi
+              device="$resolved_key"
+              req_device_key="$resolved_key"
+              case "$resolved_key" in
+                wda-udid:*)
+                  [ -n "$resolved_url" ] || die "resolved iPhone is missing a verified endpoint"
+                  resolved_wda_url="$resolved_url"
+                  req_target="$(wda_udid_target "${resolved_key#wda-udid:}" "$resolved_url")"
+                  ;;
+              esac
+            else
+              if [ "$local_only" = 1 ]; then
+                die "no local phone matched \"$device\""
+              else
+                die "no phone matched \"$device\""
+              fi
+            fi
+            ;;
+        esac
+      fi
+      if [ -n "$req_device_key" ] && [ -z "$req_target" ]; then
+        req_target="device:$req_device_key"
       fi
       if [ "$reuse_set" = 1 ] && [ -z "$reuse_key" ]; then
-        reuse_key="${device:-${wda_url:+wda:$wda_url}}"
-        [ -n "$reuse_key" ] || reuse_key="default"
+        reuse_key="${req_device_key:-default}"
+      fi
+    fi
+
+    if [ "$resolved_mode" = "block" ]; then
+      block_home="$home_dir"
+      plugin_home="$(rex_phone_block_home "$rex_bin")"
+      if [ -n "$plugin_home" ] && [[ "$plugin_home" = /* ]]; then
+        block_home="$plugin_home"
       fi
 
       if [ "$reuse_set" = 1 ] && [ -n "$reuse_key" ]; then
-        native_json="$(list_native_blocks "$rex_bin")"
-        existing="$(jq -c --arg rk "$reuse_key" '(.[] | select((.reuseKey // "") == $rk or (.device // "") == $rk)) // empty' <<<"$native_json" | head -n 1)"
-        if [ -n "$existing" ]; then
-          existing_id="$(jq -r '.blockId' <<<"$existing")"
+        lock_session="$(resolve_native_lock_session "$rex_bin" "$session" "$anchor")"
+        acquire_native_reuse_lock "$block_home" "$lock_session" "$reuse_key"
+
+        native_json="$(list_native_blocks "$rex_bin" 1)"
+        matched_blocks="$(jq -c --arg rk "$reuse_key" '[.[] | select((.reuseKey // "") == $rk)]' <<<"$native_json")"
+        if [ "$(jq 'length' <<<"$matched_blocks")" -eq 0 ]; then
+          matched_blocks="$(jq -c \
+            --arg rk "$reuse_key" \
+            --arg tgt "$req_target" \
+            --argjson explicit "$explicit_reuse_key" \
+            '[.[] | select(
+              (.reuseKey // "") == ""
+              and (
+                (.device // "") == $rk
+                or ($explicit == 0 and $tgt != "" and (.target // "") == $tgt)
+              )
+            )]' <<<"$native_json")"
+        fi
+
+        if [ "$(jq 'length' <<<"$matched_blocks")" -gt 0 ]; then
+          matched_first=""
+          while IFS= read -r candidate; do
+            [ -n "$candidate" ] || continue
+            cand_id="$(jq -r '.blockId' <<<"$candidate")"
+            cand_ok="$(jq -r '.statusVerified // false' <<<"$candidate")"
+            cand_target="$(jq -r '.target // empty' <<<"$candidate")"
+            cand_route="$(jq -r '.route // empty' <<<"$candidate")"
+            if [ "$cand_ok" != "true" ] || [ -z "$req_target" ] || [ -z "$cand_target" ] || [ -z "$cand_route" ]; then
+              die "conflict: existing phone block $cand_id for reuse key \"$reuse_key\" has an unverified target"
+            fi
+            if [ "$local_only" = 1 ] && { { [ "$cand_route" != "adb" ] && [ "$cand_route" != "wda" ]; } || ! is_local_device_target "$cand_target"; }; then
+              die "conflict: reuse key \"$reuse_key\" is already bound to a non-local phone block ($cand_id)"
+            fi
+            if ! pane_matches_target "$candidate" "$req_target" "" "$local_only_bool"; then
+              die "conflict: reuse key \"$reuse_key\" is already bound to a different phone target ($cand_id)"
+            fi
+            [ -n "$matched_first" ] || matched_first="$candidate"
+          done < <(jq -c '.[]' <<<"$matched_blocks")
+
+          existing_id="$(jq -r '.blockId' <<<"$matched_first")"
+          existing_sid="$(jq -r '.sessionId // empty' <<<"$matched_first")"
+          existing_title="$(jq -r '.title // "Phone"' <<<"$matched_first")"
+          existing_rk="$(jq -r '.reuseKey // empty' <<<"$matched_first")"
           if [ "$focus" = true ]; then
             run_rex "$rex_bin" block focus "$existing_id" >/dev/null 2>&1 || true
           fi
-          if [ "$json" = 1 ]; then jq . <<<"$existing"; else echo "$existing_id"; fi
+
+          verified_block="$(inspect_native_block "$rex_bin" "$existing_id" "$existing_sid" "$existing_title" 1)"
+          verified_ok="$(jq -r '.statusVerified // false' <<<"$verified_block")"
+          verified_target="$(jq -r '.target // empty' <<<"$verified_block")"
+          verified_route="$(jq -r '.route // empty' <<<"$verified_block")"
+          verified_rk="$(jq -r '.reuseKey // empty' <<<"$verified_block")"
+          if [ "$verified_ok" != "true" ] || [ -z "$verified_target" ] || [ -z "$verified_route" ]; then
+            die "conflict: phone block $existing_id became unverified before return"
+          fi
+          if [ -n "$existing_rk" ] && [ "$verified_rk" != "$existing_rk" ]; then
+            die "conflict: phone block $existing_id changed reuse key before return"
+          fi
+          if [ -z "$existing_rk" ] && [ -n "$verified_rk" ] && [ "$verified_rk" != "$reuse_key" ]; then
+            die "conflict: phone block $existing_id changed reuse key before return"
+          fi
+          if [ "$local_only" = 1 ] && { { [ "$verified_route" != "adb" ] && [ "$verified_route" != "wda" ]; } || ! is_local_device_target "$verified_target"; }; then
+            die "conflict: phone block $existing_id switched to a non-local target before return"
+          fi
+          if ! pane_matches_target "$verified_block" "$req_target" "" "$local_only_bool"; then
+            die "conflict: phone block $existing_id changed target before return"
+          fi
+
+          release_native_reuse_lock
+          if [ "$json" = 1 ]; then
+            jq 'del(.statusVerified)' <<<"$verified_block"
+          else
+            echo "$existing_id"
+          fi
           exit 0
+        fi
+
+        unverified_id="$(jq -r 'first(.[] | select(.statusVerified == false) | .blockId) // empty' <<<"$native_json")"
+        if [ -n "$unverified_id" ]; then
+          die "conflict: could not verify status of existing phone block $unverified_id for reuse key \"$reuse_key\""
         fi
       fi
 
       if [ "$local_only" != 1 ]; then
-        env_home="$home_dir"
-        plugin_home="$(rex_phone_block_home "$rex_bin")"
-        if [ -n "$plugin_home" ] && [[ "$plugin_home" = /* ]]; then
-          env_home="$plugin_home"
-        fi
-        pending_env_file="$(create_env_file "$env_home")"
+        pending_env_file="$(create_env_file "$block_home")"
       fi
 
+      block_wda_url="${wda_url:-$resolved_wda_url}"
       block_opts="$(jq -nc \
         --arg device "$device" \
-        --arg wda "$wda_url" \
+        --arg wda "$block_wda_url" \
         --arg title "$title" \
         --arg rk "$reuse_key" \
         --arg ef "$pending_env_file" \
-        --argjson lo "$([ "$local_only" = 1 ] && echo true || echo false)" \
+        --argjson lo "$local_only_bool" \
         '{}
          + (if $device != "" then {device: $device} else {} end)
          + (if $wda != "" then {wda_url: $wda} else {} end)
@@ -699,13 +1351,55 @@ case "$cmd" in
       [ -n "$id" ] || die "Rex did not open an ai.lusor.phone block: $res"
       env_file_handed_off=1
 
+      st='{}'
+      created_target=""
+      if [ "$reuse_set" = 1 ] && [ -n "$reuse_key" ]; then
+        for _ in $(seq 1 50); do
+          st_raw="$(run_rex "$rex_bin" block call -b "$id" status '{}' 2>/dev/null || true)"
+          if jq -e 'type == "object"' >/dev/null 2>&1 <<<"$st_raw"; then
+            st="$st_raw"
+            created_target="$(native_status_target "$st")"
+            created_status="$(jq -r 'if (.status | type) == "string" then .status else "" end' <<<"$st" 2>/dev/null || true)"
+            if [ -n "$created_target" ]; then
+              break
+            fi
+            if [ -n "$created_status" ] && [ "$created_status" != "connecting" ]; then
+              break
+            fi
+          fi
+          sleep 0.1
+        done
+        release_native_reuse_lock
+        if [ -n "$req_target" ] || [ "$local_only" = 1 ]; then
+          created_route="$(jq -r 'if (.device | type) == "object" and (.device.route | type) == "string" then .device.route else "" end' <<<"$st" 2>/dev/null || true)"
+          if [ -z "$created_target" ] || [ -z "$created_route" ]; then
+            die "conflict: phone block $id did not settle on a verified target"
+          fi
+          if [ "$local_only" = 1 ] && { { [ "$created_route" != "adb" ] && [ "$created_route" != "wda" ]; } || ! is_local_device_target "$created_target"; }; then
+            die "conflict: phone block $id settled on a non-local target"
+          fi
+          if [ -n "$req_target" ] && [ "$created_target" != "$req_target" ]; then
+            die "conflict: phone block $id settled on a different phone target"
+          fi
+        fi
+      fi
+
       if [ "$json" = 1 ]; then
-        st="$(run_rex "$rex_bin" block call -b "$id" status '{}' 2>/dev/null || echo '{}')"
+        if [ "$reuse_set" != 1 ] || [ -z "$reuse_key" ]; then
+          st_raw="$(run_rex "$rex_bin" block call -b "$id" status '{}' 2>/dev/null || true)"
+          if jq -e 'type == "object"' >/dev/null 2>&1 <<<"$st_raw"; then
+            st="$st_raw"
+          else
+            st='{}'
+          fi
+          created_target="$(native_status_target "$st")"
+        fi
         jq -n \
           --arg blockId "$id" \
           --arg fallbackTitle "${title:-Phone}" \
           --arg fallbackReuse "$reuse_key" \
           --arg fallbackDev "$device" \
+          --arg target "$created_target" \
           --argjson st "$st" \
           '{
             blockId: $blockId,
@@ -718,59 +1412,67 @@ case "$cmd" in
             url: ("rex://ai.lusor.phone/" + ($st.device.key // $st.requested_device // (if $fallbackDev != "" then $fallbackDev else ($st.status // "waiting") end)))
           }
           + (if ($st.reuse_key // $fallbackReuse) != "" then {reuseKey: ($st.reuse_key // $fallbackReuse)} else {} end)
-          + (if ($st.device.key // $st.requested_device // $fallbackDev) != "" then {device: ($st.device.key // $st.requested_device // $fallbackDev)} else {} end)'
+          + (if ($st.device.key // $st.requested_device // $fallbackDev) != "" then {device: ($st.device.key // $st.requested_device // $fallbackDev)} else {} end)
+          + (if $target != "" then {target: $target} else {} end)'
       else
         echo "$id"
       fi
       exit 0
     fi
 
-    if [ -n "$direct_url" ]; then
-      direct_url="$(tag_url "$direct_url")"
-      [ "$reuse_set" = 1 ] && [ -z "$reuse_key" ] && reuse_key="url:default"
-    else
-      if [ -z "$device" ] && [ -z "$wda_url" ]; then
-        bdir="$(bridge_dir)"
-        if [ "$local_only" = 1 ]; then
-          found="$(run_phones "$bdir" --local-only)"
-        else
-          found="$(run_phones "$bdir")"
-        fi
-        device="$(jq -r '(.phones | map(select(.route != "cloud" and .ready)) | .[0].key) // (.phones | map(select(.ready)) | .[0].key) // (.phones[0].key) // empty' <<<"$found")"
-        [ -n "$device" ] || die "No phone found. Run \"rexphone devices\" for Android, iPhone, and Lusor Cloud setup."
-      fi
-      if [ "$reuse_set" = 1 ] && [ -z "$reuse_key" ]; then
-        reuse_key="${device:-wda:$wda_url}"
-      fi
-    fi
-
     if [ "$reuse_set" = 1 ] && [ -n "$reuse_key" ]; then
       if panes_json="$(raw_get /panes 2 2>/dev/null)" && jq -e '.panes' >/dev/null 2>&1 <<<"$panes_json"; then
-        existing="$(jq -c --arg rk "$reuse_key" '.panes[] | select(.reuseKey == $rk)' <<<"$panes_json" | head -n 1)"
+        existing="$(jq -c --arg rk "$reuse_key" 'first(.panes[]? | select(.reuseKey == $rk)) // empty' <<<"$panes_json")"
         if [ -n "$existing" ]; then
           existing_id="$(jq -r '.blockId' <<<"$existing")"
-          existing_control="$(jq -r '.hasControl' <<<"$existing")"
-          if [ -n "$direct_url" ] && [ "$existing_control" = "false" ]; then
-            updated="$(api_call POST /panes/update "$(jq -nc --arg b "$existing_id" --arg u "$direct_url" --arg t "${title:-}" \
-              '{blockId:$b, url:$u} + (if $t != "" then {title:$t} else {} end)')")"
-            if [ "$focus" = true ]; then
-              updated="$(api_call POST /panes/focus "$(jq -nc --arg b "$existing_id" '{blockId:$b}')")"
+          existing_control="$(jq -r '.hasControl // false' <<<"$existing")"
+          existing_target="$(jq -r '.target // empty' <<<"$existing")"
+          if [ -n "$direct_url" ] && [ "$existing_control" = "false" ] && { [ -z "$existing_target" ] || case "$existing_target" in url-sha256:*) true ;; *) false ;; esac; }; then
+            update_payload="$(jq -nc \
+              --arg b "$existing_id" \
+              --arg u "$direct_url" \
+              --arg t "${title:-}" \
+              --arg et "$existing_target" \
+              '{blockId:$b, url:$u, urlOnly:true}
+               + (if $t != "" then {title:$t} else {} end)
+               + (if $et != "" then {expectedTarget:$et} else {} end)')"
+            raw="$(raw_post_with_code /panes/update "$update_payload" 5)" || raw=""
+            code="${raw##*$'\n'}"
+            updated="${raw%$'\n'*}"
+            if [ "$code" = "200" ]; then
+              if [ "$focus" = true ]; then
+                updated="$(api_call POST /panes/focus "$(jq -nc --arg b "$existing_id" '{blockId:$b}')")"
+              fi
+              pane_matches_target "$updated" "$req_target" "$direct_url" "$local_only_bool" \
+                || die "reused pane did not match the requested URL"
+              if [ "$json" = 1 ]; then jq . <<<"$updated"; else echo "$existing_id"; fi
+              exit 0
+            elif [ "$code" = "409" ]; then
+              die "$(jq -r '.error // "pane was retargeted concurrently"' <<<"$updated" 2>/dev/null || echo "pane was retargeted concurrently")"
+            elif [ "$code" = "400" ] && [ "$(jq -r '.error // empty' <<<"$updated" 2>/dev/null)" = "pane not found" ]; then
+              :
+            else
+              die "$(jq -r '.error // .' <<<"$updated" 2>/dev/null || echo "failed to update existing pane")"
             fi
-            if [ "$json" = 1 ]; then jq . <<<"$updated"; else echo "$existing_id"; fi
-            exit 0
-          elif [ -z "$direct_url" ] && [ "$existing_control" = "true" ] && [ "$reuse_key" = "${device:-wda:$wda_url}" ]; then
+          elif [ -z "$direct_url" ] && pane_matches_target "$existing" "$req_target" "" "$local_only_bool"; then
             if [ "$focus" = true ]; then
               existing="$(api_call POST /panes/focus "$(jq -nc --arg b "$existing_id" '{blockId:$b}')")"
+              pane_matches_target "$existing" "$req_target" "" "$local_only_bool" \
+                || die "reused pane no longer matches the requested device"
             fi
             if [ "$json" = 1 ]; then jq . <<<"$existing"; else echo "$existing_id"; fi
             exit 0
           else
-            run_rex "$rex_bin" block close "$existing_id" >/dev/null 2>&1 || true
             raw_post /panes/close "$(jq -nc --arg b "$existing_id" '{blockId:$b}')" 2 >/dev/null 2>&1 || true
+            run_rex "$rex_bin" block close "$existing_id" >/dev/null 2>&1 || true
           fi
         fi
       fi
     fi
+
+    open_tmp="$(mktemp -d "${TMPDIR:-/tmp}/rexphone-open.XXXXXX")"
+    chmod 700 "$open_tmp"
+    result_file="$open_tmp/result.json"
 
     pb="$(pane_bin)"
     pane_args=()
@@ -785,8 +1487,12 @@ case "$cmd" in
     [ -n "$reuse_key" ] && pane_args+=(--reuse "$reuse_key")
     [ "$local_only" = 1 ] && [ -z "$direct_url" ] && pane_args+=(--local-only)
 
-    env_args=("REXPHONE_FOCUS=$focus" "REXPHONE_HOME=$home_dir" "REXPHONE_PORT=$port")
-    [ -n "${LUSOR_WDA_URL:-}" ] && env_args+=("LUSOR_WDA_URL=$LUSOR_WDA_URL")
+    env_args=("REXPHONE_FOCUS=$focus" "REXPHONE_HOME=$home_dir" "REXPHONE_PORT=$port" "REXPHONE_RESULT_FILE=$result_file")
+    if [ -n "$resolved_wda_url" ]; then
+      env_args+=("LUSOR_WDA_URL=$resolved_wda_url")
+    elif [ -n "${LUSOR_WDA_URL:-}" ]; then
+      env_args+=("LUSOR_WDA_URL=$LUSOR_WDA_URL")
+    fi
     if [ -z "$direct_url" ] && [ "$local_only" != 1 ]; then
       pending_env_file="$(create_env_file)"
       [ -n "$pending_env_file" ] && env_args+=("REXPHONE_ENV_FILE=$pending_env_file")
@@ -805,30 +1511,84 @@ case "$cmd" in
     id="$(jq -r '.block_ids[0] // empty' <<<"$res" 2>/dev/null)"
     [ -n "$id" ] || die "Rex did not open a pane: $res"
 
+    close_spawned_block() {
+      run_rex "$rex_bin" block close "$id" >/dev/null 2>&1 || true
+    }
+
     info=""
     for _ in $(seq 1 120); do
+      if [ -s "$result_file" ]; then
+        res_json="$(cat "$result_file" 2>/dev/null || true)"
+        res_status="$(jq -r '.status // empty' <<<"$res_json" 2>/dev/null || true)"
+        case "$res_status" in
+          conflict|failed|closed)
+            close_spawned_block
+            die "$(jq -r '.error // "Could not open phone pane"' <<<"$res_json" 2>/dev/null || echo "Could not open phone pane")"
+            ;;
+          opened|reused)
+            res_resolved="$(jq -r '.resolvedBlockId // empty' <<<"$res_json" 2>/dev/null || true)"
+            res_target="$(jq -r '.target // empty' <<<"$res_json" 2>/dev/null || true)"
+            if [ -z "$res_resolved" ] || { [ -n "$res_target" ] && [ "$res_target" != "$req_target" ]; }; then
+              if [ "$res_resolved" = "$id" ]; then
+                raw_post /panes/close "$(jq -nc --arg b "$id" '{blockId:$b}')" 2 >/dev/null 2>&1 || true
+              fi
+              close_spawned_block
+              die "pane resolved to a different target than requested"
+            fi
+            if panes_json="$(raw_get /panes 2 2>/dev/null)"; then
+              candidate="$(jq -c --arg b "$res_resolved" 'first(.panes[]? | select(.blockId == $b)) // empty' <<<"$panes_json" 2>/dev/null || true)"
+              if [ -n "$candidate" ]; then
+                if pane_matches_target "$candidate" "$req_target" "$direct_url" "$local_only_bool"; then
+                  info="$candidate"
+                  id="$res_resolved"
+                  break
+                fi
+                if [ "$res_resolved" = "$id" ]; then
+                  die "pane was retargeted after registration"
+                fi
+                close_spawned_block
+                die "reused pane no longer matches the requested target"
+              fi
+              close_spawned_block
+              die "resolved pane $res_resolved is no longer open"
+            fi
+            ;;
+        esac
+      fi
+
       if panes_json="$(raw_get /panes 2 2>/dev/null)"; then
-        info="$(jq -c --arg b "$id" --arg rk "$reuse_key" --arg u "$direct_url" '
-          first(
-            (.panes[]? | select(.blockId == $b)),
-            (if $rk != "" then
-              (.panes[]? | select(.reuseKey == $rk and ($u == "" or .url == $u or ((.hasControl // false) == false))))
-            else empty end)
-          ) // empty
-        ' <<<"$panes_json" 2>/dev/null | head -n 1)"
-        [ -n "$info" ] && break
+        candidate="$(jq -c --arg b "$id" 'first(.panes[]? | select(.blockId == $b)) // empty' <<<"$panes_json" 2>/dev/null || true)"
+        if [ -n "$candidate" ] && pane_matches_target "$candidate" "$req_target" "$direct_url" "$local_only_bool"; then
+          info="$candidate"
+          break
+        fi
+        if [ -n "$direct_url" ] && [ -n "$reuse_key" ]; then
+          candidate="$(jq -c --arg rk "$reuse_key" --arg u "$direct_url" '
+            first(.panes[]? | select(
+              .reuseKey == $rk
+              and ((.hasControl // false) == false)
+              and ((.target // "") == "")
+              and .url == $u
+            )) // empty
+          ' <<<"$panes_json" 2>/dev/null || true)"
+          if [ -n "$candidate" ]; then
+            info="$candidate"
+            id="$(jq -r '.blockId // empty' <<<"$candidate" 2>/dev/null || echo "$id")"
+            break
+          fi
+        fi
       fi
       sleep 0.1
     done
 
     if [ -z "$info" ]; then
-      echo "$id"
+      if panes_json="$(raw_get /panes 2 2>/dev/null)" && jq -e --arg b "$id" '.panes[]? | select(.blockId == $b)' >/dev/null 2>&1 <<<"$panes_json"; then
+        die "pane was retargeted after registration"
+      fi
+      close_spawned_block
       die "Opened Rex block $id, but RexPhone.app did not register it. Run \"rexphone doctor\"."
     fi
     env_file_handed_off=1
-
-    resolved_id="$(jq -r '.blockId // empty' <<<"$info" 2>/dev/null)"
-    [ -n "$resolved_id" ] && id="$resolved_id"
 
     if [ "$json" = 1 ]; then
       jq . <<<"$info"

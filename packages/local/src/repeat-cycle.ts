@@ -87,9 +87,12 @@ function pathOf(a: Record<string, unknown>): string {
 export function canonicalDeviceAction(toolName: string, args: unknown): DeviceAction | null {
   const a = record(args);
   switch (toolName) {
+    case "phone_wait":
     case "device_wait":
     case "wait":
       return { key: "wait", label: "wait", isWait: true };
+    case "phone_tap":
+    case "phone_longTap":
     case "device_tap":
     case "device_longTap":
       return targetAct(toolName, targetOf(a.selector));
@@ -97,8 +100,9 @@ export function canonicalDeviceAction(toolName: string, args: unknown): DeviceAc
     case "tap_element":
     case "long_tap":
       return targetAct(toolName, targetOf(a.selector ?? a));
+    case "phone_type":
     case "device_fill":
-      return targetAct(toolName, targetOf(a.selector), valueHash(a.value));
+      return targetAct(toolName, targetOf(a.selector), valueHash(a.text ?? a.value));
     case "type":
     case "type_text":
       return targetAct(toolName, targetOf(a.selector ?? { index: a.index }), valueHash(a.text ?? a.value));
@@ -106,35 +110,42 @@ export function canonicalDeviceAction(toolName: string, args: unknown): DeviceAc
       return targetAct(toolName, targetOf(a.selector ?? a), valueHash(a.value));
     case "type_secret":
       return { key: `type_secret|${squash(a.secret_id)}`, label: "type_secret", isWait: false };
+    case "phone_scroll":
     case "device_scroll":
     case "scroll": {
       const dir = lower(a.direction);
       const container = a.container === undefined ? "" : lower(typeof a.container === "string" ? a.container : JSON.stringify(a.container));
       return act(toolName, [dir, container].filter(Boolean).join("|"), dir);
     }
+    case "phone_swipe":
     case "device_swipe":
     case "swipe": {
       const path = pathOf(a);
       return act(toolName, path, path);
     }
+    case "phone_back":
     case "device_back":
     case "back":
       return { key: "back", label: toolName, isWait: false };
+    case "phone_home":
     case "device_pressHome":
     case "home":
       return { key: "home", label: toolName, isWait: false };
+    case "phone_press":
     case "device_press":
     case "key": {
       const key = squash(a.key ?? a.keyCode);
       const target = targetOf(a.selector);
       return act(toolName, [key.toLowerCase(), target?.key ?? ""].filter(Boolean).join("|"), key);
     }
+    case "phone_open":
     case "device_openApp":
     case "open_app":
     case "start_app": {
       const app = squash(a.app ?? a.url);
       return act(toolName, app.toLowerCase(), app);
     }
+    case "phone_goto":
     case "device_goto": {
       const route = Array.isArray(a.route) ? a.route.map(squash).join(" > ") : squash(a.route);
       const place = [a.app, a.path, a.url].filter((v) => typeof v === "string").map(squash).join(" ");

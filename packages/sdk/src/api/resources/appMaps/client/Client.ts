@@ -25,11 +25,10 @@ export class AppMapsClient {
 
     /**
      * Lists the screens of an app that are already known, as `app://`
-     * addresses `scrape` can follow, the way Firecrawl's `map` lists a
-     * site's pages. It answers at once: it reads what this workspace's
-     * runs recorded (every scrape and agent run records the screens it
-     * passes through) plus the base map Lusor ships, and it never opens
-     * the app or walks a phone.
+     * addresses `scrape` can follow. It answers at once: it reads what this
+     * workspace's runs recorded (every scrape and agent run records the
+     * screens it passes through) plus the base map Lusor ships, and it never
+     * opens the app or walks a phone.
      *
      * A recorded map is per platform, because the names on screen are:
      * the named `device`'s platform, otherwise the platform every phone

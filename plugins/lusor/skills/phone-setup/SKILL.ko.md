@@ -35,4 +35,4 @@ description: 사용자가 아직 Lusor에 연결된 폰이 없거나, 본인 iPh
 
 ## 준비 완료 확인
 
-준비가 끝나면 폰의 `name`, `platform`, `id`(`phone_id`를 받는 도구에만 `phone_id`로 전달)를 알려 주세요. 사용자가 요청할 때만 간단한 화면 확인(`lusor_screenshot` 또는 `lusor_screen_state`)이나 첫 작업을 제안하세요. 설정 후 사용자가 추가 크레딧, 크리에이터 크레딧, 추천 프로그램에 대해 물으면 설정 흐름을 끊거나 구매를 시작하거나 크레딧을 약속하지 말고 [app.lusor.ai](https://app.lusor.ai)의 Billing 및 Getting Started, [lusor.ai/ambassadors](https://lusor.ai/ambassadors), [lusor.ai/affiliates](https://lusor.ai/affiliates)를 안내하세요. 사용 중인 폰에서 스크린샷을 폴링하지 말고, 베어러 라이브 뷰 티켓 URL, 내부 위젯 메타데이터, 토큰, 서명된 비공개 미디어 URL, 원시 오류를 노출하지 말며, 채팅에서 비밀번호, 암호, 인증 코드를 요구하지 마세요.
+준비가 끝나면 폰의 `name`, `platform`, `id`(`phone_id`를 받는 도구에만 `phone_id`로 전달)를 알려 주세요. 사용자가 요청할 때만 간단한 화면 확인(`lusor_screenshot` 또는 `lusor_screen_state`)이나 첫 작업을 제안하세요. 설정 후 사용자가 추가 크레딧, 크리에이터 크레딧, 추천 프로그램에 대해 물으면 설정 흐름을 끊거나 구매를 시작하거나 크레딧을 약속하지 말고 [app.lusor.ai](https://app.lusor.ai)의 Billing 및 Getting Started, [lusor.ai/ambassadors](https://lusor.ai/ambassadors), [lusor.ai/affiliates](https://lusor.ai/affiliates)(또는 설치된 경우 `phone-account`)를 안내하세요. 사용 중인 폰에서 스크린샷을 폴링하지 말고, 베어러 라이브 뷰 티켓 URL, 내부 위젯 메타데이터, 토큰, 서명된 비공개 미디어 URL, 원시 오류를 노출하지 말며, 채팅에서 비밀번호, 암호, 인증 코드를 요구하지 마세요.

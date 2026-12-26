@@ -10,7 +10,7 @@ bundle_id: com.burbn.barcelona
 # Threads
 
 ## Opening
-- Open it with `device_openApp({app: "com.instagram.barcelona"})` on Android or `device_openApp({app: "com.burbn.barcelona"})` on iPhone.
+- Open it with `phone_open({app: "com.instagram.barcelona"})` on Android or `phone_open({app: "com.burbn.barcelona"})` on iPhone.
 
 ## Signed out, there is no way in
 When no one is signed in, Threads opens on a login screen on both Android and iPhone, with no guest or "Use without a profile" option. It has two controls:

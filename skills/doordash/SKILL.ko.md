@@ -10,7 +10,7 @@ bundle_id: doordash.DoorDashConsumer
 # DoorDash
 
 ## 앱 실행
-- Android에서는 `device_openApp({app: "com.dd.doordash"})`, iPhone에서는 `device_openApp({app: "doordash.DoorDashConsumer"})`로 앱을 엽니다.
+- Android에서는 `phone_open({app: "com.dd.doordash"})`, iPhone에서는 `phone_open({app: "doordash.DoorDashConsumer"})`로 앱을 엽니다.
 
 ## 로그아웃 상태
 로그인된 계정이 없으면 DoorDash는 바로 로그인 화면을 띄웁니다. 화면 구성은 다음과 같습니다.

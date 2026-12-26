@@ -248,8 +248,8 @@ export class LusorClient {
 
     /**
      * Reads one screen of an app and waits for its document: it opens the app,
-     * follows the `app://` address with fixed rules, and answers Firecrawl's
-     * document — the screen as Markdown, the fields a schema asks for, and a
+     * follows the `app://` address with fixed rules, and returns the screen
+     * document: the screen as Markdown, the fields a schema asks for, and a
      * link to the screen's picture (valid 24 hours).
      *
      * The step is mechanical: no model chooses where to go, so a path the
@@ -313,8 +313,9 @@ export class LusorClient {
 
     /**
      * Works on a phone screen and waits for the turn's result. Pass a
-     * `prompt` for the agent, a `code` script that uses `page`, or
-     * `direct` phone actions, run in order with no model and no script.
+     * `prompt` for the agent, a `code` script that uses the flat `phone`
+     * handle, or `direct` phone actions, run in order with no model and no
+     * script.
      *
      * The first argument is an address or a task id. An address (a string
      * with a scheme, such as `app://amazon` or `https://example.com`) starts
@@ -339,7 +340,7 @@ export class LusorClient {
      *
      * @example
      *     const turn = await client.interact("app://chrome", {
-     *         code: `await page.getByText("Search").fill("slippers"); await page.keyboard.press("Enter");`,
+     *         code: `await phone.type({ text: "Search" }, "slippers"); await phone.press("Enter");`,
      *         formats: ["markdown"],
      *     });
      *     console.log(turn.data?.markdown);
@@ -420,8 +421,8 @@ export class LusorClient {
     }
 
     /**
-     * Stops the turn running on a task's phone and answers `success` and
-     * `sessionDurationMs`, like Firecrawl's. A task with nothing running
+     * Stops the turn running on a task's phone and returns `success` and
+     * `sessionDurationMs`. A task with nothing running
      * answers `status: "noop"`, so calling it twice is safe.
      *
      * @param {string | Lusor.StopInteractTasksRequest} task - The task id, or { id, workspaceId }.
@@ -438,8 +439,8 @@ export class LusorClient {
     }
 
     /**
-     * Lists an app's known screens as `app://` addresses, Firecrawl's
-     * `map`. It answers at once and never walks a phone: the links come
+     * Lists an app's known screens as `app://` addresses. It answers at once
+     * and never walks a phone: the links come
      * from the screens this workspace's runs passed through, plus the base
      * map Lusor ships. An app no run has passed through answers an empty
      * `links` and a `message` pointing to `crawl`.
@@ -509,8 +510,8 @@ export class LusorClient {
     }
 
     /**
-     * Reads many pages of an app and waits for them, like Firecrawl's
-     * `crawl()`: it starts at an `app://` address, reads that page, then
+     * Reads many pages of an app and waits for them: it starts at an
+     * `app://` address, reads that page, then
      * opens each row of its list that leads to another page, in list order,
      * and on an app's address each of its tabs and their rows, within
      * `limit` and `maxDiscoveryDepth`, and reads each page as

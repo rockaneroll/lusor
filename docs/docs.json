@@ -2,7 +2,7 @@
   "$schema": "https://mintlify.com/docs.json",
   "theme": "luma",
   "name": "Lusor",
-  "description": "Run AI agents and Playwright-style scripts on real iOS and Android phones, and connect Playwright to Chrome on Android over CDP.",
+  "description": "Run AI agents and phone.* scripts on real iOS and Android phones, and connect Playwright to Chrome on Android over CDP.",
   "colors": {
     "primary": "#111111",
     "light": "#FAFAFA",
@@ -43,26 +43,72 @@
                   "index",
                   "quickstart",
                   "authentication",
-                  "concepts",
+                  "concepts"
+                ]
+              },
+              {
+                "group": "Phones",
+                "icon": "mobile",
+                "pages": [
+                  "phones/overview",
+                  "phones/personal-vs-cloud",
+                  "phones/internet-and-static-ip",
+                  "phones/add-and-remove",
+                  "phones/live-view",
+                  "phones/location-and-timezone",
+                  "phones/language-and-identity",
+                  "phones/phone-numbers-and-email",
+                  "phones/shell",
+                  "phones/browser-cdp",
                   "playwright"
                 ]
               },
               {
-                "group": "Core Endpoints",
+                "group": "phone-cli & Local",
+                "icon": "terminal",
+                "pages": [
+                  "core/phone-cli",
+                  "core/local-cli",
+                  "core/kits-and-app-skills",
+                  "core/built-on-pi",
+                  "core/video-scraping",
+                  "core/safety-and-human-approvals"
+                ]
+              },
+              {
+                "group": "Interact",
+                "icon": "arrow-pointer",
+                "pages": [
+                  "interact",
+                  "interact/prompt",
+                  "interact/code",
+                  "interact/direct",
+                  "interact/sessions"
+                ]
+              },
+              {
+                "group": "Agents & Sessions",
+                "icon": "robot",
+                "pages": [
+                  "core/agent",
+                  "core/agent/results",
+                  "agents/create-an-agent",
+                  "agents/send-a-turn",
+                  "agents/follow-a-session",
+                  "agents/answer-the-agent",
+                  "agents/follow-up-messages",
+                  "agents/structured-output",
+                  "agents/choose-a-model",
+                  "agents/recordings-and-replay",
+                  "agents/stop-a-session",
+                  "core/webhooks"
+                ]
+              },
+              {
+                "group": "App Data",
                 "icon": "table-list",
                 "pages": [
                   "core/overview",
-                  {
-                    "group": "Interact",
-                    "icon": "arrow-pointer",
-                    "pages": [
-                      "interact",
-                      "interact/prompt",
-                      "interact/code",
-                      "interact/direct",
-                      "interact/sessions"
-                    ]
-                  },
                   {
                     "group": "Scrape",
                     "icon": "file-lines",
@@ -92,58 +138,7 @@
                       "core/crawl/resume",
                       "core/crawl/results"
                     ]
-                  },
-                  {
-                    "group": "Agent",
-                    "icon": "robot",
-                    "pages": [
-                      "core/agent",
-                      "core/agent/results"
-                    ]
-                  },
-                  "core/webhooks"
-                ]
-              },
-              {
-                "group": "Lusor Local & Guides",
-                "icon": "terminal",
-                "pages": [
-                  "core/local-cli",
-                  "core/kits-and-app-skills",
-                  "core/built-on-pi",
-                  "core/video-scraping",
-                  "core/safety-and-human-approvals"
-                ]
-              },
-              {
-                "group": "Agents & Sessions",
-                "icon": "comments",
-                "pages": [
-                  "agents/create-an-agent",
-                  "agents/send-a-turn",
-                  "agents/follow-a-session",
-                  "agents/answer-the-agent",
-                  "agents/follow-up-messages",
-                  "agents/structured-output",
-                  "agents/choose-a-model",
-                  "agents/recordings-and-replay",
-                  "agents/stop-a-session"
-                ]
-              },
-              {
-                "group": "Phones",
-                "icon": "mobile",
-                "pages": [
-                  "phones/overview",
-                  "phones/personal-vs-cloud",
-                  "phones/internet-and-static-ip",
-                  "phones/add-and-remove",
-                  "phones/live-view",
-                  "phones/location-and-timezone",
-                  "phones/language-and-identity",
-                  "phones/phone-numbers-and-email",
-                  "phones/shell",
-                  "phones/browser-cdp"
+                  }
                 ]
               },
               {
@@ -254,6 +249,7 @@
                 "group": "Integrations",
                 "pages": [
                   "connect/activepieces",
+                  "connect/agent-device",
                   "connect/agno",
                   "connect/aws-strands",
                   "connect/claude-agent-sdk",
@@ -357,26 +353,72 @@
                   "ko/index",
                   "ko/quickstart",
                   "ko/authentication",
-                  "ko/concepts",
+                  "ko/concepts"
+                ]
+              },
+              {
+                "group": "폰",
+                "icon": "mobile",
+                "pages": [
+                  "ko/phones/overview",
+                  "ko/phones/personal-vs-cloud",
+                  "ko/phones/internet-and-static-ip",
+                  "ko/phones/add-and-remove",
+                  "ko/phones/live-view",
+                  "ko/phones/location-and-timezone",
+                  "ko/phones/language-and-identity",
+                  "ko/phones/phone-numbers-and-email",
+                  "ko/phones/shell",
+                  "ko/phones/browser-cdp",
                   "ko/playwright"
                 ]
               },
               {
-                "group": "핵심 엔드포인트",
+                "group": "phone-cli 및 로컬",
+                "icon": "terminal",
+                "pages": [
+                  "ko/core/phone-cli",
+                  "ko/core/local-cli",
+                  "ko/core/kits-and-app-skills",
+                  "ko/core/built-on-pi",
+                  "ko/core/video-scraping",
+                  "ko/core/safety-and-human-approvals"
+                ]
+              },
+              {
+                "group": "Interact",
+                "icon": "arrow-pointer",
+                "pages": [
+                  "ko/interact",
+                  "ko/interact/prompt",
+                  "ko/interact/code",
+                  "ko/interact/direct",
+                  "ko/interact/sessions"
+                ]
+              },
+              {
+                "group": "에이전트 및 세션",
+                "icon": "robot",
+                "pages": [
+                  "ko/core/agent",
+                  "ko/core/agent/results",
+                  "ko/agents/create-an-agent",
+                  "ko/agents/send-a-turn",
+                  "ko/agents/follow-a-session",
+                  "ko/agents/answer-the-agent",
+                  "ko/agents/follow-up-messages",
+                  "ko/agents/structured-output",
+                  "ko/agents/choose-a-model",
+                  "ko/agents/recordings-and-replay",
+                  "ko/agents/stop-a-session",
+                  "ko/core/webhooks"
+                ]
+              },
+              {
+                "group": "앱 데이터",
                 "icon": "table-list",
                 "pages": [
                   "ko/core/overview",
-                  {
-                    "group": "Interact",
-                    "icon": "arrow-pointer",
-                    "pages": [
-                      "ko/interact",
-                      "ko/interact/prompt",
-                      "ko/interact/code",
-                      "ko/interact/direct",
-                      "ko/interact/sessions"
-                    ]
-                  },
                   {
                     "group": "Scrape",
                     "icon": "file-lines",
@@ -406,58 +448,7 @@
                       "ko/core/crawl/resume",
                       "ko/core/crawl/results"
                     ]
-                  },
-                  {
-                    "group": "Agent",
-                    "icon": "robot",
-                    "pages": [
-                      "ko/core/agent",
-                      "ko/core/agent/results"
-                    ]
-                  },
-                  "ko/core/webhooks"
-                ]
-              },
-              {
-                "group": "Lusor Local 및 가이드",
-                "icon": "terminal",
-                "pages": [
-                  "ko/core/local-cli",
-                  "ko/core/kits-and-app-skills",
-                  "ko/core/built-on-pi",
-                  "ko/core/video-scraping",
-                  "ko/core/safety-and-human-approvals"
-                ]
-              },
-              {
-                "group": "에이전트 및 세션",
-                "icon": "comments",
-                "pages": [
-                  "ko/agents/create-an-agent",
-                  "ko/agents/send-a-turn",
-                  "ko/agents/follow-a-session",
-                  "ko/agents/answer-the-agent",
-                  "ko/agents/follow-up-messages",
-                  "ko/agents/structured-output",
-                  "ko/agents/choose-a-model",
-                  "ko/agents/recordings-and-replay",
-                  "ko/agents/stop-a-session"
-                ]
-              },
-              {
-                "group": "폰",
-                "icon": "mobile",
-                "pages": [
-                  "ko/phones/overview",
-                  "ko/phones/personal-vs-cloud",
-                  "ko/phones/internet-and-static-ip",
-                  "ko/phones/add-and-remove",
-                  "ko/phones/live-view",
-                  "ko/phones/location-and-timezone",
-                  "ko/phones/language-and-identity",
-                  "ko/phones/phone-numbers-and-email",
-                  "ko/phones/shell",
-                  "ko/phones/browser-cdp"
+                  }
                 ]
               },
               {
@@ -571,6 +562,7 @@
                 "group": "연동",
                 "pages": [
                   "ko/connect/activepieces",
+                  "ko/connect/agent-device",
                   "ko/connect/agno",
                   "ko/connect/aws-strands",
                   "ko/connect/claude-agent-sdk",

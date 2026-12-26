@@ -10,7 +10,7 @@ bundle_id: com.apple.Preferences
 # 설정 (Settings)
 
 ## 두 플랫폼 공통
-- 알려진 페이지를 변경 없이 읽을 때는 `device_scrape`, 특정 페이지로 이동할 때는 `device_goto`를 사용합니다. 두 도구 모두 화면에 적힌 행 이름을 사용하므로 경로는 플랫폼에 따라 다릅니다. 예를 들어 iPhone에서는 `device_scrape({url: "app://settings/general/about"})`, Android에서는 `device_goto({route: ["About phone"]})`를 사용합니다.
+- 알려진 페이지를 변경 없이 읽을 때는 `phone_scrape`, 특정 페이지로 이동할 때는 `phone_goto`를 사용합니다. 두 도구 모두 화면에 적힌 행 이름을 사용하므로 경로는 플랫폼에 따라 다릅니다. 예를 들어 iPhone에서는 `phone_scrape({url: "app://settings/general/about"})`, Android에서는 `phone_goto({route: ["About phone"]})`를 사용합니다.
 - 행 이름은 제조사와 OS 버전에 따라 다릅니다. 원하는 행이 화면에 보이지 않으면 없다고 단정하기 전에 목록 전체를 스크롤하거나 설정 검색을 사용합니다.
 - "X가 켜져 있는가"에 대한 답은 스위치 상태에서 확인합니다. 행의 부제목이 아니라 스위치를 직접 읽고, 토글한 뒤에도 상태를 다시 확인합니다.
 - 작업에서 지정한 설정만 변경합니다. 그 외 모든 스위치, 슬라이더, 선택기는 그대로 둡니다.

@@ -9,7 +9,7 @@ app_package: com.tencent.mm
 # WeChat
 
 ## Opening
-- Open it with `device_openApp({app: "com.tencent.mm"})` on Android.
+- Open it with `phone_open({app: "com.tencent.mm"})` on Android.
 - WeChat on Android often exposes an empty or sparse accessibility tree, especially in Basic mode. Rely on the returned screen or screenshot instead of repeating empty reads or running blind swipe loops.
 
 ## Not set up

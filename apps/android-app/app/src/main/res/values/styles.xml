@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="page_bg">#F7F7F5</color>
+    <color name="card_bg">#FFFFFF</color>
+    <color name="card_stroke">#E4E4E0</color>
+    <color name="text_primary">#141413</color>
+    <color name="text_secondary">#5F5E59</color>
+    <color name="accent">#141413</color>
+    <color name="accent_text">#FFFFFF</color>
+    <color name="button_secondary_bg">#EFEFED</color>
+    <color name="button_secondary_text">#141413</color>
+    <color name="pill_dex_bg">#E6F4EA</color>
+    <color name="pill_dex_text">#137333</color>
+    <color name="pill_a11y_bg">#E8F0FE</color>
+    <color name="pill_a11y_text">#1967D2</color>
+    <color name="pill_warn_bg">#FEF7E0</color>
+    <color name="pill_warn_text">#B06000</color>
+    <bool name="light_system_bars">true</bool>
+
+    <style name="LusorLocalTheme" parent="@android:style/Theme.DeviceDefault.DayNight">
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:forceDarkAllowed">false</item>
+        <item name="android:windowBackground">@color/page_bg</item>
+        <item name="android:statusBarColor">@color/page_bg</item>
+        <item name="android:navigationBarColor">@color/page_bg</item>
+        <item name="android:windowLightStatusBar">@bool/light_system_bars</item>
+        <item name="android:windowLightNavigationBar">@bool/light_system_bars</item>
+    </style>
+</resources>

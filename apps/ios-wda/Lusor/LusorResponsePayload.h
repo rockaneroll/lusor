@@ -25,6 +25,9 @@ NS_ASSUME_NONNULL_BEGIN
 
 + (instancetype)payloadWithObject:(id)object statusCode:(NSInteger)statusCode;
 
+/// Wraps pre-serialized JSON UTF-8 bytes with an explicit HTTP status code.
++ (instancetype)payloadWithJSONData:(NSData *)jsonData statusCode:(NSInteger)statusCode;
+
 /// Convenience: 200 {"message": message}.
 + (instancetype)okWithMessage:(NSString *)message;
 

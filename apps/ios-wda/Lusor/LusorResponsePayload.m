@@ -5,11 +5,15 @@
 
 #import "LusorResponsePayload.h"
 
+#include <string.h>
+
 #import "FBLogger.h"
 #import "RouteResponse.h"
+#import "lusor_ios_runner.h"
 
 @interface LusorJSONPayload ()
-@property (nonatomic, strong) id object;
+@property (nonatomic, strong, nullable) id object;
+@property (nonatomic, copy, nullable) NSData *rawBody;
 @property (nonatomic, assign) NSInteger statusCode;
 @end
 
@@ -23,30 +27,56 @@
   return payload;
 }
 
++ (instancetype)payloadWithJSONData:(NSData *)jsonData statusCode:(NSInteger)statusCode
+{
+  LusorJSONPayload *payload = [self new];
+  payload.rawBody = jsonData;
+  payload.statusCode = statusCode;
+  return payload;
+}
+
 + (instancetype)okWithMessage:(NSString *)message
 {
-  return [self payloadWithObject:@{@"message": message} statusCode:200];
+  char *json = lusor_runner_payload_ok_json((message ?: @"").UTF8String);
+  if (NULL != json) {
+    NSData *data = [NSData dataWithBytes:json length:strlen(json)];
+    lusor_runner_free_string(json);
+    return [self payloadWithJSONData:data statusCode:200];
+  }
+  return [self payloadWithObject:@{@"message": message ?: @""} statusCode:200];
 }
 
 + (instancetype)errorWithMessage:(NSString *)message statusCode:(NSInteger)statusCode
 {
-  return [self payloadWithObject:@{@"error": message} statusCode:statusCode];
+  char *json = lusor_runner_payload_error_json((message ?: @"").UTF8String);
+  if (NULL != json) {
+    NSData *data = [NSData dataWithBytes:json length:strlen(json)];
+    lusor_runner_free_string(json);
+    return [self payloadWithJSONData:data statusCode:statusCode];
+  }
+  return [self payloadWithObject:@{@"error": message ?: @""} statusCode:statusCode];
 }
 
 - (void)dispatchWithResponse:(RouteResponse *)response
 {
-  NSError *error = nil;
-  NSData *body = [NSJSONSerialization dataWithJSONObject:self.object
-                                                 options:0
-                                                   error:&error];
+  NSData *body = self.rawBody;
   if (nil == body) {
-    [FBLogger logFmt:@"Failed to serialize Lusor JSON payload: %@", error];
-    response.statusCode = 500;
-    [response setHeader:@"Content-Type" value:@"application/json"];
-    [response respondWithData:[NSJSONSerialization dataWithJSONObject:@{@"error": @"internal_error: response serialization failed"}
-                                                              options:0
-                                                                error:nil]];
-    return;
+    id object = self.object;
+    NSError *error = nil;
+    if (nil != object) {
+      body = [NSJSONSerialization dataWithJSONObject:object
+                                             options:(NSJSONWritingOptions)0
+                                               error:&error];
+    }
+    if (nil == body) {
+      [FBLogger logFmt:@"Failed to serialize Lusor JSON payload: %@", error];
+      response.statusCode = 500;
+      [response setHeader:@"Content-Type" value:@"application/json"];
+      [response respondWithData:[NSJSONSerialization dataWithJSONObject:@{@"error": @"internal_error: response serialization failed"}
+                                                                options:(NSJSONWritingOptions)0
+                                                                  error:nil]];
+      return;
+    }
   }
   response.statusCode = self.statusCode;
   [response setHeader:@"Content-Type" value:@"application/json"];

@@ -1361,7 +1361,7 @@ export async function runScrapeTask(
 const COLD_START_REREADS = 2;
 
 /**
- * The screen an address names (a scrape's start, and an interact script's `page.goto`): an app opened and its path walked, or
+ * The screen an address names (a scrape's start, and an interact script's `phone.open`): an app opened and its path walked, or
  * A web page opened in the browser, with the address the browser shows.
  */
 export async function openAddress(

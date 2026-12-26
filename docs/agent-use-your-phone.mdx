@@ -44,13 +44,17 @@ npx lusor-ai scrape app://settings --formats markdown
 
 ## Connect your phone
 
-**iPhone.** On iOS 27, install the [Lusor iPhone app](/help/install-the-iphone-app) (TestFlight beta) to pair over Wi-Fi with no computer (requires a Lusor account), or use the Mac path below without Xcode. On iOS 17 to 26, your iPhone pairs through the Lusor Mac app on an Apple silicon Mac with full Xcode, your Apple ID, a USB cable for the first connection, and Developer Mode on the iPhone.
+**iPhone.** Setup depends on your iOS version:
+
+- **iOS 27+ (Wi-Fi):** Install [Lusor AI](/help/install-the-iphone-app) (TestFlight beta) and turn on **Workspace VPN** to pair over Wi-Fi with no cable or computer (requires a Lusor account; optional **Lusor Link** adds mobile data; **Lusor for Mac** also works without Xcode).
+- **iOS 26 (iOS 26.4+):** No Mac or Xcode required. Install [Lusor AI](/help/install-the-iphone-app) (TestFlight), sign in, turn on **Workspace VPN** on Wi-Fi, and finish a one-time wired USB pair in **Chrome or Edge** (browser WebUSB) with **Lusor Link** (or use **Lusor for Mac** as an optional fallback). Cellular is not supported yet on iOS 26 (Wi-Fi only for now).
+- **iOS 17 to 25 (older iOS before 26):** Pair through the **Lusor Mac app** (**Lusor for Mac**) on an Apple silicon Mac with full Xcode, your Apple ID, a USB cable for initial setup, and Developer Mode on the iPhone:
 
 1. [Install the Lusor Mac app](/help/install-the-mac-app) and sign in.
 2. Plug in your iPhone, tap **Trust**, and turn on Developer Mode.
-3. On iOS 17 to 26, choose **Build and Install** to put the Lusor Link driver on the iPhone. On iOS 27, Lusor skips signing and the driver build.
+3. On iOS 17 to 25, choose **Build and Install** to put the Lusor Link driver on the iPhone. On iOS 27+, Lusor skips signing and the driver build.
 
-After setup, the iPhone works over Wi-Fi on the same network as the Mac. See [Connect your iPhone](/help/connect-your-iphone). To drive an iPhone locally with `npx lusor-ai` and no Lusor account, run the Lusor WebDriverAgent runner on a Mac with Xcode over an isolated tunnel (`--wda-url`), USB `iproxy`, or an iOS Simulator. See [Local CLI](/core/local-cli).
+After setup on the Mac path, the iPhone works over Wi-Fi on the same network as the Mac. See [Connect your iPhone](/help/connect-your-iphone). To drive an iPhone locally with `npx lusor-ai` and no Lusor account, run the Lusor WebDriverAgent runner on a Mac with Xcode over an isolated tunnel (`--wda-url`), USB `iproxy`, or an iOS Simulator. See [Local CLI](/core/local-cli).
 
 **Android.** Your Android phone pairs to Lusor Cloud through Lusor Launcher on Android 12 or later, with no Mac required.
 
@@ -97,7 +101,7 @@ On the 9 November 2026 production Lusor build (DeepSeek V4.1 Flash, low reasonin
 
 ### Can ChatGPT control my iPhone?
 
-Yes. On iOS 27, the [Lusor iPhone app](/help/install-the-iphone-app) (TestFlight beta) pairs the iPhone over Wi-Fi with no computer, using a Lusor account. On iOS 17 to 26, pair through the [Lusor Mac app](/help/connect-your-iphone) on an Apple silicon Mac with full Xcode (USB cable for first setup, then Wi-Fi). Then install [Lusor in ChatGPT](https://chatgpt.com/plugins/plugin_asdk_app_6af6a18c77cc8191a124ebf654ef9a91) from its app directory and sign in to Lusor.
+Yes. On iOS 27+, [Lusor AI](/help/install-the-iphone-app) (TestFlight beta) pairs the iPhone over Wi-Fi with no cable or computer, using a Lusor account. On iOS 26 (iOS 26.4+), install **Lusor AI**, turn on **Workspace VPN** on Wi-Fi, and finish a one-time wired USB pair in Chrome or Edge with **Lusor Link** (no Mac or Xcode required; Wi-Fi only for now; **Lusor for Mac** optional). On iOS 17 to 25, pair through [Lusor for Mac](/help/connect-your-iphone) on an Apple silicon Mac with full Xcode (USB cable for initial setup, then Wi-Fi). Then install [Lusor in ChatGPT](https://chatgpt.com/plugins/plugin_asdk_app_6af6a18c77cc8191a124ebf654ef9a91) from its app directory and sign in to Lusor.
 
 ### Can Cursor or Codex control my Android phone without a Mac or Lusor account?
 

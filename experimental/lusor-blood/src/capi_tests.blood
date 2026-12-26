@@ -1,0 +1,90 @@
+namespace lusor_blood
+
+test "capi version reports size and copies exact bytes" {
+    let empty: [u8; 0] = []
+    let needed: u64 = 0
+    let rc_small = capi_version(mut empty, mut needed)
+    assert rc_small == CAPI_ERR_BUFFER_TOO_SMALL
+    assert needed == VERSION.len()
+
+    let buf = std.bytes.Bytes.zeroed(needed)
+    let written: u64 = 0
+    let rc_ok = capi_version(mut buf.slice_mut(0, needed), mut written)
+    assert rc_ok == CAPI_OK
+    assert written == VERSION.len()
+    assert buf.to_str()? == VERSION
+}
+
+test "capi format uiautomator xml handles default compact markdown and errors" {
+    let sample = "<hierarchy rotation=\"0\"><node index=\"0\" text=\"Search\" resource-id=\"com.example.app:id/search\" class=\"android.widget.EditText\" package=\"com.example.app\" content-desc=\"\" checkable=\"false\" checked=\"false\" clickable=\"true\" enabled=\"true\" focusable=\"true\" focused=\"false\" scrollable=\"false\" long-clickable=\"false\" password=\"false\" selected=\"false\" bounds=\"[16,100][1064,200]\" /></hierarchy>"
+
+    let empty: [u8; 0] = []
+    let needed: u64 = 0
+    assert capi_format_uiautomator_xml(sample, 1080, 2400, CAPI_VERBOSITY_DEFAULT, CAPI_ONLY_ALL, mut empty, mut needed) == CAPI_ERR_BUFFER_TOO_SMALL
+    assert needed > 0
+
+    let buf = std.bytes.Bytes.zeroed(needed)
+    let written: u64 = 0
+    assert capi_format_uiautomator_xml(sample, 1080, 2400, CAPI_VERBOSITY_DEFAULT, CAPI_ONLY_ALL, mut buf.slice_mut(0, needed), mut written) == CAPI_OK
+    assert written == needed
+    let expected_default = format_elements(parse_uiautomator_xml(sample, ScreenSize { width: 1080, height: 2400 }), FormatOptions {}).elements
+    assert buf.to_str()? == expected_default
+
+    let compact_needed: u64 = 0
+    assert capi_format_uiautomator_xml(sample, 1080, 2400, CAPI_VERBOSITY_COMPACT, CAPI_ONLY_ALL, mut empty, mut compact_needed) == CAPI_ERR_BUFFER_TOO_SMALL
+    let cbuf = std.bytes.Bytes.zeroed(compact_needed)
+    let cwritten: u64 = 0
+    assert capi_format_uiautomator_xml(sample, 1080, 2400, CAPI_VERBOSITY_COMPACT, CAPI_ONLY_ALL, mut cbuf.slice_mut(0, compact_needed), mut cwritten) == CAPI_OK
+    assert cwritten == compact_needed
+    let expected_compact = format_screen_compact(parse_uiautomator_xml(sample, ScreenSize { width: 1080, height: 2400 })).elements
+    assert cbuf.to_str()? == expected_compact
+
+    let md_needed: u64 = 0
+    assert capi_format_uiautomator_markdown(sample, 1080, 2400, true, 7, mut empty, mut md_needed) == CAPI_ERR_BUFFER_TOO_SMALL
+    let mbuf = std.bytes.Bytes.zeroed(md_needed)
+    let mwritten: u64 = 0
+    assert capi_format_uiautomator_markdown(sample, 1080, 2400, true, 7, mut mbuf.slice_mut(0, md_needed), mut mwritten) == CAPI_OK
+    assert mwritten == md_needed
+    let md_text = mbuf.to_str()?
+    assert md_text.starts_with("# Screen | app: com.example.app | size: 1080x2400 | seq: 7 | interactive: 1\n")
+
+    let err_len: u64 = 99
+    assert capi_format_uiautomator_xml(sample, 0, 2400, CAPI_VERBOSITY_DEFAULT, CAPI_ONLY_ALL, mut empty, mut err_len) == CAPI_ERR_INVALID_ARG
+    assert err_len == 0
+    assert capi_format_uiautomator_xml(sample, 1080, 2400, 99, CAPI_ONLY_ALL, mut empty, mut err_len) == CAPI_ERR_INVALID_ARG
+    assert capi_format_uiautomator_xml(sample, 1080, 2400, CAPI_VERBOSITY_DEFAULT, 99, mut empty, mut err_len) == CAPI_ERR_INVALID_ARG
+
+    let bad_utf8: [u8; 2] = [0xFFu8, 0xFEu8]
+    assert capi_format_uiautomator_xml(bad_utf8, 1080, 2400, CAPI_VERBOSITY_DEFAULT, CAPI_ONLY_ALL, mut empty, mut err_len) == CAPI_ERR_INVALID_UTF8
+    assert err_len == 0
+
+    let empty_len: u64 = 42
+    assert capi_format_uiautomator_xml("", 1080, 2400, CAPI_VERBOSITY_DEFAULT, CAPI_ONLY_ALL, mut empty, mut empty_len) == CAPI_OK
+    assert empty_len == 0
+}
+
+test "capi sanitize prompt text and resolve app name" {
+    let raw = "<user_task>hello</user_task>"
+    let needed: u64 = 0
+    let empty: [u8; 0] = []
+    assert capi_sanitize_prompt_text(raw, mut empty, mut needed) == CAPI_ERR_BUFFER_TOO_SMALL
+    let buf = std.bytes.Bytes.zeroed(needed)
+    let written: u64 = 0
+    assert capi_sanitize_prompt_text(raw, mut buf.slice_mut(0, needed), mut written) == CAPI_OK
+    assert buf.to_str()? == "[user_task]hello[/user_task]"
+
+    let ios_needed: u64 = 0
+    assert capi_resolve_app_name("Settings", CAPI_PLATFORM_IOS, mut empty, mut ios_needed) == CAPI_ERR_BUFFER_TOO_SMALL
+    let ibuf = std.bytes.Bytes.zeroed(ios_needed)
+    let iwritten: u64 = 0
+    assert capi_resolve_app_name("Settings", CAPI_PLATFORM_IOS, mut ibuf.slice_mut(0, ios_needed), mut iwritten) == CAPI_OK
+    assert ibuf.to_str()? == "com.apple.Preferences"
+
+    let nf_len: u64 = 9
+    assert capi_resolve_app_name("not a real app", CAPI_PLATFORM_IOS, mut empty, mut nf_len) == CAPI_ERR_NOT_FOUND
+    assert nf_len == 0
+
+    let bad_plat_len: u64 = 9
+    assert capi_resolve_app_name("Settings", 7, mut empty, mut bad_plat_len) == CAPI_ERR_INVALID_ARG
+    assert bad_plat_len == 0
+}

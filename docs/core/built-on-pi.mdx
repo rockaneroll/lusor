@@ -23,7 +23,7 @@ flowchart LR
     hooks["Extension hooks\n(tool_call, context, turn_end)"]
   end
 
-  waist["InteractEngine narrow waist\npage.* locators + { ref, seq } snapshots"]
+  waist["InteractEngine narrow waist\nphone.* verbs + { ref, seq } snapshots"]
 
   subgraph drivers ["DeviceDriver"]
     android["AdbDriver\nWi-Fi, USB, Emulator"]
@@ -51,14 +51,14 @@ Pi separates the model loop from tool policies:
 
 - **`ExtensionFactory` composition.** `apps/agent-service/src/session.ts` installs `createMobileUseExtension`, prompt-model restoration, `deviceCodemodeExtension` (when a phone is attached), and optional connector and analytics extensions.
 - **One serialized device queue.** Unlike file reads in a coding agent, a phone has one screen and one touch controller. Mutating actions (`DEVICE_MUTATING_TOOLS`) run sequentially through a ticket queue so taps, swipes, and typing cannot race each other.
-- **Same hooks for direct tools and scripts.** In codemode, a single model turn can run several Playwright-style `page.*` operations (`page.goto`, `page.getByText`, `page.getByLabel`, `page.snapshot()`, `page.tap`). Pi attaches `event.parentToolCallId` to every child call, so every action inside a script still passes through `tool_call` and `tool_result` hooks, the `DEVICE_SCRIPT_TOOLS` allowlist, spend caps, offline stops, and screen guards.
+- **Same hooks for direct tools and scripts.** In codemode, a single model turn can run several flat `phone.*` operations (`phone.open`, `phone.tap`, `phone.type`, `phone.snapshot()`, `phone.wait`). Pi attaches `event.parentToolCallId` to every child call, so every action inside a script still passes through `tool_call` and `tool_result` hooks, the `DEVICE_SCRIPT_TOOLS` allowlist, spend caps, offline stops, and screen guards.
 
 ## Context elision and generational snapshot refs
 
 Mobile sessions generate many similar screens. Lusor handles history and tap freshness separately:
 
 - **Prefix-friendly context elision.** A `pi.on("context", ...)` handler compacts older reads in fixed blocks instead of dropping one read per turn so model prompt caches stay valid. On iOS screen reads, elision defaults to keeping the newest 2 reads in full and replacing the oldest block of 8 (`SCREEN_READ_KEEP = 2`, `SCREEN_READ_BLOCK = 8`) with compact text digests; screenshots keep the newest 1 and replace pairs of 2 (`SCREENSHOT_KEEP = 1`, `SCREENSHOT_BLOCK = 2`). `SessionManager` keeps the full durable transcript in `session.jsonl`.
-- **Generational `{ ref, seq }` snapshot refs.** `InteractEngine` in `packages/local/src/interact-engine.ts` binds every element ref (`e0`, `e1`, ...) to a monotonic snapshot generation (`seq`). Before tapping or filling by ref, the engine verifies that `seq` is still the active snapshot generation. If the screen changed, the tap is blocked: `page.*` scripts throw `StaleRefError` and direct action lists return `stale_ref` with `failedIndex`, `expectedSeq`, `currentSeq`, and the fresh `screen`. Inspect the new screen and retry only the rejected step rather than replaying earlier actions.
+- **Generational `{ ref, seq }` snapshot refs.** `InteractEngine` in `packages/local/src/interact-engine.ts` binds every element ref (`e0`, `e1`, ...) to a monotonic snapshot generation (`seq`). Before tapping or typing by ref, the engine verifies that `seq` is still the active snapshot generation. If the screen changed, the tap is blocked: `phone.*` scripts throw `StaleRefError` and direct action lists return `stale_ref` with `failedIndex`, `expectedSeq`, `currentSeq`, and the fresh `screen`. Inspect the new screen and retry only the rejected step rather than replaying earlier actions.
 - **Platform-filtered skills.** `loadSkills` parses YAML front matter and loads only guides matching the phone's platform (`ios` or `android`) or platform-neutral guides, keeping discovered paths confined inside the configured skill source directory.
 
 ## Three ways to run the same architecture
@@ -93,7 +93,7 @@ From `apps/agent-service`, `runLocal` embeds the agent runner directly in TypeSc
 
 | Symptom or error | Cause | Fix |
 | --- | --- | --- |
-| `StaleRefError` or `stale_ref` | The screen changed between taking a snapshot and acting on `{ ref, seq }` | Read the fresh snapshot returned in the error or call `page.snapshot()`, then retry only the rejected step (note `failedIndex` in direct lists). |
+| `StaleRefError` or `stale_ref` | The screen changed between taking a snapshot and acting on `{ ref, seq }` | Read the fresh snapshot returned in the error or call `phone.snapshot()`, then retry only the rejected step (note `failedIndex` in direct lists). |
 | `runner_unavailable` when calling `runLocal` with `interact_code` | Embedded `runLocal` does not register a script runner automatically | Use `npx lusor-ai interact --code`, Lusor Cloud `/v1/interact`, or register a runner with `registerInteractCodeRunner`. |
 | `bun run src/lusor-local.ts` fails to resolve `@lusor/local` | Dependencies in `packages/local` were not installed first | Run `(cd packages/local && bun install)` before running `bun install` in `apps/agent-service`. |
 
@@ -104,7 +104,7 @@ From `apps/agent-service`, `runLocal` embeds the agent runner directly in TypeSc
     Drive local Android and iOS phones with npx lusor-ai.
   </Card>
   <Card title="Code turns" icon="code" href="/interact/code">
-    Full reference for page.* locators, page.snapshot(), and StaleRefError.
+    Full reference for flat phone.* verbs, phone.snapshot(), and StaleRefError.
   </Card>
   <Card title="Connect Pi" icon="plug" href="/connect/pi">
     Install @lusor/pi-phone-use or add Lusor MCP to your Pi session.

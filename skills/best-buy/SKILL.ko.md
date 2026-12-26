@@ -10,7 +10,7 @@ bundle_id: com.bestbuy.buyapp
 # Best Buy
 
 ## 앱 실행 및 이동
-- Android에서는 `device_openApp({app: "com.bestbuy.android"})`, iPhone에서는 `device_openApp({app: "com.bestbuy.buyapp"})`로 앱을 엽니다.
+- Android에서는 `phone_open({app: "com.bestbuy.android"})`, iPhone에서는 `phone_open({app: "com.bestbuy.buyapp"})`로 앱을 엽니다.
 - 로그인하지 않아도 검색할 수 있습니다.
 - 하단 바에는 Home, Shop, Discover, Wallet, Account, Deals가 표시됩니다. 위치가 아니라 라벨로 탭을 선택합니다.
 

@@ -33,6 +33,7 @@
     "./skills/phone-app-data",
     "./skills/phone-tasks",
     "./skills/phone-setup",
+    "./skills/phone-account",
     "./skills/phone-fleet",
     "./skills/phone-controls",
     "./skills/phone-secure-references"

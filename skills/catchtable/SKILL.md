@@ -10,7 +10,7 @@ bundle_id: co.catchtable.m
 # CatchTable (캐치테이블)
 
 ## Opening and moving around
-- Open the app with `device_openApp({app: "co.kr.catchtable.android.catchtable_app"})` on Android or `device_openApp({app: "co.catchtable.m"})` on iPhone.
+- Open the app with `phone_open({app: "co.kr.catchtable.android.catchtable_app"})` on Android or `phone_open({app: "co.catchtable.m"})` on iPhone.
 - The bottom bar holds visible tabs such as 홈 (Home), 검색 (Search), 웨이팅 (Waiting), 내 예약 (My Reservations), and 마이 (My). Pick tabs by label, not position.
 - Event popups or promotional sheets often appear on launch. Close them with 닫기 (Close) or 오늘 보지 않기 (Hide today).
 

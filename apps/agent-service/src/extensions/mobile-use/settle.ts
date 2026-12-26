@@ -125,7 +125,7 @@ export function createSettle(mobile: MobileSession) {
   type MaybeCaptured = CaptureShown | { error: string; status?: number; code?: PhoneOffline["code"]; retryable?: boolean } | null;
 
   const screenshotOnlyCapture = (): CaptureShown => ({
-    summary: "Screenshot requested. Call device_snapshot to observe the UI.",
+    summary: "Screenshot requested. Call phone_snapshot to observe the UI.",
     capture: {
       snapshot_id: "",
       elements: "",

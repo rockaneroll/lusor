@@ -46,7 +46,7 @@ Each [Lusor Core](/core/overview) call is one method. `interact`, `scrape`, `cra
 ```python Interact
 task_id, turn = lusor.interact(
     "app://settings",
-    code='await page.getByText("General").tap();',
+    code='await phone.tap({ text: "General" });',
     formats=["markdown"],
 )
 task_id, turn = lusor.interact(task_id, prompt="Open About and read the model name.")

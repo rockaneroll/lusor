@@ -10,7 +10,7 @@ bundle_id: com.hammerandchisel.discord
 # Discord
 
 ## 앱 실행
-- Android에서는 `device_openApp({app: "com.discord"})`, iPhone에서는 `device_openApp({app: "com.hammerandchisel.discord"})`로 앱을 엽니다.
+- Android에서는 `phone_open({app: "com.discord"})`, iPhone에서는 `phone_open({app: "com.hammerandchisel.discord"})`로 앱을 엽니다.
 - 로그아웃 상태에서는 "WELCOME TO DISCORD" 화면에 Register와 Log In 두 버튼만 나타납니다.
 
 ## 로그인 장벽

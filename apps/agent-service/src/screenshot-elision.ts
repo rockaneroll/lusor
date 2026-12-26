@@ -3,7 +3,7 @@ import type { ContextEvent } from "@earendil-works/pi-coding-agent";
 type AgentMessage = ContextEvent["messages"][number];
 export type Picture = { type: "image"; data: string; mimeType: string };
 
-const isDeviceTool = (name: string): boolean => name.startsWith("device_");
+const isDeviceTool = (name: string): boolean => name.startsWith("phone_") || name.startsWith("device_");
 const isPictureTool = (name: string): boolean => name === "screenshot" || isDeviceTool(name);
 
 const SCREENSHOT_KEEP = 1;

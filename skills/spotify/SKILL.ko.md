@@ -10,7 +10,7 @@ bundle_id: com.spotify.client
 # Spotify
 
 ## 앱 실행
-- Android에서는 `device_openApp({app: "com.spotify.music"})`, iPhone에서는 `device_openApp({app: "com.spotify.client"})`로 앱을 엽니다.
+- Android에서는 `phone_open({app: "com.spotify.music"})`, iPhone에서는 `phone_open({app: "com.spotify.client"})`로 앱을 엽니다.
 
 ## 로그아웃 상태에서는 진입 불가
 로그인된 계정이 없으면 Android와 iPhone 모두 Spotify 로고와 "Millions of songs. Free on Spotify." 문구, 초록색 "Sign up free" 버튼, 테두리선 "Log in" 버튼 두 개만 있는 시작 화면으로 열립니다. 탐색이나 비회원 옵션은 없습니다.

@@ -10,7 +10,7 @@ The login screen has one "Phone number or email" field with Continue, plus Googl
 
 ## The email code
 
-- The 6-digit code field shows as static text, "Verification code, six digits". `device_fill` with a text selector does not reach it. Fill it with a selector on its description (`desc`) instead.
+- The 6-digit code field shows as static text, "Verification code, six digits". `phone_type` with a text selector does not reach it. Fill it with a selector on its description (`desc`) instead.
 - Continue appears only after the field has content.
 - Use the code the person gives you.
 

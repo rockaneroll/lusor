@@ -10,7 +10,7 @@
 
 #import "FBLogger.h"
 #import "FBScreenshot.h"
-#import "LusorBroadcastPipeline.h"
+#import "lusor_ios_runner.h"
 #import "XCUIScreen.h"
 
 NSErrorDomain const LusorScreenshotSourceErrorDomain = @"ai.lusor.capture.screenshot";

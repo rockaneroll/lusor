@@ -10,7 +10,7 @@ bundle_id: com.nhncorp.NaverMap
 # 네이버 지도 (Naver Map)
 
 ## 앱 실행 및 이동
-- Android에서는 `device_openApp({app: "com.nhn.android.nmap"})`, iPhone에서는 `device_openApp({app: "com.nhncorp.NaverMap"})`로 앱을 엽니다.
+- Android에서는 `phone_open({app: "com.nhn.android.nmap"})`, iPhone에서는 `phone_open({app: "com.nhncorp.NaverMap"})`로 앱을 엽니다.
 - 상단 바에 검색창(장소, 버스, 지하철, 주소 검색 / Search places, buses, subways, addresses)이 있고 그 아래에 음식점, 카페, 편의점 같은 카테고리 칩이 배치됩니다.
 - 하단 내비게이션 바에는 지도, 주변, 저장, 대중교통, 내비게이션, MY 등의 탭이 표시됩니다. 위치가 아니라 라벨로 선택합니다.
 - 이전 세션에서 열려 있던 장소 카드가 남아 있다면 새 검색을 시작하기 전에 닫습니다.

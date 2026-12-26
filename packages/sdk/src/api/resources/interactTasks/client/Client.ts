@@ -38,9 +38,16 @@ export class InteractTasksClient {
      * and no script runner. `state` returns snapshot `seq` and element
      * `ref`s (`e0..eN`), `tap` and `fill` accept `{ ref, seq? }` or
      * declarative selectors (failing with `stale_ref` and a fresh `screen`
-     * when a ref is stale), and `code` scripts have `page.snapshot()`,
-     * `page.getByRef(ref, seq?)`, `page.tap({ ref })`, `page.longTap`, and
-     * `page.fill` alongside `page.getBy*` locators.
+     * when a ref is stale), and `code` scripts use the flat `phone` handle
+     * (`phone.snapshot()`, `phone.screenshot()`, `phone.tap(target)`,
+     * `phone.longTap(target)`, `phone.type(target, text)`,
+     * `phone.press(key, target?)`, `phone.back()`, `phone.home()`,
+     * `phone.scroll(direction)`, `phone.swipe(from, to)`,
+     * `phone.open(target, opts?)`, `phone.wait(msOrTarget, opts?)`,
+     * `phone.text(target)`, `phone.visible(target)`, `phone.count(target)`,
+     * plus `phone.clipboard`, `phone.notifications`, and `phone.files`),
+     * passing targets directly (`"e4"`, `{ ref, seq? }`,
+     * `{ text | desc | id | res, index? }`, `{ describe }`, or `{ x, y }`).
      *
      * Opening the address is not charged. The turn is charged as a turn:
      * a script by its runner minutes, a prompt by the AI it uses, and
@@ -393,8 +400,7 @@ export class InteractTasksClient {
     /**
      * Stops the turn running on the task's phone. A task with nothing
      * running answers the same `200` with `status: "noop"`, so a repeat is
-     * safe. Like Firecrawl's `stopInteraction`, it answers `success` and
-     * `sessionDurationMs`.
+     * safe. It returns `success` and `sessionDurationMs`.
      *
      * @param {Lusor.StopInteractTasksRequest} request
      * @param {InteractTasksClient.RequestOptions} requestOptions - Request-specific configuration.

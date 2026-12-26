@@ -1,0 +1,70 @@
+{
+  "name": "@lusor/agent-device",
+  "version": "0.1.0",
+  "description": "Lusor cloud Android and iOS direct-device-provider plugin for Callstack agent-device.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "agent-device": {
+    "apiVersion": 3,
+    "provider": "lusor"
+  },
+  "exports": {
+    ".": {
+      "import": "./dist/agent-device.mjs",
+      "types": "./dist/agent-device.d.ts"
+    },
+    "./agent-device": {
+      "import": "./dist/agent-device.mjs",
+      "types": "./dist/agent-device.d.ts"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "keywords": [
+    "agent-device",
+    "agent-device-plugin",
+    "lusor",
+    "android",
+    "ios",
+    "iphone",
+    "mobile-automation",
+    "ai-agent"
+  ],
+  "homepage": "https://docs.lusor.ai",
+  "author": {
+    "name": "Lusor",
+    "email": "support@lusor.ai"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lusor-ai/lusor.git",
+    "directory": "integrations/agent-device"
+  },
+  "bugs": {
+    "email": "support@lusor.ai"
+  },
+  "scripts": {
+    "build": "tsdown --config tsdown.config.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/*.test.ts",
+    "check": "npm run typecheck && npm run build && npm test && npm pack --dry-run",
+    "prepack": "npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "agent-device": "0.22.15",
+    "tsdown": "^0.23.12",
+    "typescript": "^5.8.3"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

@@ -23,6 +23,7 @@ description: 사용자가 iPhone 또는 Android 폰 제어, 모바일 앱 내 �
 관련 보조 스킬이 설치되어 있으면 해당 스킬을 불러오고, 없으면 아래 표와 규칙을 직접 따르세요.
 
 - `phone-setup`: 최초 페어링 및 읽기 전용 연결 진단.
+- `phone-account`: 계정 권한(entitlements), 플랜 한도, 추가 크레딧, Ambassadors, Affiliates 및 결제 경계.
 - `phone-fleet`: 다중 폰 선택, 실행 대기열 확인, 권한이 있는 클라우드 폰 시작 또는 중지, 무료 앱 카탈로그.
 - `phone-app-data`: `app://` 주소 매핑, 스크랩, 영상 검색, 필터링된 크롤링, 화면 근거 기반 데이터 추출.
 - `phone-tasks`: 자율형 `lusor_agent` 실행, 상태 폴링, 복구, 사용자 승인 처리.

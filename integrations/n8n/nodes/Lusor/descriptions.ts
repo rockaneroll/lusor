@@ -980,7 +980,7 @@ export const fieldProperties: INodeProperties[] = [
 			{
 				name: 'Code (JavaScript)',
 				value: 'code',
-				description: 'Run JavaScript with page.snapshot(), page.getByRef(), and locators',
+				description: 'Run JavaScript with flat phone.* verbs and target objects',
 			},
 			{
 				name: 'Direct Actions',
@@ -1045,9 +1045,9 @@ export const fieldProperties: INodeProperties[] = [
 		required: true,
 		default: '',
 		placeholder:
-			'const snap = await page.snapshot();\nawait page.tap({ ref: "e0", seq: snap.seq });',
+			'const snap = await phone.snapshot();\nawait phone.tap({ ref: "e0", seq: snap.seq });',
 		description:
-			'JavaScript with access to page (page.snapshot(), page.getByRef(ref, seq?), page.tap(), page.fill(), page.getByText(), page.getByLabel(), page.getByTestId(), page.getByDescription())',
+			'JavaScript with access to phone (phone.snapshot(), phone.screenshot(), phone.tap(target), phone.longTap(target), phone.type(target, text), phone.press(key), phone.back(), phone.home(), phone.scroll(direction), phone.swipe(...), phone.open(appOrUrl), phone.wait(target), phone.text(target), phone.visible(target), phone.count(target))',
 		displayOptions: {
 			show: {
 				resource: ['interact'],

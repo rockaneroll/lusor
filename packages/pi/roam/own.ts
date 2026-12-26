@@ -244,7 +244,7 @@ export const InteractArgs = obj({
   code: opt(
     described(
       str({ min: 1, max: 65_536 }),
-      'JavaScript run with page: await page.snapshot(), page.getByRef(ref, seq?), page.tap({ ref }), page.fill({ ref }, value), or locators like page.getByText("Search").tap() and page.getByDescription(...).',
+      'JavaScript run with phone: await phone.snapshot(), phone.tap({ ref, seq? }), phone.longTap(target), phone.type(target, text), phone.press(key), phone.scroll(direction), phone.open(appOrUrl), phone.wait(target), phone.text(target), phone.visible(target), phone.count(target), with targets { ref, seq? }, { text | desc | res, index? }, or { describe } ({ x, y } coordinates apply to phone.tap and phone.longTap only).',
     ),
   ),
   direct: opt(

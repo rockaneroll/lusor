@@ -23,7 +23,7 @@ import Lusor from "@lusor/sdk";
 const lusor = new Lusor({ apiKey: process.env.LUSOR_API_KEY! });
 ```
 
-The client is the package's default export, the way Firecrawl's is. It is also
+The client is the package's default export. It is also
 exported by name as `LusorClient`. The named `Lusor` export holds the API's
 types and errors. Your default import already uses the name `Lusor`, so import
 the named export under another name:
@@ -56,7 +56,7 @@ const [phone] = await lusor.devices.list();
 await lusor.agent({ prompt: "...", device: phone.id });
 ```
 
-The result reads like Firecrawl's agent status: `success`, `status`, `data`
+The result returns `success`, `status`, `data`
 (the answer) and `expiresAt` (when the answer leaves your plan's history
 window, or `null`), plus `recordingUrl` and, while the task runs,
 `liveViewUrl`. Ask for an object your own schema describes, and read it from
@@ -87,7 +87,7 @@ const status = await lusor.getAgentStatus(id);
 A task is a run: its id is the session id, so `lusor.session(id).get()`
 and `lusor.session(id).recording()` describe the same run. One task holds
 its phone for its duration. A task sent to a phone that is running another one
-waits for it, as Firecrawl's concurrency queue does, and starts when the phone
+waits for it in the phone's queue and starts when the phone
 frees; its result's `metadata.concurrencyLimited` and
 `metadata.concurrencyQueueDurationMs` say it waited and for how long. A task
 still waiting after 15 minutes fails with `queue_expired`, uncharged.
@@ -157,7 +157,7 @@ screen first, and the page is read once the app comes back to the front for
 this link. That shows the app took the link, not which page it chose to show:
 an app that comes forward on its earlier screen is read as it is. An app that
 doesn't open the link fails the call without reading anything, and an app the
-phone doesn't have fails with `app_not_installed`. A `page.goto` that fails
+phone doesn't have fails with `app_not_installed`. A `phone.open` call that fails
 ends the script like any other error, and the turn is priced as a turn. Chrome reports the page's address after any
 redirect as `metadata.url`; for any other app, `metadata.url` is the address
 you passed.
@@ -194,7 +194,7 @@ its list that leads to another page and reads those too, until `limit` pages
 are read or every row has been tried. Started at an app's address
 (`app://music`), it also opens each tab of the app's tab bar and the rows of
 each tab's page. Each page is read the way `scrape` reads
-one, as Markdown. It answers Firecrawl's crawl status: `status`, `completed`,
+one, as Markdown. It returns the crawl status: `status`, `completed`,
 `total`, `creditsUsed` and the pages in `data`. While a crawl runs,
 `getCrawlStatus(id)` already holds the pages read so far.
 
@@ -208,8 +208,8 @@ for (const page of general.data) {
 }
 ```
 
-`includePaths` and `excludePaths` choose the rows and tabs a crawl opens, as
-Firecrawl's do: regular expressions matched against the path of the address a
+`includePaths` and `excludePaths` choose the rows and tabs a crawl opens:
+regular expressions matched against the path of the address a
 row or tab would have (`/general/shut-down` of
 `app://settings/general/shut-down`). Without them a crawl opens every row,
 including one that acts when tapped (a number that dials, Shut Down), so
@@ -268,13 +268,13 @@ whose row is not found ends the crawl with `handle_not_found`.
 Pass an address and either a `prompt` for the agent or a `code` script. The
 call opens the address as `scrape` does, runs the steps on the screen it
 reaches, and returns the result in one call. A script runs without a model
-and uses `page` to read and operate the phone.
+and uses the flat `phone` handle to read and operate the phone.
 
 ```ts
 const turn = await lusor.interact("app://chrome", {
   code: `
-    await page.getByText("Search or type URL").fill("fluffy slippers");
-    await page.keyboard.press("Enter");
+    await phone.type({ text: "Search or type URL" }, "fluffy slippers");
+    await phone.press("Enter");
   `,
   formats: ["markdown"],
 });
@@ -294,7 +294,7 @@ A turn's result carries the task's `id`. Pass it, or the id from `agent` or
 
 ```ts
 const next = await lusor.interact(turn.id, {
-  code: 'return await page.getByText("Free delivery").isVisible();',
+  code: 'return await phone.visible({ text: "Free delivery" });',
 });
 console.log(next.output); // "true" or "false"
 ```
@@ -331,7 +331,7 @@ between turns.
 
 ## What a task costs
 
-Every task result says what it was charged, in credits, as Firecrawl's does:
+Every task result reports what it was charged in credits:
 `creditsUsed` on `agent` results, and `metadata.creditsUsed` on a scrape
 document (the AI the scrape used at twice its cost, plus 4 with `json`). Lusor cloud phone minutes
 are charged every 5 minutes while a run goes and everything else when it ends,

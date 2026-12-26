@@ -10,7 +10,7 @@ bundle_id: com.instacart.client
 # Instacart
 
 ## Opening
-- Open it with `device_openApp({app: "com.instacart.client"})`. The id is the same on Android and iPhone.
+- Open it with `phone_open({app: "com.instacart.client"})`. The id is the same on Android and iPhone.
 - The app opens on a welcome screen with a personal or business account switch and the sign-up and log-in buttons.
 
 ## The sign-in wall

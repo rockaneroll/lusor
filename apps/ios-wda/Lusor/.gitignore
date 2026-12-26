@@ -1,2 +1,2 @@
-# Local build artifacts (staged by Scripts/build-denylist-lib.sh on the Mac)
+# Local build artifacts (staged by Scripts/build-ios-runner-lib.sh on the Mac)
 Vendor/

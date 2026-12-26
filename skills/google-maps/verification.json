@@ -1,6 +1,15 @@
 {
   "runs": [
     {
+      "date": "2026-12-26",
+      "result": "pass",
+      "task": "Compare wheelchair access at The British Museum and Monument to the Great Fire of London in About. Confirm that the enclosing descriptions say Has for the museum entrance, car park and toilet, and No for the Monument entrance and car park, with no accessible toilet row listed there.",
+      "platform": "android",
+      "device": "OnePlus 7T",
+      "os_version": "Android 12",
+      "app_version": "26.50.01.1037654286"
+    },
+    {
       "date": "2026-12-08",
       "result": "pass",
       "task": "Search Google Maps for Central Park signed out, open the place details sheet, and report the tabs, controls and rating",

@@ -10,7 +10,7 @@ author: Vivekagent47
 # Pinterest (Android)
 
 ## Opening and moving around
-- Always start with `device_openApp({app: "com.pinterest"})`, even when Pinterest is already on screen. A tap before that is refused because the task did not open the app.
+- Always start with `phone_open({app: "com.pinterest"})`, even when Pinterest is already on screen. A tap before that is refused because the task did not open the app.
 - The bottom bar holds Home, Search and Saved (Saved shows the account avatar). Pick tabs by label, not position.
 - Home shows a pin feed with Create (+) and Inbox at the top right.
 - A full screen promo can cover Home on launch (for example a vision board campaign). Close it with "Close screen". Close "Visit" ads and sponsored spotlights; never tap them.

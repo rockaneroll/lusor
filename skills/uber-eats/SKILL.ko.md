@@ -10,7 +10,7 @@ bundle_id: com.ubercab.UberEats
 # Uber Eats
 
 ## 앱 실행
-- Android에서는 `device_openApp({app: "com.ubercab.eats"})`, iPhone에서는 `device_openApp({app: "com.ubercab.UberEats"})`로 앱을 엽니다.
+- Android에서는 `phone_open({app: "com.ubercab.eats"})`, iPhone에서는 `phone_open({app: "com.ubercab.UberEats"})`로 앱을 엽니다.
 - 최초 실행 화면에 "Get started with Uber Eats"와 Continue 버튼이 표시됩니다. Continue를 누르면 "Sign up or Log in with Uber" 화면으로 이동합니다.
 
 ## 로그인 장벽

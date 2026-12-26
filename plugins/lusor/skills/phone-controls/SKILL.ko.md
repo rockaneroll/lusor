@@ -41,7 +41,7 @@ description: 폰의 실시간 화면이나 UI 요소를 검사하거나, 정확�
 
 - `direct: [{ type: "state" }]`(`url` 포함 또는 생략)로 시작해 `id`, `seq`, `e0..eN` 참조를 받으세요.
 - 요소 지정에는 세대별 `{ ref, seq }` 참조 또는 0 기반 셀렉터(`{ text | desc | res, index? }`)를 사용하세요. 구형 1 기반 단독 `index` 타게팅은 절대 사용하지 마세요.
-- `code` 턴에서는 `page.snapshot()`, `page.getByRef`, `page.getByText`, `page.getByLabel`, `page.getByTestId`, `page.getByDescription`, `page.tap`, `page.longTap`, `page.fill`, `page.scroll`, `page.goto`, `page.textContent`를 사용하세요.
+- `code` 턴에서는 타깃 객체(`{ ref, seq? }`, `{ text | desc | res, index? }`, `{ describe }`를 지원하며 `{ x, y }` 좌표는 `phone.tap`과 `phone.longTap`에서만 지원)를 직접 받는 `phone.snapshot()`, `phone.screenshot()`, `phone.tap(target)`, `phone.longTap(target)`, `phone.type(target, text)`, `phone.press(key)`, `phone.back()`, `phone.home()`, `phone.scroll(direction)`, `phone.swipe(...)`, `phone.open(appOrUrl)`, `phone.wait(target)`, `phone.text(target)`, `phone.visible(target)`, `phone.count(target)`를 사용하세요.
 - `stale_ref`가 발생하면 오류에 포함된 최신 화면을 읽거나 `state`를 실행한 뒤 거부된 동작만 다시 시도하세요.
 - 작업이 끝나면 `lusor_interact_stop({ id })`로 세션을 닫으세요.
 

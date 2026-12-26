@@ -33,7 +33,7 @@ const lusor = new LusorClient({ apiKey: process.env.LUSOR_API_KEY! });
 
 ```ts Interact
 const turn = await lusor.interact("app://settings", {
-  code: 'await page.getByText("General").tap();',
+  code: 'await phone.tap({ text: "General" });',
   formats: ["markdown"],
 });
 const next = await lusor.interact(turn.id, { prompt: "Open About and read the model name." });

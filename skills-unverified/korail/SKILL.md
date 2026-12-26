@@ -10,7 +10,7 @@ bundle_id: com.korail.KorailTalk
 # KORAIL+ (코레일톡 / 코레일+)
 
 ## Opening and moving around
-- Open the app with `device_openApp({app: "com.korail.talk"})` on Android or `device_openApp({app: "com.korail.KorailTalk"})` on iPhone.
+- Open the app with `phone_open({app: "com.korail.talk"})` on Android or `phone_open({app: "com.korail.KorailTalk"})` on iPhone.
 - The home screen centers on 승차권 예매 (Ticket Lookup) with 출발 (Departure station), 도착 (Arrival station), 출발일 (Departure date and time), and 인원 (Passengers). Pick controls by label, not position.
 - Close startup notices or service announcements with 닫기 (Close) or 확인 (OK).
 

@@ -35,7 +35,7 @@ Lusor Cloud를 사용하려면 Lusor 계정과 API 키가 필요합니다. `LUSO
 | 한 화면 아래의 여러 페이지 읽기 | 시작 주소, `limit`, `max_depth`와 함께 `lusor_crawl`. |
 | TikTok, Instagram, YouTube에서 검색한 영상 조회 | `query`와 `app`을 지정한 `lusor_search`. |
 | 한 화면에서 정확한 단계 실행(참조 읽기, 탭, 입력, 스와이프, 타이핑, 스크린샷) | `direct`를 지정한 `lusor_interact`. |
-| 화면을 대상으로 짧은 스크립트 실행 | `code`를 지정한 `lusor_interact`. `await page.getByText("Search").tap()` 또는 `await page.snapshot()`과 `page.tap({ ref })`처럼 `page`를 쓰는 JavaScript 스크립트를 전달합니다. |
+| 화면을 대상으로 짧은 스크립트 실행 | `code`를 지정한 `lusor_interact`. `await phone.tap({ text: "Search" })` 또는 `const snap = await phone.snapshot(); await phone.tap({ ref: "e0", seq: snap.seq });`처럼 `phone`을 쓰는 JavaScript 스크립트를 전달합니다. |
 | 한 화면에서의 몇 가지 단계를 자연어로 지시 | `prompt`를 지정한 `lusor_interact`. |
 | 여러 앱에 걸친 다단계 작업이나 판단이 필요한 작업 | 완결된 `prompt`를 지정한 `lusor_agent`. |
 | 현재 플랜과 남은 크레딧 확인 | `action: "balance"`를 지정한 `lusor_account`. |
@@ -53,7 +53,7 @@ Lusor Cloud와 로컬 모드 모두 `lusor_interact`에서 동일한 스냅샷 �
 
 - **`direct` `state`와 세대별 참조.** `{type:"state"}`는 단조 증가하는 `seq`와 각 요소가 세대별 `ref`(`e0`, `e1`, ...)를 갖는 `elements` 배열을 반환합니다. 현재 스냅샷의 요소에 바로 동작하려면 `{type:"tap",ref:"e0",seq:1}` 또는 `{type:"fill",ref:"e1",seq:1,text:"Wi-Fi",clear:true}`를 전달하세요.
 - **`direct` 셀렉터와 좌표.** `tap`은 선언적 셀렉터 `{type:"tap",text:"General"}`(또는 선택적 0 기반 `index`를 포함한 `desc`, `res`)와 원시 좌표 `{type:"tap",x,y}`도 지원합니다. `fill`은 `{type:"fill",selector:{text|desc|res,index?},text,clear?}`도 지원합니다.
-- **`code` 스크립트.** `code` 내부에서 `await page.snapshot()`을 호출해 `{ seq, elements }`를 읽은 뒤, 현재 화면 컨트롤에는 `page.getByRef(ref, seq?)`, `page.tap({ ref, seq? })`, `page.longTap({ ref, seq? })`, `page.fill({ ref, seq? }, value)`를 사용하고, 이후 화면에는 선언적 로케이터(`page.getByText()`, `page.getByLabel()`, `page.getByTestId()`)를 사용하세요.
+- **`code` 스크립트.** `code` 내부에서 `const snap = await phone.snapshot()`을 호출해 `{ seq, elements }`를 읽은 뒤, `phone.tap(target)`, `phone.longTap(target)`, `phone.type(target, text)`, `phone.wait(target)`, `phone.text(target)`, `phone.visible(target)`, `phone.count(target)`에 타깃 객체를 직접 전달하세요. 현재 화면 컨트롤에는 `{ ref, seq? }`를, 이후 화면에는 `{ text, index? }`, `{ desc, index? }`, `{ res, index? }`, `{ describe }`를 사용하고(`{ x, y }` 좌표 타깃은 `phone.tap`과 `phone.longTap`에서만 지원), `phone.press(key)`, `phone.back()`, `phone.home()`, `phone.scroll(direction)`, `phone.swipe(...)`, `phone.open(appOrUrl)`, `phone.screenshot()`도 사용할 수 있습니다.
 - **`stale_ref` 복구.** 턴 사이에 화면이 바뀌었거나 참조가 이전 `seq`를 가리키면 `ref` 기반의 `direct` `tap`이나 `fill`은 아무 탭이나 입력도 수행하지 않고 `stale_ref`로 실패하며, `output`에 실패한 동작 JSON(`code: "stale_ref"`, `expectedSeq`, `currentSeq`, 최신 참조가 담긴 `screen`)을 반환합니다. `state`를 다시 호출하지 말고 `output`에서 새 `ref`와 `seq`를 골라 다음 턴에서 다시 시도하세요.
 
 ## 이 컴퓨터에 연결된 폰

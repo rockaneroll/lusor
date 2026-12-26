@@ -1,0 +1,75 @@
+# Template GitHub Actions workflow for optional phone-cli smoke checks.
+#
+# When you fork this folder into a standalone repository, keep this file at
+# `.github/workflows/phone-smoke.yml` in the repository root.
+#
+# Local zero-hardware verification runs without secrets. To enable the optional
+# Lusor Cloud Phone smoke check, add `LUSOR_API_KEY` as a repository secret and
+# trigger this workflow manually from Actions (Phone CLI Smoke, Run workflow).
+
+name: Phone CLI Smoke
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_cloud_smoke:
+        description: "Run optional --cloud smoke check (requires LUSOR_API_KEY secret)"
+        required: false
+        type: boolean
+        default: false
+      device_id:
+        description: "Optional Lusor Cloud device ID"
+        required: false
+        type: string
+        default: ""
+      target_text:
+        description: "Optional element text to tap on the Cloud phone (leave empty for dry-run)"
+        required: false
+        type: string
+        default: ""
+
+permissions: {}
+
+jobs:
+  verify:
+    name: Verify phone-cli starter
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      - name: Check script syntax
+        run: npm run typecheck
+
+      - name: Run zero-hardware starter verification
+        run: node scripts/verify-no-phone.mjs
+
+      - name: Run optional Lusor Cloud Phone smoke check
+        if: ${{ inputs.run_cloud_smoke }}
+        env:
+          LUSOR_API_KEY: ${{ secrets.LUSOR_API_KEY }}
+          INPUT_DEVICE_ID: ${{ inputs.device_id }}
+          INPUT_TARGET_TEXT: ${{ inputs.target_text }}
+        run: |
+          if [ -z "$LUSOR_API_KEY" ]; then
+            echo "LUSOR_API_KEY secret is not configured; add it under Settings, Secrets and variables, Actions." >&2
+            exit 1
+          fi
+          args=(--cloud)
+          if [ -n "$INPUT_DEVICE_ID" ]; then
+            args+=(--device "$INPUT_DEVICE_ID")
+          fi
+          if [ -n "$INPUT_TARGET_TEXT" ]; then
+            args+=(--target-text "$INPUT_TARGET_TEXT")
+          else
+            args+=(--dry-run)
+          fi
+          node scripts/safe-tap-with-recovery.mjs "${args[@]}"

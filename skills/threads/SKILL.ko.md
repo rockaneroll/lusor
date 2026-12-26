@@ -10,7 +10,7 @@ bundle_id: com.burbn.barcelona
 # Threads
 
 ## 앱 실행
-- Android에서는 `device_openApp({app: "com.instagram.barcelona"})`, iPhone에서는 `device_openApp({app: "com.burbn.barcelona"})`로 앱을 엽니다.
+- Android에서는 `phone_open({app: "com.instagram.barcelona"})`, iPhone에서는 `phone_open({app: "com.burbn.barcelona"})`로 앱을 엽니다.
 
 ## 로그아웃 상태에서는 진입 불가
 로그인된 계정이 없으면 Android와 iPhone 모두 비회원 옵션이나 "Use without a profile" 옵션 없이 로그인 화면으로 열립니다. 화면에는 두 가지 버튼만 있습니다.

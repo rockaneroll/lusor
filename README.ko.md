@@ -23,7 +23,7 @@
 [Русский](https://zdoc.app/ru/lusor-ai/lusor) | 
 [中文](https://zdoc.app/zh/lusor-ai/lusor)
 
-**Claude, ChatGPT, Cursor, Codex, Grok, Hermes, Pi에서, 또는 `@lusor/sdk`와 `npx lusor-ai` 코드로 실제 iPhone과 Android 앱을 제어하세요.** 시뮬레이터는 직접 만든 앱을 테스트합니다. Lusor는 사람들이 실제로 사용하는 앱을 실행합니다. iOS 시뮬레이터는 직접 컴파일한 앱만 실행하며 App Store 설치나 로그인된 사용자 상태를 갖지 않습니다. Lusor는 본인 폰이나 클라우드의 Lusor Phone에서 실제 iOS와 Android 앱을 스크랩하고 크롤링하며 조작합니다. 흐름이 정해진 작업은 Playwright 스타일의 결정적 `page.*` 스크립트로 실행하고, 화면이 바뀌면 AI 에이전트로 폴백하며, Android Chrome에는 CDP로 Playwright를 직접 연결할 수 있습니다.
+**Claude, ChatGPT, Cursor, Codex, Grok, Hermes, Pi에서, 또는 `@lusor/sdk`와 `npx lusor-ai` 코드로 실제 iPhone과 Android 앱을 제어하세요.** 시뮬레이터는 직접 만든 앱을 테스트합니다. Lusor는 사람들이 실제로 사용하는 앱을 실행합니다. iOS 시뮬레이터는 직접 컴파일한 앱만 실행하며 App Store 설치나 로그인된 사용자 상태를 갖지 않습니다. Lusor는 본인 폰이나 클라우드의 Lusor Phone에서 실제 iOS와 Android 앱을 스크랩하고 크롤링하며 조작합니다. 흐름이 정해진 작업은 결정적 `phone.*` 스크립트로 실행하고, 화면이 바뀌면 AI 에이전트로 폴백하며, Android Chrome에는 CDP로 Playwright를 직접 연결할 수 있습니다.
 
 | 시작 방법 | 명령어 또는 URL |
 | --- | --- |
@@ -38,7 +38,7 @@
 - **옵트인 로컬 녹화.** 로컬 CLI 실행은 `--record`를 전달할 때만 영상을 녹화하며 `recording.mp4`와 `steps.json`을 내 컴퓨터에 저장합니다.
 - **AndroidWorld 벤치마크.** 2026년 11월 9일 프로덕션 Lusor 빌드는 Mobilerun 채점기 기준 AndroidWorld 116/116, Google 원본 채점기 기준 114/116을 기록했으며 작업당 중앙값 48.2초, 전체 모델 비용 $2.95를 달성했습니다. [AndroidWorld 결과](https://lusor.ai/benchmarks/androidworld)를 참고하세요. 이 저장소의 오픈소스 CLI와 로컬 러너는 별도로 벤치마크하지 않았습니다.
 
-[문서](https://docs.lusor.ai) · [llms.txt](https://docs.lusor.ai/llms.txt) · [실제 폰에서 Playwright 사용하기](https://docs.lusor.ai/playwright) · [다른 도구와의 비교](#다른-도구와의-비교)
+[문서](https://docs.lusor.ai) · [llms.txt](https://docs.lusor.ai/llms.txt) · [다른 도구와의 비교](#다른-도구와의-비교)
 
 새 릴리스 소식을 받으려면 이 저장소에 Star를 눌러 두세요.
 
@@ -54,12 +54,12 @@ Claude Code, Codex, Cursor, ChatGPT, Grok, Hermes, OpenCode, 또는 Pi에 다음
 
 ## Pi 기반 아키텍처
 
-Lusor는 [Pi](https://pi.dev) 코딩 에이전트 런타임 (`@earendil-works/pi-coding-agent`) 위에서 동작합니다. 하나의 공유 `InteractEngine` 코어가 코딩 에이전트, `@lusor/sdk`, `npx lusor-ai`를 결정적 `page.*` 스크립트, 세대별 `{ ref, seq }` 스냅샷 참조, 실제 Android 및 iPhone 드라이버와 연결합니다. 아키텍처 설명은 [lusor.ai/blog/built-on-pi](https://lusor.ai/blog/built-on-pi)에서 읽을 수 있습니다.
+Lusor는 [Pi](https://pi.dev) 코딩 에이전트 런타임 (`@earendil-works/pi-coding-agent`) 위에서 동작합니다. 하나의 공유 `InteractEngine` 코어가 코딩 에이전트, `@lusor/sdk`, `npx lusor-ai`를 결정적 `phone.*` 스크립트, 세대별 `{ ref, seq }` 스냅샷 참조, 실제 Android 및 iPhone 드라이버와 연결합니다. 아키텍처 설명은 [lusor.ai/blog/built-on-pi](https://lusor.ai/blog/built-on-pi)에서 읽을 수 있습니다.
 
 ```text
 코딩 에이전트 / @lusor/sdk / npx lusor-ai
   -> Pi 에이전트 루프 + InteractEngine 코어
-  -> page.* 코드 + 세대별 { ref, seq } 스냅샷 참조
+  -> phone.* 코드 + 세대별 { ref, seq } 스냅샷 참조
   -> Android 드라이버 (Wi-Fi, USB, 에뮬레이터) | iPhone 드라이버 (격리 터널 WDA, USB, 시뮬레이터)
   -> 또는 Lusor Cloud (호스팅 Android/iPhone, Vault, SMS/Mail, Lusor Internet)
 ```
@@ -142,7 +142,7 @@ npx skills add lusor-ai/lusor
 이 저장소는 모바일 자동화 지식을 두 개의 MIT 라이선스 레이어로 나눕니다.
 
 - **App Skills ([`skills/`](skills)).** 한 앱 안에서 조작 요소가 어디에 있는지, 어떤 단계가 동작하는지, 어떤 함정을 피해야 하는지를 에이전트에 알려주는 간결한 앱별 내비게이션 매뉴얼입니다.
-- **Lusor Kits ([`kits/`](kits)).** 결정적 `page.*` 스크립트, 화면이 달라졌을 때의 Pi 에이전트 폴백, 선언된 기능 권한과 일시정지 게이트, JSON Schema (`output.schema.json`), 검증된 실제 폰 출력 (`sample-output.json`)을 묶은 실행 가능한 결과 중심 작업입니다.
+- **Lusor Kits ([`kits/`](kits)).** 결정적 `phone.*` 스크립트, 화면이 달라졌을 때의 Pi 에이전트 폴백, 선언된 기능 권한과 일시정지 게이트, JSON Schema (`output.schema.json`), 검증된 실제 폰 출력 (`sample-output.json`)을 묶은 실행 가능한 결과 중심 작업입니다.
 
 한국어 스킬을 한 언어 복사본으로 깔끔하게 설치하려면 `lusor-ai` CLI를 실행하세요.
 
@@ -162,7 +162,7 @@ npx lusor-ai skills install --lang ko
 
 ### `@lusor/sdk` 2.1.0을 사용한 단계적 실행
 
-결정적 `page.*` 코드와 세대별 `{ ref, seq }` 스냅샷 참조로 빠르게 시작합니다. 단계 도중 화면이 바뀌면 `StaleRefError`가 오래된 탭을 중단해 스크립트가 `page.snapshot()`을 다시 읽도록 합니다. 스크립트가 처리할 수 있는 범위를 넘어 레이아웃이 바뀌면 같은 작업 ID의 활성 세션을 Pi 에이전트로 바로 넘깁니다.
+결정적 `phone.*` 코드와 세대별 `{ ref, seq }` 스냅샷 참조로 빠르게 시작합니다. 단계 도중 화면이 바뀌면 `StaleRefError`가 오래된 탭을 중단해 스크립트가 `phone.snapshot()`을 다시 읽도록 합니다. 스크립트가 처리할 수 있는 범위를 넘어 레이아웃이 바뀌면 같은 작업 ID의 활성 세션을 Pi 에이전트로 바로 넘깁니다.
 
 ```ts
 import Lusor from "@lusor/sdk";
@@ -185,23 +185,23 @@ const checkoutSchema = {
 const code = `
   const labelOf = (el) => String(el.text || el.desc || "");
   async function tapRef(pattern) {
-    const snap = await page.snapshot();
+    const snap = await phone.snapshot();
     const target = snap.elements.find((el) => pattern.test(labelOf(el)));
     if (!target?.ref) throw new Error("Missing element: " + pattern);
     try {
-      await page.tap({ ref: target.ref, seq: snap.seq });
+      await phone.tap({ ref: target.ref, seq: snap.seq });
     } catch (err) {
       if (!String(err?.message ?? "").startsWith("StaleRefError:")) throw err;
-      const fresh = await page.snapshot();
+      const fresh = await phone.snapshot();
       const updated = fresh.elements.find((el) => pattern.test(labelOf(el)));
       if (!updated?.ref) throw err;
-      await page.tap({ ref: updated.ref, seq: fresh.seq });
+      await phone.tap({ ref: updated.ref, seq: fresh.seq });
     }
   }
   await tapRef(/add to cart/i);
   await tapRef(/cart/i);
   await tapRef(/checkout/i);
-  const overview = await page.snapshot();
+  const overview = await phone.snapshot();
   const finishVisible = overview.elements.some((el) => /finish/i.test(labelOf(el)));
   return JSON.stringify({ status: finishVisible ? "passed_to_overview" : "failed", finishVisible, finishTapped: false });
 `;
@@ -292,23 +292,23 @@ https://github.com/user-attachments/assets/d912aba7-9e8c-4021-989f-c1b9d491700b
 - **AndroidWorld 116/116.** 20개 Android 앱에 걸친 116개 작업으로 구성된 Google Research 벤치마크를 Mobilerun의 포크 채점기로 채점한 결과입니다. 이 수치는 2026년 11월 9일 프로덕션 Lusor 빌드에서 측정했으며, 이 저장소의 오픈소스 CLI와 로컬 러너는 별도로 벤치마크하지 않았습니다. [결과 보기](https://lusor.ai/benchmarks/androidworld)
 - **작업당 중앙값 48.2초, 116개 전체 작업 모델 비용 $2.95.** 보조 검사 비용을 포함해 2026년 11월 9일 전체 프로덕션 실행에서 측정한 모델 비용입니다.
 - **본인 폰 또는 클라우드 폰.** 본인 Android나 iPhone에서 실행하거나 클라우드에 호스팅된 Lusor Phone을 프로비저닝할 수 있습니다.
-- **결정적 스크립트와 에이전트 폴백의 결합.** 화면이 예측 가능할 때는 세대별 `{ ref, seq }` 참조를 쓰는 `page.*` 코드 턴을 실행하고, 앱 화면이 달라지면 Pi 에이전트 턴으로 전환합니다.
+- **결정적 스크립트와 에이전트 폴백의 결합.** 화면이 예측 가능할 때는 세대별 `{ ref, seq }` 참조를 쓰는 `phone.*` 코드 턴을 실행하고, 앱 화면이 달라지면 Pi 에이전트 턴으로 전환합니다.
 - **7개 AI 앱을 한 번에 연결.** MCP로 Claude, ChatGPT, Cursor, Codex, Grok, Hermes, Pi를 연결하거나 `npx skills add lusor-ai/lusor`로 Kits와 App Skills를 설치합니다.
 
 ---
 
 ## 다른 도구와의 비교
 
-| 프레임워크 | 에이전트 런타임 및 결정적 SDK | Playwright 스타일 `page.*` 및 참조 (Android + iOS) | 앱 데이터 및 영상 추출 | 주 용도 |
+| 프레임워크 | 에이전트 런타임 및 결정적 SDK | 플랫 `phone.*` 스크립트 및 참조 (Android + iOS) | 앱 데이터 및 영상 추출 | 주 용도 |
 | --- | --- | --- | --- | --- |
-| **Lusor** | 지원. Pi 런타임 (`ExtensionFactory` + `codemode` 도구)과 `@lusor/pi-phone-use`, 같은 `InteractEngine` 위의 결정적 `--code` / `--direct` 및 `@lusor/sdk`. | 지원. Android와 iOS 모두에서 `page.getByText`, `page.getByLabel`, `page.getByTestId`, `page.snapshot()`, `StaleRefError` 기반 세대별 `{ ref, seq }` 제공. | 지원. 로컬 `scrape`, `crawl`, `--formats video` (iPhone ReplayKit H.264 및 앱 오디오, Android 영상 클립). `--cloud` (Lusor Cloud)에서는 활성화된 워크스페이스에 `map`과 호스팅 영상 앱 `search()` 추가. | 모바일 앱 데이터 추출 및 폐쇄 루프 에이전트 자동화 |
-| **Callstack `agent-device`** | 미지원. 에이전트 런타임이나 codemode 없는 디바이스 드라이버 CLI, MCP 서버, Node 클라이언트. `.ad`와 Maestro YAML 리플레이 내보내기 지원. | 부분 지원. `@e2` 접근성 참조와 `--settle` diff 제공. Playwright `page.*` 대신 독자 Node API (`client.apps.open`, `interactions.press`) 사용. | 미지원. `scrape`, `crawl`, `map`, 영상/오디오 추출 없음. | 코딩 에이전트 QA, React Native 디버깅, CI 검증 |
+| **Lusor** | 지원. Pi 런타임 (`ExtensionFactory` + `codemode` 도구)과 `@lusor/pi-phone-use`, 같은 `InteractEngine` 위의 결정적 `--code` / `--direct` 및 `@lusor/sdk`. | 지원. Android와 iOS 모두에서 플랫 `phone.snapshot()`, `phone.tap()`, `phone.type()`, `phone.press()`, `phone.back()`, `phone.open()`과 `{ text | desc | id }` 선택자 및 `StaleRefError` 기반 세대별 `{ ref, seq }` 제공. | 지원. 로컬 `scrape`, `crawl`, `--formats video` (iPhone ReplayKit H.264 및 앱 오디오, Android 영상 클립). `--cloud` (Lusor Cloud)에서는 활성화된 워크스페이스에 `map`과 호스팅 영상 앱 `search()` 추가. | 모바일 앱 데이터 추출 및 폐쇄 루프 에이전트 자동화 |
+| **Callstack `agent-device`** | 미지원. 에이전트 런타임이나 codemode 없는 디바이스 드라이버 CLI, MCP 서버, Node 클라이언트. `.ad`와 Maestro YAML 리플레이 내보내기 지원. | 부분 지원. `@e2` 접근성 참조와 `--settle` diff 제공. 세대별 `seq` 검증 없이 독자 Node API (`client.apps.open`, `interactions.press`) 사용. | 미지원. `scrape`, `crawl`, `map`, 영상/오디오 추출 없음. | 코딩 에이전트 QA, React Native 디버깅, CI 검증 |
 | **Mobilerun (`droidrun/mobilerun`)** | 부분 지원. 커스텀 Python 에이전트 확장 (`@function` 도구 및 `mobilerun-agents`)과 원시 좌표 JSONL 매크로 리플레이 제공. 코딩 에이전트 런타임이나 실시간 codemode REPL 없음. | 미지원. 독자 Python 호출 (`phone.tap_text()`, `agent.do()`, `agent.expect()`). 매크로는 원시 좌표를 재생함. | 부분 지원. 프롬프트 기반 Pydantic `output=` 추출 지원. `scrape`, `crawl`, `map`, 영상 추출 없음. | 범용 모바일 에이전트 및 클라우드 폰 플릿 |
-| **Mobile Next `mobile-mcp`** | 미지원. `/mobile-mirror` 터미널 패널을 갖춘 경량 MCP 서버. 에이전트 런타임과 결정적 SDK 없음. | 미지원. 좌표 클릭 (`mobile_click_on_screen_at_coordinates`)과 요소 참조 중심이며 Playwright `page.*` API 없음. | 부분 지원. 저장된 화면 녹화 (`mobile_start_screen_recording` / `mobile_stop_screen_recording`), 기기 제어, 로그, 크래시 리포트 지원. `scrape`, `crawl`, `map`, 구조화 앱 데이터 추출 없음. | 실기기 및 시뮬레이터용 최소 MCP 브리지 |
-| **Midscene.js** | 미지원. YAML과 JavaScript로 작성하는 비전 기반 E2E 테스트 러너. 설계상 접근성 트리와 선택자를 생략함. | 모바일 미지원. 웹에서는 Playwright를 감싸고, Android와 iOS에서는 스크린샷 기반 `act`, `tap`, `query` 사용. | 부분 지원. `query()`로 현재 화면 1장 읽기 지원. `scrape`, `crawl`, `map`, 영상 추출 없음. | 비전 기반 E2E UI 테스트 |
+| **Mobile Next `mobile-mcp`** | 미지원. `/mobile-mirror` 터미널 패널을 갖춘 경량 MCP 서버. 에이전트 런타임과 결정적 SDK 없음. | 미지원. 좌표 클릭 (`mobile_click_on_screen_at_coordinates`)과 요소 참조 중심이며 결정적 스크립트 API나 세대별 `seq` 검증 없음. | 부분 지원. 저장된 화면 녹화 (`mobile_start_screen_recording` / `mobile_stop_screen_recording`), 기기 제어, 로그, 크래시 리포트 지원. `scrape`, `crawl`, `map`, 구조화 앱 데이터 추출 없음. | 실기기 및 시뮬레이터용 최소 MCP 브리지 |
+| **Midscene.js** | 미지원. YAML과 JavaScript로 작성하는 비전 기반 E2E 테스트 러너. 설계상 접근성 트리와 선택자를 생략함. | 모바일 미지원. Android와 iOS에서 접근성 트리나 세대별 참조 없이 스크린샷 기반 `act`, `tap`, `query` 사용. | 부분 지원. `query()`로 현재 화면 1장 읽기 지원. `scrape`, `crawl`, `map`, 영상 추출 없음. | 비전 기반 E2E UI 테스트 |
 | **Minitap `mobile-use`** | 미지원. Docker 기반 로컬 설정을 쓰는 Python LangGraph 에이전트 루프. 결정적 SDK 없음. | 미지원. 자연어 CLI 프롬프트 인터페이스. | 부분 지원. 프롬프트 기반 `--output-description` JSON 출력 지원. `scrape`, `crawl`, `map`, 영상 추출 없음. | 자연어 모바일 작업 에이전트 |
 
-직접 소유한 앱의 QA와 E2E 테스트가 주 목적이라면 `agent-device`나 Midscene.js를, 최소한의 MCP 디바이스 브리지가 필요하다면 `mobile-mcp`를 선택하세요. 폐쇄 루프 Pi 에이전트, 세대별 참조 기반의 결정적 `page.*` 스크립트, 앱 데이터 추출을 한 스택에서 쓰고 싶다면 Lusor를 사용하세요.
+직접 소유한 앱의 QA와 E2E 테스트가 주 목적이라면 `agent-device`나 Midscene.js를, 최소한의 MCP 디바이스 브리지가 필요하다면 `mobile-mcp`를 선택하세요. 폐쇄 루프 Pi 에이전트, 세대별 참조 기반의 결정적 `phone.*` 스크립트, 앱 데이터 추출을 한 스택에서 쓰고 싶다면 Lusor를 사용하세요.
 
 ---
 
@@ -385,7 +385,7 @@ curl -sS "https://api.lusor.ai/v1/agent/$TASK_ID" \
 | 원하는 작업 | 사용할 구성 | 시작 위치 |
 | --- | --- | --- |
 | Lusor 계정 없이 본인 모델 키로 본인 Android나 iPhone에서 로컬 실행 | 이 저장소의 `npx lusor-ai` 및 Lusor Local | [본인 폰에서 빠르게 시작하기](#본인-폰에서-빠르게-시작하기-회원가입-불필요) |
-| 결정적 `page.*` 코드와 Pi 에이전트 폴백으로 반복 작업 실행 | Lusor Kits 및 `@lusor/sdk` 2.1.0 | [Lusor Kits와 App Skills](#lusor-kits와-app-skills) |
+| 결정적 `phone.*` 코드와 Pi 에이전트 폴백으로 반복 작업 실행 | Lusor Kits 및 `@lusor/sdk` 2.1.0 | [Lusor Kits와 App Skills](#lusor-kits와-app-skills) |
 | 본인 iPhone에서 에이전트에 작업 위임 | TestFlight의 Lusor iPhone 앱 (iOS 17+, iOS 27에서는 컴퓨터 불필요, iOS 17부터 26까지는 Lusor for Mac 사용) | [TestFlight 베타 참여](https://testflight.apple.com/join/uk1zgamU) · [iPhone 앱 설치](https://docs.lusor.ai/help/install-the-iphone-app) · [iPhone 연결하기](https://docs.lusor.ai/help/connect-your-iphone) |
 | 본인 Android 폰에서 에이전트에 작업 위임 | 폰에 설치하는 Lusor Launcher | [Android 폰 연결하기](https://docs.lusor.ai/help/connect-your-android) |
 | Vault, SMS/Agent Mail, Lusor Internet이 포함된 호스팅 클라우드 폰 프로비저닝 | [app.lusor.ai](https://app.lusor.ai)의 Lusor Cloud | [Lusor Cloud 기능](#lusor-cloud-기능) |

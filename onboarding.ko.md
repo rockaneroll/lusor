@@ -157,7 +157,7 @@ Remote MCP 클라이언트(셸 접근 권한이 없는 웹 클라이언트 포�
 
 ### 다음 단계
 
-- **결정적 스크립트 (로컬에서 모델 키 불필요):** `npx lusor-ai interact app://settings --code 'await page.getByText("General").tap()'`
+- **결정적 스크립트 (로컬에서 모델 키 불필요):** `npx lusor-ai interact app://settings --code 'await phone.tap({ text: "General" })'`
 - **자연어 작업 (로컬에서 모델 키 사용):** `npx lusor-ai interact app://settings --prompt "Open Battery and report the level"`
 - **로컬 비디오 녹화:** `run`, `scrape`, `crawl` 또는 `interact`에 `--record`를 추가하여 `recording.mp4`와 `steps.json`을 로컬에 저장하세요.
 - **Kits 및 App Skills:** `npx skills add lusor-ai/lusor`를 실행하여 재사용 가능한 앱 워크플로를 에이전트에 추가하세요.

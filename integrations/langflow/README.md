@@ -10,7 +10,7 @@ Every component enables `tool_mode=True` for Langflow agents and requires an exp
 | --- | --- | --- |
 | `LusorScrapeComponent` | `POST /v1/scrape`, `GET /v1/scrape/{id}` | Open an `app://` screen or HTTPS URL on a real phone and return Markdown, JSON, screenshots, or video data, or recover an existing task with `operation="status"` and `task_id`. |
 | `LusorSearchComponent` | `POST /v1/search`, `GET /v1/search/{id}` | Search TikTok, Instagram, or YouTube inside the real mobile app and extract captions, transcripts, and metadata, or recover an existing task with `operation="status"` and `task_id`. |
-| `LusorInteractComponent` | `POST /v1/interact`, `POST /v1/interact/{id}`, `GET /v1/interact/{id}`, `POST /v1/interact/{id}/stop` | Run multi-turn interactions with `prompt`, JavaScript `page.*` `code`, or 0-based `direct` actions. |
+| `LusorInteractComponent` | `POST /v1/interact`, `POST /v1/interact/{id}`, `GET /v1/interact/{id}`, `POST /v1/interact/{id}/stop` | Run multi-turn interactions with `prompt`, JavaScript `phone.*` `code`, or 0-based `direct` actions. |
 | `LusorAgentComponent` | `POST /v1/agent`, `GET /v1/agent/{id}`, `POST /v1/sessions/{id}/stop` | Run an autonomous mobile agent task with optional JSON Schema output, check status, or stop a session. |
 | `LusorMapComponent` | `POST /v1/map` | List known `app://` screen addresses from the Lusor app index synchronously without touching a phone. |
 | `LusorCrawlComponent` | `POST /v1/crawl`, `GET /v1/crawl/{id}` | Walk multiple screens inside a mobile app from a starting `app://` address. |

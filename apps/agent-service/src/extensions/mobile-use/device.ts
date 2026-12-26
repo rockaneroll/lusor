@@ -192,11 +192,16 @@ export function createDeviceHooks(mobile: MobileSession) {
     timeoutMs: DEVICE_REPLY_CEILING_MS,
   });
   const sessionShotCache = shotCache(async () => {
-    const r = await mapShotPx();
+    const r = await mapShotPx(mobile.runStopSignal ?? mobile.stopSignal);
     return "error" in r || config.platform === "android" ? r : { data: r.data, mimeType: r.mimeType };
   }, () => mobile.readCacheSeq?.() ?? mobile.deviceMutationSeq);
   pi.on("tool_result", (event) => {
-    if (!config.deviceless && !event.parentToolCallId && sessionLocates() && readIsCurrent() && !screenshotsBlocked()) sessionShotCache.prefetch();
+    if (
+      !config.deviceless && !event.parentToolCallId && sessionLocates() && readIsCurrent() && !screenshotsBlocked()
+      && !(mobile.runStopSignal ?? mobile.stopSignal)?.aborted && !mobile.streamStop && !mobile.phoneOffline
+    ) {
+      sessionShotCache.prefetch();
+    }
     return undefined;
   });
   const invokeRegisteredSubTool = async (
@@ -358,11 +363,26 @@ export function createDeviceHooks(mobile: MobileSession) {
     currentTree: () => (mobile.latestReadIsTree ? currentTree() : ""),
     knownRoute: (target, here) => knownMapRoute({ workspaceId: config.workspace_id, platform, recorder: appMap, target, app: here.app,
       title: here.title, project: (t) => egress.project(t) }),
+    stopSignal: mobile.runStopSignal ?? mobile.stopSignal,
     readScreen: async (signal) => {
-      const r = await mobile.readScreenForModel(signal ?? AbortSignal.timeout(30_000));
-      if (!r.ok) return null;
-      const text = (r.content as Array<{ type: string; text?: string }>).flatMap((c) => (c.type === "text" ? [c.text ?? ""] : [])).join("\n");
-      return text || null;
+      const stop = mobile.runStopSignal ?? mobile.stopSignal;
+      if (signal?.aborted || stop?.aborted || mobile.streamStop || mobile.phoneOffline) return null;
+      const timeout = AbortSignal.timeout(30_000);
+      const sig = signal && stop && stop !== signal
+        ? AbortSignal.any([signal, stop, timeout])
+        : signal
+          ? AbortSignal.any([signal, timeout])
+          : stop
+            ? AbortSignal.any([stop, timeout])
+            : timeout;
+      try {
+        const r = await mobile.readScreenForModel(sig);
+        if (sig.aborted || mobile.streamStop || mobile.phoneOffline || !r.ok) return null;
+        const text = (r.content as Array<{ type: string; text?: string }>).flatMap((c) => (c.type === "text" ? [c.text ?? ""] : [])).join("\n");
+        return text || null;
+      } catch {
+        return null;
+      }
     },
     backButton,
     onWait: () => {
@@ -395,33 +415,39 @@ export function createDeviceHooks(mobile: MobileSession) {
       return undefined;
     });
     const DEVICE_FOR_MISSING: Readonly<Record<string, string>> = {
-      device: "the phone is `page`, e.g. page.tap({ref: \"e0\"}) or page.getByText(text).tap()",
-      locator: "page.getByRef(ref), page.getByText(text), page.getByLabel(desc), page.getByTestId(res) or page.getByDescription(describe)",
-      getByRef: "page.getByRef(ref)",
-      getByText: "page.getByText(text)",
-      getByRole: "page.getByLabel(desc) or page.getByText(text)",
-      getByLabel: "page.getByLabel(desc)",
-      getByTestId: "page.getByTestId(res)",
-      getByDescription: "page.getByDescription(describe)",
-      openApp: "page.openApp(app)",
-      tap: "page.tap({ref}) or page.getByText(text).tap()",
-      click: "page.tap({ref}) or page.getByText(text).tap()",
-      fill: "page.fill({ref}, value) or page.getByLabel(desc).fill(value)",
-      wait: "page.getByText(text).waitFor() or page.waitForTimeout(ms)",
-      goto: "page.goto([...]) or page.goto(\"app://settings/general\")",
-      back: "page.goBack()",
-      goBack: "page.goBack()",
-      swipe: "page.scroll(direction) or page.swipe({from, to})",
-      scroll: "page.scroll(direction)",
-      pressHome: "page.pressHome()",
-      press: "page.keyboard.press(key)",
-      keyboard: "page.keyboard.press(key)",
-      textContent: "page.getByText(text).textContent()",
-      isVisible: "page.getByText(text).isVisible()",
-      count: "page.getByText(text).count()",
-      snapshot: "page.snapshot()",
-      screenshot: "page.screenshot()",
-      longTap: "page.getByText(text).longTap()",
+      page: "the phone is `phone`, e.g. phone.tap(\"e0\") or phone.tap({text: \"Settings\"})",
+      device: "the phone is `phone`, e.g. phone.tap(\"e0\") or phone.tap({text: \"Settings\"})",
+      locator: "pass targets directly to phone.*, e.g. phone.tap(\"e0\"), phone.tap({text: \"Settings\"}), phone.tap({desc: \"Search\"}), phone.tap({id: \"com.example:id/btn\"}) or phone.tap({describe: \"...\"})",
+      getByRef: "phone.tap(\"e0\") or phone.tap({ref: \"e0\"})",
+      getByText: "phone.tap({text: \"...\"}) or phone.text({text: \"...\"})",
+      getByRole: "phone.tap({desc: \"...\"}) or phone.tap({text: \"...\"})",
+      getByLabel: "phone.tap({desc: \"...\"})",
+      getByTestId: "phone.tap({id: \"...\"})",
+      getByDescription: "phone.tap({describe: \"...\"})",
+      open: "phone.open(appOrRoute)",
+      openApp: "phone.open(app)",
+      tap: "phone.tap(\"e0\") or phone.tap({text: \"...\"})",
+      click: "phone.tap(\"e0\") or phone.tap({text: \"...\"})",
+      type: "phone.type(\"e0\", value) or phone.type({desc: \"...\"}, value)",
+      fill: "phone.type(\"e0\", value) or phone.type({desc: \"...\"}, value)",
+      wait: "phone.wait({text: \"...\"}) or phone.wait(ms)",
+      goto: "phone.open([...]) or phone.open(\"app://settings/general\")",
+      back: "phone.back()",
+      goBack: "phone.back()",
+      swipe: "phone.scroll(direction) or phone.swipe({from, to})",
+      scroll: "phone.scroll(direction)",
+      home: "phone.home()",
+      pressHome: "phone.home()",
+      press: "phone.press(key)",
+      keyboard: "phone.press(key)",
+      text: "phone.text({text: \"...\"})",
+      textContent: "phone.text({text: \"...\"})",
+      visible: "phone.visible({text: \"...\"})",
+      isVisible: "phone.visible({text: \"...\"})",
+      count: "phone.count({text: \"...\"})",
+      snapshot: "phone.snapshot()",
+      screenshot: "phone.screenshot()",
+      longTap: "phone.longTap({text: \"...\"})",
     };
     const missingHint = (text: string): string | null => {
       const name = /ReferenceError: (\w+) is not defined/u.exec(text)?.[1];
@@ -433,11 +459,17 @@ export function createDeviceHooks(mobile: MobileSession) {
     pi.on("tool_execution_end", (event) => {
       if (event.toolName === "codemode" && !event.parentToolCallId) void runs.end(event.toolCallId, false);
     });
-    pi.on("tool_result", async (event) => {
+    pi.on("tool_result", async (event, ctx) => {
       if (event.toolName !== "codemode" || event.parentToolCallId) return undefined;
       const text = event.content.flatMap((c) => (c.type === "text" ? [c.text] : [])).join("\n");
-      const stopped = event.isError === true && /\bScript (timed out|aborted)\b/u.test(text);
-      const { screen, calls } = await toolCallContext.run(event.toolCallId, () => runs.end(event.toolCallId, !stopped));
+      const stop = mobile.runStopSignal ?? mobile.stopSignal;
+      const ctxSignal = ctx?.signal;
+      const endSig = ctxSignal && stop && stop !== ctxSignal
+        ? AbortSignal.any([ctxSignal, stop])
+        : ctxSignal ?? stop;
+      const stopped = (event.isError === true && /\bScript (timed out|aborted)\b/u.test(text))
+        || Boolean(endSig?.aborted || mobile.streamStop || mobile.phoneOffline);
+      const { screen, calls } = await toolCallContext.run(event.toolCallId, () => runs.end(event.toolCallId, !stopped, endSig));
       const hint = event.isError === true ? missingHint(text) : null;
       return {
         content: [

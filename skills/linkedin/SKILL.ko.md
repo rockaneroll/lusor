@@ -10,7 +10,7 @@ bundle_id: com.linkedin.LinkedIn
 # LinkedIn
 
 ## 앱 실행
-- Android에서는 `device_openApp({app: "com.linkedin.android"})`, iPhone에서는 `device_openApp({app: "com.linkedin.LinkedIn"})`로 앱을 엽니다.
+- Android에서는 `phone_open({app: "com.linkedin.android"})`, iPhone에서는 `phone_open({app: "com.linkedin.LinkedIn"})`로 앱을 엽니다.
 - 로그아웃 상태에서는 로그인 버튼 두 개, "or" 구분선, 가입 링크, 프로모션 캐러셀, 법적 약관 문구가 있는 환영 화면으로 열립니다. 검색창과 탭은 없습니다.
 
 ## 로그인 장벽

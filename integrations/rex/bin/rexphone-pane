@@ -38,8 +38,60 @@ resolve_dir() {
 
 here="$(resolve_dir "${BASH_SOURCE[0]}")"
 
-die() { echo "rexphone-pane: $*" >&2; exit 1; }
+result_written=0
+pane_target=""
+bridge_error=""
+
+report_outcome() {
+  local status="$1" resolved="${2:-}" err="${3:-}"
+  [ "$result_written" = 0 ] || return 0
+  [ -n "${REXPHONE_RESULT_FILE:-}" ] || return 0
+  local dir; dir="$(dirname "$REXPHONE_RESULT_FILE")"
+  [ -d "$dir" ] || return 0
+  local json
+  if command -v jq >/dev/null 2>&1; then
+    json="$(jq -nc \
+      --arg st "$status" \
+      --arg b "${block_id:-}" \
+      --arg r "$resolved" \
+      --arg tgt "${pane_target:-}" \
+      --arg e "$err" \
+      '{status:$st, blockId:$b}
+       + (if $r != "" then {resolvedBlockId:$r} else {} end)
+       + (if $tgt != "" then {target:$tgt} else {} end)
+       + (if $e != "" then {error:$e} else {} end)')"
+  else
+    json='{"status":"failed","error":"rexphone needs jq"}'
+  fi
+  local tmp="$dir/.result.$$"
+  if (umask 077 && printf '%s\n' "$json" > "$tmp") 2>/dev/null; then
+    mv -f "$tmp" "$REXPHONE_RESULT_FILE" 2>/dev/null || rm -f "$tmp" 2>/dev/null || true
+    result_written=1
+  fi
+}
+
+die() {
+  report_outcome "failed" "" "$*" 2>/dev/null || true
+  echo "rexphone-pane: $*" >&2
+  exit 1
+}
 need() { [ "$1" -ge 2 ] || die "missing value for $2"; }
+
+sha256_str() {
+  if command -v sha256sum >/dev/null 2>&1; then
+    printf '%s' "$1" | sha256sum | awk '{print $1}'
+  elif command -v shasum >/dev/null 2>&1; then
+    printf '%s' "$1" | shasum -a 256 | awk '{print $1}'
+  elif command -v node >/dev/null 2>&1; then
+    printf '%s' "$1" | node -e 'const fs=require("node:fs"),c=require("node:crypto");process.stdout.write(c.createHash("sha256").update(fs.readFileSync(0)).digest("hex"))'
+  else
+    die "need sha256sum, shasum, or node to hash pane targets"
+  fi
+}
+
+wda_udid_target() {
+  printf 'device:wda-udid-sha256:%s' "$(sha256_str "$1"$'\n'"$2")"
+}
 
 mode=""
 device=""
@@ -79,8 +131,20 @@ done
 case "$focus" in true|false) ;; *) die "invalid --focus \"$focus\": use true or false" ;; esac
 
 [ -n "$mode" ] || mode="device"
+if [ "$mode" = "url" ] && [ "$local_only" = 1 ]; then
+  die "cannot combine --url with --local-only"
+fi
+if [ -n "$device" ] && [ -n "$wda_url" ]; then
+  die "cannot combine --device with --wda-url"
+fi
 
-command -v jq >/dev/null 2>&1 || { printf '  rexphone needs jq. Install it with: brew install jq\n'; sleep 3600; exit 1; }
+command -v jq >/dev/null 2>&1 || {
+  report_outcome "failed" "" "rexphone needs jq. Install it with: brew install jq"
+  printf '  rexphone needs jq. Install it with: brew install jq\n'
+  if [ -n "${REXPHONE_RESULT_FILE:-}" ]; then exit 1; fi
+  sleep 3600
+  exit 1
+}
 
 bridge_dir() {
   for d in "$here/bridge" "$here/../bridge" "$HOME/Applications/RexPhone.app/Contents/Resources/bridge" "/Applications/RexPhone.app/Contents/Resources/bridge"; do
@@ -236,16 +300,17 @@ tag_url() {
   if [ -n "$bdir" ] && command -v node >/dev/null 2>&1; then
     node --input-type=module -e '
       import { pathToFileURL } from "node:url";
-      const { tagAppUrl } = await import(pathToFileURL(process.argv[1]).href);
-      const raw = process.argv[2];
+      const { tagAppUrl } = await import(pathToFileURL(process.argv[2]).href);
+      const raw = process.argv[3];
       process.stdout.write(tagAppUrl(raw) || raw);
-    ' -- "$bdir/lusor.mjs" "$raw" 2>/dev/null || printf '%s' "$raw"
+    ' -- _ "$bdir/lusor.mjs" "$raw" 2>/dev/null || printf '%s' "$raw"
   else
     printf '%s' "$raw"
   fi
 }
 
 skip_close_on_exit=0
+registered_once=0
 bridge_pid=""
 work_tmp=""
 pane_url=""
@@ -266,24 +331,31 @@ stop_bridge() {
 }
 
 cleanup() {
-  trap - EXIT HUP INT TERM
+  trap '' HUP INT TERM
+  trap - EXIT
+  stop_bridge
+  if [ "${result_written:-0}" = 0 ]; then
+    report_outcome "failed" "" "${bridge_error:-pane exited before registering}"
+  fi
   if [ "${skip_close_on_exit:-0}" != 1 ]; then
     api_post /panes/close "$(jq -nc --arg b "$block_id" '{blockId:$b}')" 1 >/dev/null 2>&1 || true
   fi
-  stop_bridge
   exit 0
 }
 trap cleanup EXIT HUP INT TERM
 
 start_bridge() {
   stop_bridge
+  bridge_error=""
   local bdir; bdir="$(bridge_dir)"
   if [ -z "$bdir" ]; then
-    show "rexphone · bridge files not found. Reinstall rexphone."
+    bridge_error="bridge files not found. Reinstall rexphone."
+    show "rexphone · $bridge_error"
     return 1
   fi
   if ! command -v node >/dev/null 2>&1; then
-    show "rexphone · Node 22 or later is required."
+    bridge_error="Node 22 or later is required."
+    show "rexphone · $bridge_error"
     return 1
   fi
 
@@ -314,6 +386,7 @@ start_bridge() {
       case "$line" in *\}*) break ;; esac
     fi
     if ! kill -0 "$bridge_pid" 2>/dev/null; then
+      [ -s "$ready_file" ] && line="$(head -n 1 "$ready_file")"
       break
     fi
     sleep 0.1
@@ -324,14 +397,84 @@ start_bridge() {
     local reason
     reason="$(jq -r '.error // empty' <<<"$line" 2>/dev/null)"
     [ -n "$reason" ] || reason="$(tail -n 1 "$err_file" 2>/dev/null || echo "bridge exited before ready")"
+    bridge_error="$reason"
     show "rexphone · $reason"
     stop_bridge
+    case "$reason" in
+      *"UDID mismatch"*) return 2 ;;
+    esac
     return 1
+  fi
+
+  local device_key device_route device_udid device_url next_target expected_udid
+  device_key="$(jq -r '.device.key // empty' <<<"$line")"
+  device_route="$(jq -r '.device.route // empty' <<<"$line")"
+  device_udid="$(jq -r '.device.udid // empty' <<<"$line")"
+  device_url="$(jq -r '.device.url // empty' <<<"$line")"
+  if [ -z "$device_key" ] || [ -z "$device_route" ]; then
+    bridge_error="phone bridge returned incomplete device identity"
+    show "rexphone · $bridge_error"
+    stop_bridge
+    return 1
+  fi
+  if [ "$local_only" = 1 ] && [ "$device_route" != "adb" ] && [ "$device_route" != "wda" ]; then
+    bridge_error="local-only request cannot open a non-local phone"
+    show "rexphone · $bridge_error"
+    stop_bridge
+    return 1
+  fi
+
+  if [ -n "$wda_url" ]; then
+    next_target="device:$device_key"
+  else
+    case "$device" in
+      wda:*|http://*|https://*)
+        next_target="device:$device_key"
+        ;;
+      wda-udid:*)
+        expected_udid="${device#wda-udid:}"
+        if [ "$device_route" != "wda" ] || [ -z "$device_udid" ] || [ "$device_udid" != "$expected_udid" ]; then
+          bridge_error="iPhone runner UDID mismatch: expected \"$expected_udid\""
+          show "rexphone · $bridge_error"
+          stop_bridge
+          return 2
+        fi
+        if [ -z "$device_url" ] || [ "$device_key" != "wda:$device_url" ]; then
+          bridge_error="phone bridge returned incomplete device identity"
+          show "rexphone · $bridge_error"
+          stop_bridge
+          return 1
+        fi
+        next_target="$(wda_udid_target "$expected_udid" "$device_url")"
+        ;;
+      *)
+        if [ "$device_route" = "wda" ] && [ -n "$device_udid" ]; then
+          if [ -z "$device_url" ] || [ "$device_key" != "wda:$device_url" ]; then
+            bridge_error="phone bridge returned incomplete device identity"
+            show "rexphone · $bridge_error"
+            stop_bridge
+            return 1
+          fi
+          next_target="$(wda_udid_target "$device_udid" "$device_url")"
+          device="wda-udid:$device_udid"
+        else
+          next_target="device:$device_key"
+          device="$device_key"
+        fi
+        ;;
+    esac
+  fi
+  if [ -n "$pane_target" ] && [ "$next_target" != "$pane_target" ]; then
+    bridge_error="phone bridge restarted on a different target"
+    show "rexphone · $bridge_error"
+    stop_bridge
+    return 2
   fi
 
   pane_url="$(jq -r '.url' <<<"$line")"
   control_url="$(jq -r '.controlUrl' <<<"$line")"
   control_token="$(jq -r '.token' <<<"$line")"
+  pane_target="$next_target"
   if [ -n "$custom_title" ]; then
     pane_title="$custom_title"
   else
@@ -350,8 +493,10 @@ register_pane() {
     --arg cu "$control_url" \
     --arg ct "$control_token" \
     --arg rk "$reuse_key" \
+    --arg tgt "$pane_target" \
+    --argjson lo "$([ "$local_only" = 1 ] && echo true || echo false)" \
     --argjson f "$focus" \
-    '{blockId:$b, sessionId:$s, title:$t, url:$u, focus:$f}
+    '{blockId:$b, sessionId:$s, title:$t, url:$u, focus:$f, target:$tgt, localOnly:$lo}
      + (if $cu != "" then {controlUrl:$cu, controlToken:$ct} else {} end)
      + (if $rk != "" then {reuseKey:$rk} else {} end)')"
   local raw code out returned_id
@@ -359,21 +504,65 @@ register_pane() {
   code="${raw##*$'\n'}"
   out="${raw%$'\n'*}"
   if [ "$code" = "410" ] || jq -e '.closed == true' >/dev/null 2>&1 <<<"$out"; then
+    report_outcome "closed" "" "pane was closed"
     skip_close_on_exit=1
     stop_bridge
     exit 0
   fi
-  returned_id="$(jq -r '.blockId // empty' <<<"$out" 2>/dev/null || true)"
-  if [ -n "$returned_id" ]; then
-    if [ "$returned_id" != "$block_id" ]; then
-      skip_close_on_exit=1
-      stop_bridge
-      exit 0
-    fi
-    show "rexphone · $pane_title"
-    return 0
+  if [ "$code" = "409" ] || jq -e '.conflict == true' >/dev/null 2>&1 <<<"$out"; then
+    local err
+    err="$(jq -r '.error // "reuse key is already bound to a different target"' <<<"$out" 2>/dev/null || echo "reuse key is already bound to a different target")"
+    report_outcome "conflict" "" "$err"
+    skip_close_on_exit=1
+    stop_bridge
+    exit 0
   fi
-  show "rexphone · couldn't register pane: $(jq -r '.error // "no response"' <<<"$out" 2>/dev/null)"
+  if [ "$code" = "200" ]; then
+    returned_id="$(jq -r '.blockId // empty' <<<"$out" 2>/dev/null || true)"
+    if [ -n "$returned_id" ]; then
+      if [ "$returned_id" != "$block_id" ]; then
+        local ret_target ret_control ret_url reuse_ok
+        ret_target="$(jq -r '.target // empty' <<<"$out" 2>/dev/null || true)"
+        ret_control="$(jq -r '.hasControl // false' <<<"$out" 2>/dev/null || echo false)"
+        ret_url="$(jq -r '.url // empty' <<<"$out" 2>/dev/null || true)"
+        reuse_ok=0
+        if [ -n "$ret_target" ]; then
+          if [ "$ret_target" = "$pane_target" ]; then
+            if [ "$local_only" != 1 ] || case "$ret_target" in device:adb:*|device:wda:*|device:wda-udid-sha256:*) true ;; *) false ;; esac; then
+              reuse_ok=1
+            fi
+          fi
+        elif [ "$mode" = "url" ] && [ "$ret_control" = "false" ] && [ "$ret_url" = "$pane_url" ]; then
+          reuse_ok=1
+        fi
+        if [ "$reuse_ok" = 1 ]; then
+          report_outcome "reused" "$returned_id" ""
+        else
+          report_outcome "conflict" "" "reuse key matched a different target"
+        fi
+        skip_close_on_exit=1
+        stop_bridge
+        exit 0
+      fi
+      registered_once=1
+      report_outcome "opened" "$block_id" ""
+      show "rexphone · $pane_title"
+      return 0
+    fi
+  fi
+  local reg_err
+  reg_err="$(jq -r '.error // "no response"' <<<"$out" 2>/dev/null || echo "no response")"
+  show "rexphone · couldn't register pane: $reg_err"
+  case "$code" in
+    4*)
+      if [ "$registered_once" = 0 ] && [ -n "${REXPHONE_RESULT_FILE:-}" ]; then
+        report_outcome "failed" "" "$reg_err"
+        skip_close_on_exit=1
+        stop_bridge
+        exit 0
+      fi
+      ;;
+  esac
   return 1
 }
 
@@ -383,10 +572,16 @@ pane_registered() {
 
 if [ "$mode" = "url" ]; then
   pane_url="$(tag_url "$direct_url")"
+  pane_target="url-sha256:$(sha256_str "$pane_url")"
   pane_title="${custom_title:-Lusor Live View}"
   show "rexphone · $pane_title"
 else
   if ! start_bridge; then
+    report_outcome "failed" "" "${bridge_error:-failed to start phone bridge}"
+    skip_close_on_exit=1
+    if [ -n "${REXPHONE_RESULT_FILE:-}" ]; then
+      exit 0
+    fi
     sleep 3600
     exit 1
   fi
@@ -396,7 +591,25 @@ connect() {
   ensure_app
   case $? in
     0) register_pane ;;
-    2) show "rexphone · RexPhone.app is not installed. Run ./install.sh"; missing=$((missing + 1)) ;;
+    1)
+      if [ "$registered_once" = 0 ] && [ -n "${REXPHONE_RESULT_FILE:-}" ]; then
+        report_outcome "failed" "" "RexPhone.app did not start. Run: rexphone doctor"
+        skip_close_on_exit=1
+        stop_bridge
+        exit 0
+      fi
+      missing=$((missing + 1))
+      ;;
+    2)
+      show "rexphone · RexPhone.app is not installed. Run ./install.sh"
+      if [ "$registered_once" = 0 ] && [ -n "${REXPHONE_RESULT_FILE:-}" ]; then
+        report_outcome "failed" "" "RexPhone.app is not installed. Run ./install.sh"
+        skip_close_on_exit=1
+        stop_bridge
+        exit 0
+      fi
+      missing=$((missing + 1))
+      ;;
   esac
 }
 
@@ -406,10 +619,14 @@ focus=false
 
 while [ "$missing" -lt 30 ]; do
   sleep 2 & wait $!
-  if [ "$mode" = "device" ] && [ -n "$bridge_pid" ] && ! kill -0 "$bridge_pid" 2>/dev/null; then
+  if [ "$mode" = "device" ] && { [ -z "$bridge_pid" ] || ! kill -0 "$bridge_pid" 2>/dev/null; }; then
     show "rexphone · bridge stopped, restarting..."
-    if start_bridge; then
+    start_bridge
+    rc=$?
+    if [ "$rc" -eq 0 ]; then
       connect
+    elif [ "$rc" -eq 2 ]; then
+      exit 1
     else
       missing=$((missing + 1))
       continue

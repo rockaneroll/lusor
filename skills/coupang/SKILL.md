@@ -10,7 +10,7 @@ bundle_id: com.coupang.Coupang
 # Coupang (쿠팡)
 
 ## Opening and moving around
-- Open the app with `device_openApp({app: "com.coupang.mobile"})` on Android or `device_openApp({app: "com.coupang.Coupang"})` on iPhone.
+- Open the app with `phone_open({app: "com.coupang.mobile"})` on Android or `phone_open({app: "com.coupang.Coupang"})` on iPhone.
 - On first run, choose Korean language if prompted. Close launch banners or event modals with 닫기 (Close) or 나중에 (Later). If a startup event modal redirects to a Chrome sign-in page, return to Coupang and dismiss it instead of signing in.
 - The top bar has the search box (쿠팡에서 검색하세요 / Search Coupang). Bottom tabs include 카테고리 (Category), 검색 (Search), 홈 (Home), 마이쿠팡 (My Coupang), and 장바구니 (Cart). Pick controls by label.
 

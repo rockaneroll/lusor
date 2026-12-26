@@ -10,7 +10,7 @@ bundle_id: com.ebay.iphone
 # eBay
 
 ## Opening and moving around
-- Open it with `device_openApp({app: "com.ebay.mobile"})` on Android or `device_openApp({app: "com.ebay.iphone"})` on iPhone.
+- Open it with `phone_open({app: "com.ebay.mobile"})` on Android or `phone_open({app: "com.ebay.iphone"})` on iPhone.
 - The app works as a guest. My eBay shows a Sign in button when no one is signed in.
 - The bottom bar holds Home, My eBay, Search, Inbox and Selling. Pick tabs by label, not position.
 - eBay may open on an item page left from an earlier session. Go back to Home or Search before starting a new search.

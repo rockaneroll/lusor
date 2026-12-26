@@ -13,6 +13,7 @@
 
 #import <UIKit/UIKit.h>
 #import <XCTest/XCTest.h>
+#include <string.h>
 
 #import "FBElementHelpers.h"
 #import "FBElementTypeTransformer.h"
@@ -29,6 +30,7 @@
 #import "XCUIElement+FBUtilities.h"
 #import "XCUIElement+FBWebDriverAttributes.h"
 #import "XCTestPrivateSymbols.h"
+#import "lusor_ios_runner.h"
 
 /// Keep this shorter than clients' /state HTTP timeout (ios-portal parity).
 static const NSTimeInterval LusorStateWindowTimeout = 2.0;
@@ -233,8 +235,8 @@ static NSNumber *_Nullable LusorCurrentAXTimeout(void)
       }
       FBXCElementSnapshotWrapper *wrapped = [FBXCElementSnapshotWrapper ensureWrapped:snapshot];
       screenSize = wrapped.wdFrame.size;
-      NSString *appName = snapshot.label;
-      if (appName.length > 0) {
+      id appName = LusorMaskTypedSecrets(snapshot.label);
+      if ([appName isKindOfClass:NSString.class] && [(NSString *)appName length] > 0) {
         context[@"currentApp"] = appName;
       }
     } @catch (NSException *exception) {
@@ -268,7 +270,7 @@ static NSNumber *_Nullable LusorCurrentAXTimeout(void)
   NSTimeInterval tScroll = processInfo.systemUptime;
 
   NSMutableDictionary *phoneState = [NSMutableDictionary dictionary];
-  phoneState[@"currentApp"] = context[@"currentApp"] ?: bundleId;
+  phoneState[@"currentApp"] = LusorMaskTypedSecrets(context[@"currentApp"] ?: bundleId) ?: @"";
   phoneState[@"packageName"] = bundleId;
   phoneState[@"keyboardVisible"] = @([context[@"keyboardVisible"] boolValue]);
   phoneState[@"isEditable"] = @([context[@"isEditable"] boolValue]);
@@ -892,11 +894,25 @@ static BOOL LusorScreenPointsQueued;
 {
   // No application, so no orientation to read: portrait.
   CGSize size = [self fallbackScreenSizeForOrientation:UIInterfaceOrientationUnknown];
+  NSString *safeAppName = appName ?: @"";
+  NSString *safePackageName = packageName ?: @"";
+  char *json = lusor_runner_build_degraded_state_json(safeAppName.UTF8String,
+                                                      safePackageName.UTF8String,
+                                                      size.width,
+                                                      size.height);
+  if (NULL != json) {
+    NSData *data = [NSData dataWithBytes:json length:strlen(json)];
+    lusor_runner_free_string(json);
+    id parsed = [NSJSONSerialization JSONObjectWithData:data options:(NSJSONReadingOptions)0 error:nil];
+    if ([parsed isKindOfClass:NSDictionary.class]) {
+      return (NSDictionary *)parsed;
+    }
+  }
   return @{
     @"a11y_tree": @"",
     @"phone_state": @{
-      @"currentApp": appName,
-      @"packageName": packageName,
+      @"currentApp": safeAppName,
+      @"packageName": safePackageName,
       @"keyboardVisible": @NO,
       @"isEditable": @NO,
       @"focusedElement": [NSNull null],

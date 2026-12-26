@@ -58,14 +58,14 @@ export interface CrawlTaskInput {
     /**
      * Regular expressions matched against the path of the address a
      * row or tab would have (`/general/about` of
-     * `app://settings/general/about`), as Firecrawl's `includePaths`.
+     * `app://settings/general/about`).
      * When given, only a row or tab whose path matches one is opened.
      * The start page is always read.
      */
     includePaths?: string[];
     /**
      * Regular expressions matched against the path of the address a
-     * row or tab would have, as Firecrawl's `excludePaths`. A row or
+     * row or tab would have. A row or
      * tab whose path matches one is not opened and not returned:
      * `["shut-down", "transfer-or-reset.*"]` keeps a Settings crawl
      * off those rows.

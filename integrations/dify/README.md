@@ -10,7 +10,7 @@ Control real iPhone and Android apps and extract mobile app data inside Dify wor
 | `search` | `POST /v1/search`, `GET /v1/search/{id}` | Search videos inside TikTok, Instagram, or YouTube and extract captions, transcripts, or answers. |
 | `crawl` | `POST /v1/crawl`, `GET /v1/crawl/{id}` | Walk multiple pages inside a mobile app from a starting `app://` address. |
 | `map` | `POST /v1/map` | List known `app://` screen addresses from the Lusor app index without touching a phone. |
-| `interact` | `POST /v1/interact`, `POST /v1/interact/{id}`, `GET /v1/interact/{id}`, `POST /v1/interact/{id}/stop` | Run multi-turn interactions with natural-language `prompt`, JavaScript `page.*` `code`, or 0-based `direct` actions (`ref` + `seq`, 0-based `text`/`desc`/`res` selectors, or `x`/`y` coordinates). |
+| `interact` | `POST /v1/interact`, `POST /v1/interact/{id}`, `GET /v1/interact/{id}`, `POST /v1/interact/{id}/stop` | Run multi-turn interactions with natural-language `prompt`, JavaScript `phone.*` `code`, or 0-based `direct` actions (`ref` + `seq`, 0-based `text`/`desc`/`res` selectors, or `x`/`y` coordinates). |
 | `agent` | `POST /v1/agent`, `GET /v1/agent/{id}` | Run an autonomous mobile agent task with optional JSON Schema output. |
 
 ## Setup
@@ -25,7 +25,7 @@ The `interact` tool uses 0-based addressing across every targeting mode:
 
 - Snapshot refs from a `state` action: `{"type": "tap", "ref": "e0", "seq": 1}` or `{"type": "fill", "ref": "e0", "seq": 1, "text": "Wi-Fi"}`.
 - 0-based declarative selectors: `{"type": "tap", "text": "Search", "index": 0}` or `{"type": "fill", "selector": {"desc": "Search", "index": 0}, "text": "Wi-Fi"}`.
-- Visual grounding in `code` turns: `await page.getByDescription("the search icon").tap()`.
+- Visual grounding in `code` turns: `await phone.tap({ describe: "the search icon" })`.
 - Raw coordinates: `{"type": "tap", "x": 540, "y": 240}`.
 
 Legacy 1-based bare `index` targeting is rejected before sending a request.

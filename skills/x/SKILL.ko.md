@@ -10,7 +10,7 @@ bundle_id: com.atebits.Tweetie2
 # X
 
 ## 앱 실행
-- Android에서는 `device_openApp({app: "com.twitter.android"})`, iPhone에서는 `device_openApp({app: "com.atebits.Tweetie2"})`로 앱을 엽니다.
+- Android에서는 `phone_open({app: "com.twitter.android"})`, iPhone에서는 `phone_open({app: "com.atebits.Tweetie2"})`로 앱을 엽니다.
 - Android 최초 실행 시 알림 권한을 요청할 수 있습니다. Don't allow를 탭합니다.
 
 ## iPhone 최초 실행

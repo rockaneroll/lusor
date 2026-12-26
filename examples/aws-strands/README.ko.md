@@ -34,7 +34,7 @@ LUSOR_API_KEY="lusor_..." python agent.py "Read app://settings/general/about and
 | `lusor_crawl` | `POST /v1/crawl`, `GET /v1/crawl/{id}` | `app://` 주소에서 시작해 모바일 앱 내부의 여러 페이지를 순회합니다. |
 | `lusor_map` | `POST /v1/map` | Lusor 앱 인덱스에서 알려진 `app://` 화면 주소를 나열합니다. |
 | `lusor_agent` | `POST /v1/agent`, `GET /v1/agent/{id}` | 휴대폰에서 자연어 기반 자율 작업을 실행합니다. |
-| `lusor_interact` | `POST /v1/interact`, `POST /v1/interact/{id}`, `GET /v1/interact/{id}`, `POST /v1/interact/{id}/stop` | `prompt`, JavaScript `page.*` `code`, 또는 0 기반 `direct` 액션으로 다중 턴 상호작용을 실행합니다. |
+| `lusor_interact` | `POST /v1/interact`, `POST /v1/interact/{id}`, `GET /v1/interact/{id}`, `POST /v1/interact/{id}/stop` | `prompt`, JavaScript `phone.*` `code`, 또는 0 기반 `direct` 액션으로 다중 턴 상호작용을 실행합니다. |
 
 ## 보안
 

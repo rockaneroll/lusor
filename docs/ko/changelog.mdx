@@ -4,7 +4,25 @@ description: "Lusor 앱, API, Lusor Phone, Lusor Mac 앱의 새로운 기능과 
 rss: true
 ---
 
-<Update label="2026년 12월 25일" description="12월 25일" tags={["Dashboard", "Cloud Phones"]} rss={{ title: "2026년 12월 25일", description: "이제 Lusor Cloud 리플레이 타임라인의 Trace 타임라인, 필터링 가능한 Events 목록, Step 인스펙터에서 실패한 요소 및 경로 진단을 인라인으로 바로 확인할 수 있습니다.", date: "2026-12-25" }}>
+<Update label="2026년 12월 26일" description="12월 26일" tags={["Integrations", "CLI", "API", "Cloud Phones"]} rss={{ title: "2026년 12월 26일", description: "@lusor/agent-device 0.1.0이 npm에 출시되었습니다. 이제 Callstack agent-device 사용자가 /v1/interact direct 세션과 Live View 리플레이 링크로 Lusor Cloud Android 및 iOS 기기와 페어링된 워크스페이스 휴대폰을 제어할 수 있습니다.", date: "2026-12-26" }}>
+## Callstack `agent-device` 프로바이더 플러그인 (`@lusor/agent-device` 0.1.0)
+
+**Callstack `agent-device`(`apiVersion: 3`)용 `@lusor/agent-device`(`0.1.0`, MIT)가 npm에 출시되었습니다.**
+
+- `agent-device plugins add @lusor/agent-device`로 설치하고 `agent-device connect lusor --platform android`(또는 `--platform ios` 및 `--device`)로 연결하면 모델 호출 없이 `/v1/interact` direct 세션을 통해 Lusor Cloud Android 및 iOS 기기와 페어링된 워크스페이스 휴대폰을 제어할 수 있습니다.
+- `agent-device artifacts`를 통한 Live View 및 리플레이 링크(`https://app.lusor.ai/session/<interactId>`)와, 동기식 `inspect` 검증 및 `bind`의 fail-closed 토큰 만료를 갖춘 호스팅 어태치먼트 모드(`attachMode: "direct"`)를 지원합니다.
+- 설정 방법, 환경 변수, 지원되는 Android 및 iOS 동작, 프로그래밍 방식 옵션은 [Callstack `agent-device` 가이드](/ko/connect/agent-device)를 참고하세요.
+</Update>
+
+<Update label="2026년 12월 25일" description="12월 25일" tags={["API", "SDK", "CLI", "Dashboard", "Cloud Phones"]} rss={{ title: "2026년 12월 25일", description: "Interact 코드 턴과 phone-cli가 실제 iOS 및 Android 화면용 플랫 phone.* 동사로 단순화되었으며, Lusor Cloud 리플레이 타임라인의 Trace 타임라인, 필터링 가능한 Events 목록, Step 인스펙터에서 실패한 요소 및 경로 진단을 인라인으로 확인할 수 있습니다.", date: "2026-12-25" }}>
+## Interact와 `phone-cli`를 위한 플랫 `phone.*` 스크립팅
+
+**`/v1/interact` `code` 턴과 `phone-cli` CLI가 이제 실제 iOS 및 Android 화면에 맞춘 플랫 `phone.*` API를 사용합니다.**
+
+- 브라우저 스타일의 `page.*` 로케이터와 체이닝 헬퍼를 직접적인 휴대폰 네이티브 동사로 단순화했습니다: `phone.snapshot()`, `phone.screenshot()`, `phone.tap()`, `phone.longTap()`, `phone.type()`, `phone.press()`, `phone.back()`, `phone.home()`, `phone.scroll()`, `phone.swipe()`, `phone.open()`, `phone.wait()`, `phone.text()`, `phone.visible()`, `phone.count()`, 그리고 OS 단축 명령(`phone.clipboard`, `phone.notifications`, `phone.files`).
+- 동일한 세대별 `{ ref, seq }` 스냅샷 안전성과 `StaleRefError` 복구를 유지하면서 `"e4"`, `{ ref, seq? }`, `{ text, index? }`, `{ desc, index? }`, `{ id, index? }`, `{ describe }`, 또는 `{ x, y }` 좌표를 각 동사에 바로 전달합니다.
+- Android Chrome의 실제 브라우저 자동화는 [Chrome DevTools Protocol을 통한 Playwright](/ko/playwright)(`lusor.device(id).browser()` 및 `npx lusor-ai browser`)에서 계속 지원됩니다. 전체 `phone.*` 레퍼런스는 [코드 턴](/ko/interact/code)을 참고하세요.
+
 ## 리플레이 타임라인 진단
 
 - 이제 Lusor Cloud 대시보드의 실시간 및 녹화된 세션 리플레이에서 실패한 요소와 경로 진단을 Trace 타임라인, 필터링 가능한 Events 진단 보기, Step 인스펙터에서 바로 확인할 수 있습니다.

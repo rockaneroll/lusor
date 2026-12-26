@@ -10,7 +10,7 @@ bundle_id: com.expedia.bookings
 # Expedia
 
 ## Opening and moving around
-- Open it with `device_openApp({app: "com.expedia.bookings"})`. The id is the same on Android and iPhone.
+- Open it with `phone_open({app: "com.expedia.bookings"})`. The id is the same on Android and iPhone.
 - Searching works without signing in.
 - The bottom bar holds Home, Search, Trips, Inbox and Account. Home has the categories Stays, Flights, Cars and Packages at the top. Pick them by label, not position.
 

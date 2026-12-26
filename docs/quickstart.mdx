@@ -7,7 +7,24 @@ This guide sends a task to an agent on one of your phones and reads back the res
 
 <Tip>To read data from an app without creating an agent, use a Lusor Core call instead. [Choose a Call](/core/overview) shows which one fits.</Tip>
 
-**You need:** a Lusor workspace with at least one phone: a Lusor Phone, or your own iPhone ([install the iPhone app](/help/install-the-iphone-app) on iOS 27, or [connect your iPhone](/help/connect-your-iphone)) or Android phone ([connect your Android phone](/help/connect-your-android)). See [Phones](/phones/overview).
+**You need:** a Lusor workspace with at least one phone: a Lusor Phone, or your own iPhone ([install the iPhone app](/help/install-the-iphone-app) on iOS 26.4+ and iOS 27+, or [connect your iPhone](/help/connect-your-iphone)) or Android phone ([connect your Android phone](/help/connect-your-android)). See [Phones](/phones/overview).
+
+## Zero-account local terminal quickstart (`phone-cli`)
+
+Want to drive a real iOS 27+ iPhone (no Xcode) or Android phone from your terminal or coding agent with no Lusor account and no LLM API key? Install `phone-cli` and run flat commands or start its stdio MCP server (`phone mcp`), then add `--cloud` later if you want hosted Lusor Cloud Phones:
+
+```bash
+npm install -g phone-cli
+phone devices
+phone doctor
+phone snapshot
+```
+
+<Card title="phone-cli guide" icon="terminal" href="/core/phone-cli" arrow>
+  Install phone-cli, wire up Claude Code, Codex, Cursor, OpenClaw, Hermes, or Pi over stdio MCP, and switch to --cloud anytime.
+</Card>
+
+## Hosted API quickstart
 
 <Steps>
   <Step title="Create an API key">
@@ -219,6 +236,9 @@ When the workspace has more than one phone, pass `device` with the phone's id. T
 ## Next steps
 
 <CardGroup cols={2}>
+  <Card title="phone-cli" icon="terminal" href="/core/phone-cli">
+    Flat zero-LLM-key terminal control and stdio MCP for iOS 27+, Android, and optional --cloud phones.
+  </Card>
   <Card title="Send a turn" icon="robot" href="/agents/send-a-turn">
     Queueing, safe retries, and sessions without an agent.
   </Card>

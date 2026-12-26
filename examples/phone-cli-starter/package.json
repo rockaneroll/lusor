@@ -1,0 +1,17 @@
+{
+  "name": "phone-cli-starter",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Zero-account forkable starter kit for driving real iPhones, Android phones, emulators, and optional Lusor Cloud Phones with phone-cli.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "verify": "node scripts/verify-no-phone.mjs",
+    "smoke:phone": "node scripts/safe-tap-with-recovery.mjs",
+    "typecheck": "node --check scripts/verify-no-phone.mjs && node --check scripts/safe-tap-with-recovery.mjs"
+  },
+  "dependencies": {}
+}

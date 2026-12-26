@@ -29,7 +29,7 @@ Install the [Lusor plugin from the Dify Marketplace](https://marketplace.dify.ai
 | `search` | `POST /v1/search`, `GET /v1/search/{id}` | Search videos inside TikTok, Instagram, or YouTube on eligible workspaces. |
 | `crawl` | `POST /v1/crawl`, `GET /v1/crawl/{id}` | Walk multiple pages inside a mobile app from a starting `app://` address. |
 | `map` | `POST /v1/map` | List known `app://` screen addresses from the Lusor app index without touching a phone. |
-| `interact` | `POST /v1/interact`, `POST /v1/interact/{id}`, `GET /v1/interact/{id}`, `POST /v1/interact/{id}/stop` | Run multi-turn interactions with `prompt`, JavaScript `page.*` `code`, or 0-based `direct` actions (`ref` + `seq`, 0-based `text`/`desc`/`res` selectors, or `x`/`y` coordinates). |
+| `interact` | `POST /v1/interact`, `POST /v1/interact/{id}`, `GET /v1/interact/{id}`, `POST /v1/interact/{id}/stop` | Run multi-turn interactions with `prompt`, flat JavaScript `phone.*` `code`, or 0-based `direct` actions (`ref` + `seq`, 0-based `text`/`desc`/`res` selectors, or `x`/`y` coordinates). |
 | `agent` | `POST /v1/agent`, `GET /v1/agent/{id}` | Run an autonomous mobile agent task with optional JSON Schema output. |
 
 Plugin source code lives at [github.com/lusor-ai/lusor/tree/main/integrations/dify](https://github.com/lusor-ai/lusor/tree/main/integrations/dify).

@@ -10,7 +10,7 @@ bundle_id: com.atebits.Tweetie2
 # X
 
 ## Opening
-- Open it with `device_openApp({app: "com.twitter.android"})` on Android or `device_openApp({app: "com.atebits.Tweetie2"})` on iPhone.
+- Open it with `phone_open({app: "com.twitter.android"})` on Android or `phone_open({app: "com.atebits.Tweetie2"})` on iPhone.
 - On the first launch on Android, X may ask for notification permission. Tap Don't allow.
 
 ## First launch on iPhone

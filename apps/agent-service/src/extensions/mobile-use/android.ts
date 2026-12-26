@@ -51,7 +51,7 @@ export function registerAndroid(mobile: MobileSession): void {
       name: "kill",
       label: "Kill App",
       description: "Close an app completely by store identifier (Android force-stop). To restart an app, kill it, then " +
-        "device_openApp. Use this instead of swiping the app away in Recents.",
+        "phone_open. Use this instead of swiping the app away in Recents.",
       parameters: Type.Object({
         app: Type.String({ description: "Android package id or iOS bundle identifier." }),
         capture: CaptureField,
@@ -66,7 +66,7 @@ export function registerAndroid(mobile: MobileSession): void {
           return {
             content: [{
               type: "text",
-              text: "kill is unavailable on this Android device because privileged app termination is not enabled. Use device_back or device_pressHome to leave the app.",
+              text: "kill is unavailable on this Android device because privileged app termination is not enabled. Use phone_back or phone_home to leave the app.",
             }],
             details: { error: true, reason: "device_not_privileged", app },
           };

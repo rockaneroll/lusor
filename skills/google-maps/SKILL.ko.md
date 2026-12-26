@@ -1,7 +1,7 @@
 ---
 name: google-maps
-description: Android와 iPhone용 Google Maps 앱에서 장소를 검색하고 상세 정보를 확인합니다. 장소·매장·주소 찾기, 평점·리뷰 수·카테고리·영업시간 읽기, 주변 카테고리 탐색, 길찾기 조회에 사용합니다.
-keywords: [google maps, maps, map, place, address, directions, rating, reviews, opening hours, nearby, restaurants, hotels, coffee, route, 구글 지도, 구글맵, 장소, 주소, 길찾기, 영업시간, 경로]
+description: Android와 iPhone용 Google Maps 앱에서 장소를 검색하고 상세 정보를 확인합니다. 장소·매장·주소 찾기, 평점·리뷰 수·카테고리·영업시간 읽기, Android에서 휠체어 접근성 확인, 주변 카테고리 탐색, 길찾기 조회에 사용합니다.
+keywords: [google maps, maps, map, place, address, directions, rating, reviews, opening hours, nearby, restaurants, hotels, coffee, route, 구글 지도, 구글맵, 장소, 주소, 길찾기, 영업시간, 경로, accessibility, wheelchair access, 휠체어, 접근성]
 platform: [android, ios]
 app_package: com.google.android.apps.maps
 bundle_id: com.google.Maps
@@ -10,7 +10,7 @@ bundle_id: com.google.Maps
 # Google Maps
 
 ## 앱 실행 및 이동
-- Android에서는 `device_openApp({app: "com.google.android.apps.maps"})`, iPhone에서는 `device_openApp({app: "com.google.Maps"})`로 앱을 엽니다.
+- Android에서는 `phone_open({app: "com.google.android.apps.maps"})`, iPhone에서는 `phone_open({app: "com.google.Maps"})`로 앱을 엽니다.
 - 하단 바에는 Explore, You, Contribute가 있습니다. 위치가 아니라 라벨로 탭을 선택합니다.
 - Explore 상단에는 음성 검색과 Lens가 붙은 "Search here" 검색창과 계정 아바타(로그아웃 상태에서는 "Sign in")가 있습니다. 로그인하지 않아도 앱을 사용할 수 있습니다.
 - 검색창 아래에는 Restaurants, Hotels, Coffee, Shopping 같은 카테고리 칩과 "See nearby attractions" 버튼이 있으며, 지도 위에는 Layers 버튼과 길찾기 버튼이 있습니다.
@@ -44,6 +44,7 @@ bundle_id: com.google.Maps
 - 요청받지 않았다면 Contribute에서 리뷰를 작성하거나 사진을 추가하거나 장소 정보를 수정하지 않습니다.
 
 ## 참고 가이드
+- [Android 휠체어 접근성 확인](references/wheelchair-access.ko.md): 장소를 비교할 때 출입구, 주차장, 화장실의 휠체어 접근성을 확인하는 방법입니다.
 - [references/filters-and-layers.ko.md](references/filters-and-layers.ko.md): Layers 시트, Explore 칩, 카테고리 필터 칩, 전체 Filters 시트 안내입니다.
 - [references/directions-and-routes.ko.md](references/directions-and-routes.ko.md): 장소 시트, Directions 컨트롤, 이동 수단, 계산된 경로 화면 안내입니다.
 

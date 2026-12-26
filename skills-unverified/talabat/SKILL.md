@@ -10,7 +10,7 @@ author: ahmednfwela
 # talabat
 
 ## Opening
-- Start with `device_openApp({app: "com.talabat"})`. If it asks for a sign in, stop and hand it to the person.
+- Start with `phone_open({app: "com.talabat"})`. If it asks for a sign in, stop and hand it to the person.
 - The app runs in Arabic or English. Keep the language it is in. Labels and the left to right order change with it, but element ids stay the same, so prefer `res`.
 - Labels are in `desc`, not `text`. In Arabic the digits are Arabic too: "٤.٩ stars" is 4.9.
 - The home search bar changes its hint every few seconds, which makes refs stale. On the home screen tap by `res`: `HomeScreen.entrypoints.food` opens restaurants.

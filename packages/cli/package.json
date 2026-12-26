@@ -1,6 +1,6 @@
 {
   "name": "lusor-ai",
-  "version": "0.2.9",
+  "version": "0.2.10",
   "description": "Lusor CLI. Scrape, crawl and interact with mobile app data on iOS and Android devices from the command line, locally or on Lusor Cloud.",
   "homepage": "https://docs.lusor.ai",
   "bugs": {

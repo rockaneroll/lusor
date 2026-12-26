@@ -5,8 +5,8 @@ identity:
     en_US: Interact with Phone Screen
 description:
   human:
-    en_US: Start, continue, check, or stop an interactive mobile turn using natural language prompts, JavaScript page.* code, or 0-based direct actions.
-  llm: Run multi-turn phone interactions using prompt, JavaScript page.* code (including page.snapshot, page.getByRef, page.getByText, page.getByLabel, page.getByTestId, page.getByDescription), or 0-based direct actions (refs e0..eN with seq, 0-based selectors, or x/y coordinates).
+    en_US: Start, continue, check, or stop an interactive mobile turn using natural language prompts, JavaScript phone.* code, or 0-based direct actions.
+  llm: Run multi-turn phone interactions using prompt, JavaScript phone.* code (phone.snapshot, phone.tap, phone.longTap, phone.type, phone.press, phone.back, phone.home, phone.scroll, phone.swipe, phone.open, phone.wait, phone.text, phone.visible, phone.count, phone.screenshot with target objects {ref, seq?}, {text|desc|res, index?}, {describe}, or {x, y}), or 0-based direct actions (refs e0..eN with seq, 0-based selectors, or x/y coordinates).
 parameters:
   - name: operation
     type: select
@@ -64,8 +64,8 @@ parameters:
     label:
       en_US: JavaScript Code
     human_description:
-      en_US: JavaScript using page.snapshot(), page.getByRef(), page.getByText(), page.getByLabel(), page.getByTestId(), or page.getByDescription().
-    llm_description: JavaScript code with access to page.*. Mutually exclusive with prompt and direct_json.
+      en_US: JavaScript using phone.snapshot(), phone.tap(target), phone.longTap(target), phone.type(target, text), phone.press(key), phone.open(appOrUrl), phone.wait(target), phone.text(target), phone.visible(target), or phone.count(target) with target objects.
+    llm_description: JavaScript code with access to phone.*. Mutually exclusive with prompt and direct_json.
     form: llm
   - name: direct_json
     type: string

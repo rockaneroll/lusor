@@ -10,7 +10,7 @@ bundle_id: com.nhncorp.NaverSearch
 # 네이버 (Naver)
 
 ## 앱 실행 및 이동
-- Android에서는 `device_openApp({app: "com.nhn.android.search"})`, iPhone에서는 `device_openApp({app: "com.nhncorp.NaverSearch"})`로 앱을 엽니다.
+- Android에서는 `phone_open({app: "com.nhn.android.search"})`, iPhone에서는 `phone_open({app: "com.nhncorp.NaverSearch"})`로 앱을 엽니다.
 - 홈 화면 상단에 초록색 네이버 검색창(검색어를 입력해주세요 / Enter search query)이 있으며, 그 아래에 바로가기 아이콘과 홈, 쇼핑, 클립, 콘텐츠 등의 피드 탭이 배치됩니다. 위치가 아니라 라벨로 선택합니다.
 - 시작 배너나 업데이트 안내 팝업은 `닫기` 또는 `나중에` 버튼으로 닫습니다.
 

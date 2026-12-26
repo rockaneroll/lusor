@@ -165,7 +165,7 @@ def sync_detailed(
 
     `maxDiscoveryDepth` is 0 to 2: 1 opens the start page's rows and
     its tabs, 2 also each tab's rows. `limit` has no maximum. Pages are returned as `markdown`
-    only. Any other format, and any Firecrawl option crawl does not run
+    only. Any other format, and any unsupported crawl option
     (`webhook` and the rest), is refused with a `400` that names it,
     before a phone is chosen, as is a path pattern that is not a
     regular expression.
@@ -253,7 +253,7 @@ def sync(
 
     `maxDiscoveryDepth` is 0 to 2: 1 opens the start page's rows and
     its tabs, 2 also each tab's rows. `limit` has no maximum. Pages are returned as `markdown`
-    only. Any other format, and any Firecrawl option crawl does not run
+    only. Any other format, and any unsupported crawl option
     (`webhook` and the rest), is refused with a `400` that names it,
     before a phone is chosen, as is a path pattern that is not a
     regular expression.
@@ -336,7 +336,7 @@ async def asyncio_detailed(
 
     `maxDiscoveryDepth` is 0 to 2: 1 opens the start page's rows and
     its tabs, 2 also each tab's rows. `limit` has no maximum. Pages are returned as `markdown`
-    only. Any other format, and any Firecrawl option crawl does not run
+    only. Any other format, and any unsupported crawl option
     (`webhook` and the rest), is refused with a `400` that names it,
     before a phone is chosen, as is a path pattern that is not a
     regular expression.
@@ -422,7 +422,7 @@ async def asyncio(
 
     `maxDiscoveryDepth` is 0 to 2: 1 opens the start page's rows and
     its tabs, 2 also each tab's rows. `limit` has no maximum. Pages are returned as `markdown`
-    only. Any other format, and any Firecrawl option crawl does not run
+    only. Any other format, and any unsupported crawl option
     (`webhook` and the rest), is refused with a `400` that names it,
     before a phone is chosen, as is a path pattern that is not a
     regular expression.

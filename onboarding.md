@@ -155,7 +155,7 @@ After reporting the first verified screen read, ask the user once whether they w
 
 ### Next steps
 
-- **Deterministic scripts (no model key locally):** `npx lusor-ai interact app://settings --code 'await page.getByText("General").tap()'`
+- **Deterministic scripts (no model key locally):** `npx lusor-ai interact app://settings --code 'await phone.tap({ text: "General" })'`
 - **Natural-language tasks (uses your model key locally):** `npx lusor-ai interact app://settings --prompt "Open Battery and report the level"`
 - **Local video recordings:** Add `--record` to `run`, `scrape`, `crawl`, or `interact` to save `recording.mp4` and `steps.json` locally.
 - **Kits and App Skills:** Run `npx skills add lusor-ai/lusor` to add reusable app workflows to your agent.

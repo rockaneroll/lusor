@@ -10,7 +10,7 @@ bundle_id: com.walmart.electronics
 # Walmart
 
 ## 앱 실행 및 이동
-- Android에서는 `device_openApp({app: "com.walmart.android"})`, iPhone에서는 `device_openApp({app: "com.walmart.electronics"})`로 앱을 엽니다.
+- Android에서는 `phone_open({app: "com.walmart.android"})`, iPhone에서는 `phone_open({app: "com.walmart.electronics"})`로 앱을 엽니다.
 - 비회원으로 이용할 수 있습니다. 왼쪽 상단에 "Sign In" 링크가 있고 장바구니가 비어 있으면 로그아웃 상태입니다.
 - 하단 바에는 Shop, My Items, Sparky, Services, Account가 있습니다. 위치가 아니라 라벨로 탭을 선택합니다. Sparky는 Walmart의 채팅 도우미이므로 요청받지 않았다면 사용하지 않습니다.
 

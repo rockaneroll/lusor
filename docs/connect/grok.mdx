@@ -58,7 +58,7 @@ grok mcp add --transport http lusor https://mcp.lusor.ai/mcp
 
 ### Local `npx lusor-ai` inside a Grok Build VM
 
-When you want structured accessibility-tree reads and Playwright-style deterministic actions inside a Grok Build VM instead of raw screenshot clicks, run the open-source [Local CLI](/core/local-cli) (`npx lusor-ai`) directly against the VM's emulator or simulator with no Lusor account and no model API key required for tree reads or `--direct` and `--code` turns:
+When you want structured accessibility-tree reads and deterministic `phone.*` actions inside a Grok Build VM instead of raw screenshot clicks, run the open-source [Local CLI](/core/local-cli) (`npx lusor-ai`) directly against the VM's emulator or simulator with no Lusor account and no model API key required for tree reads or `--direct` and `--code` turns:
 
 ```bash
 # Linux Grok Build VM (nested KVM Android Emulator on adb)
@@ -71,7 +71,7 @@ export LUSOR_WDA_URL="http://127.0.0.1:8100"
 npx lusor-ai devices --wda-url "$LUSOR_WDA_URL"
 npx lusor-ai scrape app://settings --wda-url "$LUSOR_WDA_URL" --formats markdown
 npx lusor-ai interact app://settings --wda-url "$LUSOR_WDA_URL" \
-  --code 'await page.getByText("General").tap()' --formats markdown
+  --code 'await phone.tap({ text: "General" })' --formats markdown
 ```
 
 See [Connect an AI app](/connect) for what Lusor allows over MCP, and [Your own phone vs Lusor Cloud Phones](/phones/personal-vs-cloud) for Cloud iPhone and Cloud Android details.
@@ -84,7 +84,7 @@ No. Custom connectors work on every personal Grok plan, including Free. On Busin
 
 ### Which phones can Grok control through Lusor?
 
-Grok drives any phone in your connected workspace: a paired Android 12 or later phone through [Lusor Launcher](/help/connect-your-android), an iOS 27 iPhone paired over Wi-Fi in the [Lusor iPhone TestFlight beta](/help/install-the-iphone-app) without a computer (requires a Lusor account), an iOS 17 to 26 iPhone paired through the [Lusor Mac app](/help/connect-your-iphone) on an Apple silicon Mac with full Xcode, a Cloud Android Lusor Phone ($40/month billed monthly, or $32/month billed annually at $384/year, no hardware needed), or a Cloud iPhone on iOS 27 ($150/month billed monthly, or $120/month billed annually at $1,440/year, with a one-time 10,000 non-expiring credit bonus on the first paid Cloud iPhone and no local hardware needed).
+Grok drives any phone in your connected workspace: a paired Android 12 or later phone through [Lusor Launcher](/help/connect-your-android), an iOS 27+ iPhone paired over Wi-Fi in [Lusor AI](/help/install-the-iphone-app) (TestFlight beta) without a computer (requires a Lusor account), an iOS 26 (iOS 26.4+) iPhone paired over Wi-Fi with **Lusor AI** and a one-time Chrome or Edge USB pair with **Lusor Link** (no Mac or Xcode; Wi-Fi only for now), an iOS 17 to 25 iPhone paired through [Lusor for Mac](/help/connect-your-iphone) on an Apple silicon Mac with full Xcode, a Cloud Android Lusor Phone ($40/month billed monthly, or $32/month billed annually at $384/year, no hardware needed), or a Cloud iPhone on iOS 27 ($150/month billed monthly, or $120/month billed annually at $1,440/year, with a one-time 10,000 non-expiring credit bonus on the first paid Cloud iPhone and no local hardware needed).
 
 ### Why is `--transport http` required in Grok Build?
 

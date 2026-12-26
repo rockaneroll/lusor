@@ -1,5 +1,5 @@
-// Device mode: the `device_*` verbs, registered as codemode tools in one `device` namespace, so a script drives either platform
-// with calls like `await tools.device_tap({selector: {text: "General"}})`. A selector resolves inside the tool, and every action goes
+// Device mode: the `phone_*` verbs, registered as codemode tools in one `phone` namespace, so a script drives either platform
+// with calls like `await phone.tap({text: "General"})`. A selector resolves inside the tool, and every action goes
 // through the session's own tool path, so a script meets the same gates, events and metering as a direct call.
 
 import type { JsonObject } from "@earendil-works/pi-ai";
@@ -461,6 +461,8 @@ export interface DeviceHooks {
   admission?: WorkerAdmission;
   /** The screen a result ends with, read as device_snapshot reads it but outside a tool call. Null when the read fails. */
   readScreen?(signal?: AbortSignal): Promise<string | null>;
+  /** Run-level abort signal (external stop, stream stop, or phone offline) that cancels trailing post-action reads immediately. */
+  stopSignal?: AbortSignal;
   /** The session's count of actions dispatched to the phone, from any tool; absent: no action's capture is reused. */
   mutationSeq?(): number;
   foregroundApp(): string;
@@ -479,7 +481,7 @@ const hasChecker = (hooks: DeviceHooks): boolean => hooks.checkerConfigured ?? j
 const treeOnlyFor = (hooks: DeviceHooks): boolean => hooks.readMode === "tree" || !hasChecker(hooks);
 const byokTools = (hooks: DeviceHooks): boolean => hooks.requireChecker === false && hooks.readMode !== "tree";
 const DESCRIBE_NEEDS_CHECKER = "describe needs a screen checker, which this session does not have; use ref, text, desc or res, " +
-  "or call device_screenshot and tap by its {x, y} tap coordinates";
+  "or call phone_screenshot and tap by its {x, y} tap coordinates";
 
 /** One device call, as the `[device]` log line and the tool result's result_data carry it. */
 export interface DeviceCall {
@@ -600,29 +602,42 @@ function formatSeqValue(value: unknown): string {
   }
 }
 
+interface ValidateExplicitSeqOptions {
+  readonly allowTopLevelText?: boolean;
+}
+
 const COMPETING_TOP_LEVEL_TARGET_KEYS = ["text", "desc", "res", "describe", "x", "y"] as const;
+const COMPETING_TOP_LEVEL_TARGET_KEYS_WITHOUT_TEXT = ["desc", "res", "describe", "x", "y"] as const;
 const POINT_CONFLICT_KEYS = ["ref", "seq", "text", "desc", "res", "describe", "index"] as const;
+const POINT_CONFLICT_KEYS_WITHOUT_TEXT = ["ref", "seq", "desc", "res", "describe", "index"] as const;
 
 // INVARIANT: Runs before schema validation so Pi schema coercion cannot drop explicit seq: null or coerce string/boolean seq into numbers.
-function validateExplicitSeqArgs(args: unknown): string | null {
+function validateExplicitSeqArgs(args: unknown, opts?: ValidateExplicitSeqOptions): string | null {
   if (!isRecord(args)) return null;
+  const allowTopLevelText = opts?.allowTopLevelText === true;
+  const competingTopLevelKeys = allowTopLevelText
+    ? COMPETING_TOP_LEVEL_TARGET_KEYS_WITHOUT_TEXT
+    : COMPETING_TOP_LEVEL_TARGET_KEYS;
+  const topLevelPointConflictKeys = allowTopLevelText
+    ? POINT_CONFLICT_KEYS_WITHOUT_TEXT
+    : POINT_CONFLICT_KEYS;
   if (args.selector !== undefined && args.ref !== undefined) {
     return "cannot pass both selector and ref";
   }
   if (args.selector !== undefined) {
-    const topConflicts = COMPETING_TOP_LEVEL_TARGET_KEYS.filter((k) => args[k] !== undefined);
+    const topConflicts = competingTopLevelKeys.filter((k) => args[k] !== undefined);
     if (topConflicts.length > 0) {
       return `cannot pass both selector and top-level target fields (${topConflicts.join(", ")})`;
     }
   }
   if (args.ref !== undefined) {
-    const refConflicts = COMPETING_TOP_LEVEL_TARGET_KEYS.filter((k) => args[k] !== undefined);
+    const refConflicts = competingTopLevelKeys.filter((k) => args[k] !== undefined);
     if (refConflicts.length > 0) {
       return `a target needs exactly one of ref, text, desc, res, describe or coordinates (got ref, ${refConflicts.join(", ")})`;
     }
   }
   if (args.selector === undefined && (args.x !== undefined || args.y !== undefined)) {
-    const topPointConflicts = POINT_CONFLICT_KEYS.filter((k) => args[k] !== undefined);
+    const topPointConflicts = topLevelPointConflictKeys.filter((k) => args[k] !== undefined);
     if (topPointConflicts.length > 0) {
       return `point targets cannot be combined with ${topPointConflicts.join(", ")}`;
     }
@@ -682,8 +697,21 @@ function prepareRefTargetArguments(args: unknown): unknown {
   return args;
 }
 
-const targetFromArgs = (args: { selector?: unknown; ref?: unknown; seq?: unknown; index?: unknown }): unknown => {
-  const conflictErr = validateExplicitSeqArgs(args);
+function preparePhoneTypeArguments(args: unknown): unknown {
+  const error = validateExplicitSeqArgs(args, { allowTopLevelText: true });
+  if (error !== null) throw new Error(error);
+  if (isRecord(args) && args.text === undefined && args.value !== undefined) {
+    const { value, ...rest } = args;
+    return { ...rest, text: value };
+  }
+  return args;
+}
+
+const targetFromArgs = (
+  args: { selector?: unknown; ref?: unknown; seq?: unknown; index?: unknown },
+  opts?: ValidateExplicitSeqOptions,
+): unknown => {
+  const conflictErr = validateExplicitSeqArgs(args, opts);
   if (conflictErr !== null) return { _targetError: conflictErr };
   const withIndex = (target: unknown): unknown => {
     if (args.index === undefined) return target;
@@ -1777,85 +1805,86 @@ interface RouteWalk {
 }
 
 /**
- * The `device` namespace. `description` is its one line in the codemode description; `instructions` is the usage guide, read on
- * demand with `describeNamespace("device")`. A session that reads the screen from a screenshot is not offered the tree.
+ * The `phone` namespace. `description` is its one line in the codemode description; `instructions` is the usage guide, read on
+ * demand with `describeNamespace("phone")`. A session that reads the screen from a screenshot is not offered the tree.
  */
 export const A11Y_ENGINE_KEY_CODES: ReadonlySet<number> = new Set([3, 4, 66, 67, 187]);
-export const A11Y_ENGINE_MOVE_HINT = "To move a list or the focus, scroll or swipe instead (device_scroll, device_swipe).";
+export const A11Y_ENGINE_MOVE_HINT = "To move a list or the focus, scroll or swipe instead (phone_scroll, phone_swipe).";
 
 export const deviceNamespace = (fromShot: boolean, a11yEngine: boolean, omitPictures = false): ToolNamespace => ({
-  name: "device",
-  description: "Phone verbs. In a codemode script, `page` drives the phone: page.tap({ref})/page.fill({ref}, value)/page.getByRef(ref) act on current snapshot refs, " +
-    "page.goto opens an app or walks named screens, page.getByText, getByLabel, getByTestId and getByDescription name declarative targets across screens, " +
-    "page.keyboard.press sends Enter or Search, page.scroll scrolls, page.goBack and page.pressHome navigate. Drive the phone through `page.*` inside codemode " +
-    "(do not mix `page.*` and `tools.device_*`), or call a `device_*` tool directly outside codemode.",
+  name: "phone",
+  description: "Phone verbs. In a codemode script, `phone` drives the phone with flat verbs: phone.tap, phone.longTap, phone.type, phone.press, " +
+    "phone.open, phone.back, phone.home, phone.scroll, phone.swipe, phone.wait, phone.text, phone.visible, phone.count, phone.snapshot" +
+    (omitPictures ? "" : ", phone.screenshot") +
+    ", phone.scrape and phone.crawl. Drive the phone through `phone.*` inside codemode " +
+    "(do not mix `phone.*` and `tools.phone_*`), or call a `phone_*` tool directly outside codemode.",
   instructions:
-    "In a script `page` is the phone: `await page.goto([\"General\", \"About\"])`, then " +
-    "`await page.getByText(\"Software Update\").tap()`, then `return await page.getByLabel(\"Version\").textContent()`. " +
-    "On the current screen from `device_snapshot` / `page.snapshot()`, you can act directly on any element's `ref` (`e0`, `e1`, ...) " +
-    "with `await page.tap({ref: \"e4\"})`, `await page.longTap({ref: \"e4\"})`, `await page.fill({ref: \"e2\"}, \"cats\")`, or `await page.getByRef(\"e4\").tap()`. " +
-    "Drive the phone through `page.*` inside codemode; do not mix `page.*` and `tools.device_*`. " +
+    "In a script `phone` is the phone: `await phone.open([\"General\", \"About\"])`, then " +
+    "`await phone.tap({text: \"Software Update\"})`, then `return await phone.text({desc: \"Version\"})`. " +
+    "On the current screen from `phone_snapshot` / `phone.snapshot()`, you can act directly on any element's `ref` (`e0`, `e1`, ...) " +
+    "with `await phone.tap(\"e4\")`, `await phone.tap({ref: \"e4\", seq: 3})`, `await phone.longTap(\"e4\")`, or `await phone.type(\"e2\", \"cats\")`. " +
+    "Drive the phone through `phone.*` inside codemode; do not mix `phone.*` and `tools.phone_*`. " +
     "`await tools.kill({app})` and, on Android, `await tools.key({keyCode})` run only inside a script. " +
-    "Call a `device_*` tool directly, one per turn, outside codemode when its result decides the next step.\n" +
-    "`page.goto(target, {app?})`: an array of screen names, or one name, walks them as device_goto does; " +
-    "\"app://settings/general/about\" opens the app (a Lusor name such as settings, or its package or bundle id) and walks each " +
-    "step by its visible name (URL-encode spaces); an http(s) address opens in a new Chrome tab on Android. " +
-    "Also `page.openApp(app)`, `page.goBack()`, `page.pressHome()`, `page.scroll(\"down\")` (device_scroll), " +
-    "`page.swipe({from: {x, y}, to: {x, y}})` (a drag), `page.waitForTimeout(ms)`, `page.keyboard.press(\"Enter\")`, `page.snapshot()`, " +
-    (omitPictures ? "" : "`page.screenshot()`, ") +
-    "`page.scrape(url, {maxScreens?})` and `page.crawl({levels?})`; each returns what its device_* tool returns.\n" +
-    "A target is a current-screen snapshot ref (`{ref: \"e4\"}` or `{ref: \"e4\", seq: 3}`, via `page.tap({ref})` / `page.getByRef(ref)`) for 0-check direct taps on the active snapshot, " +
-    "or a declarative locator for future screens or cross-step scripts: `page.getByText(text)` (the exact visible text, case-insensitive), `page.getByLabel(desc)` (the " +
-    "accessibility label or description, which an icon-only control still has), `page.getByTestId(res)` (an Android resource id " +
-    "or iOS accessibility identifier) or `page.getByDescription(describe)`: the goal the way a person would ask, naming which " +
-    "item, e.g. \"the …more link in Devi Anand's post\" (a mechanism such as \"the reaction picker\" misleads). Its actions are " +
-    "`tap()`, `click()`, `longTap({duration})`, `fill(value)` and `press(key)`; pass `{irreversible: true}` to `tap`, `click`, `press` or `keyboard.press` when an action sends a message, publishes a post, shares, or confirms a payment in any language; its queries `textContent()`, `isVisible()` and " +
-    "`count()` answer now, with no waiting; `waitFor({state: \"visible\" | \"hidden\"})` waits. The same target as a tool " +
-    "selector is exactly one of {ref, seq?}, {text}, {desc}, {res} or {describe}. text, desc and res must match exactly one element; " +
-    "`.first()` or `.nth(i)` (`index` in a selector) picks one of several (0 is the first, in reading order). Name targets by `ref` or selector from the snapshot; do not tap " +
+    "Call a `phone_*` tool directly, one per turn, outside codemode when its result decides the next step.\n" +
+    "`phone.open(target, opts?)`: an app name or package/bundle id string, `{app, activity?, url?, timeout?}`, an http(s) address (opens in a new Chrome tab on Android), " +
+    "\"app://settings/general/about\" (opens the app and walks each visible step; URL-encode spaces), or a screen-path array `[\"General\", \"About\"]` (optional `{app}`). " +
+    "Also `phone.back()`, `phone.home()`, `phone.scroll(\"down\")` (phone_scroll), " +
+    "`phone.swipe(from, to)` or `phone.swipe({from: {x, y}, to: {x, y}})` or `phone.swipe({startX, startY, endX, endY})` or `phone.swipe(\"down\")`, " +
+    "`phone.wait(ms)` or `phone.wait(target, {state?: \"visible\" | \"gone\", scroll?: true, timeout?})`, " +
+    "`phone.press(\"Enter\")` or `phone.press(\"Search\", \"e2\", {timeout})`, `phone.snapshot()`, " +
+    (omitPictures ? "" : "`phone.screenshot()`, ") +
+    "`phone.scrape(url, {maxScreens?})` and `phone.crawl({levels?})`; each returns what its phone_* tool returns.\n" +
+    "A target for `tap`, `longTap`, `type`, `press`, `wait`, `text`, `visible` and `count` is a current-screen snapshot ref (`\"e4\"` or `{ref: \"e4\", seq: 3}`) for 0-check direct actions on the active snapshot, " +
+    "a declarative selector for future screens or cross-step scripts: `{text, index?}` (exact visible text, case-insensitive), `{desc, index?}` (accessibility label or description, which an icon-only control still has), " +
+    "`{id, index?}` (Android resource id or iOS accessibility identifier; `{res, index?}` is also accepted, never both), or `{describe}` (the goal the way a person would ask, naming which " +
+    "item, e.g. \"the …more link in Devi Anand's post\"; a mechanism such as \"the reaction picker\" misleads), or `{x, y}` coordinates on `tap` and `longTap`. " +
+    "Pass `{irreversible: true}` to `phone.tap(target, {irreversible: true})` or `phone.press(key, {irreversible: true})` when an action sends a message, publishes a post, shares, or confirms a payment in any language. " +
+    "`phone.text(target)`, `phone.visible(target)` and `phone.count(target)` answer now with no waiting. " +
+    "The same target as a `phone_*` tool selector is exactly one of `{ref, seq?}`, `{text}`, `{desc}`, `{res}` or `{describe}`. `text`, `desc`, `id` and `res` must match exactly one element; " +
+    "`index` (0 is the first, in reading order) picks one of several (neither snapshot refs nor `describe` take `index`). Name targets by `ref` or selector from the snapshot; do not tap " +
     "coordinates you computed from `box` (coordinates are only for a point with no element).\n" +
-    "tap, longTap and fill with declarative selectors find their target on the current screen and wait for it (5 s, or `timeout`); a target still missing " +
+    "tap, longTap and type with declarative selectors find their target on the current screen and wait for it (5 s, or `timeout`); a target still missing " +
     "after about 2 s is scrolled into view (up to six half-screens down, then up) and may come back as what to tap next — a hint, " +
     "never a tap made for you (in screenshot mode a name the listing does not show is scrolled to at once, up then down). " +
     "So chain every step you can predict in one script, with no read or wait between them. " +
-    "`device_wait({selector, state: \"visible\" | \"gone\", timeout})` (10 s by default, 30 s at most) only checks that a screen " +
-    "arrived; `device_wait({ms})` pauses (5 s at most).\n" +
-    "`device_goto({route, timeout})`: each name is the text or desc of exactly one element, scrolled to, confirmed and tapped, and " +
+    "`phone_wait({selector, state: \"visible\" | \"gone\", timeout})` (10 s by default, 30 s at most) only checks that a screen " +
+    "arrived; `phone_wait({ms})` pauses (5 s at most).\n" +
+    "`phone_goto({route, timeout})`: each name is the text or desc of exactly one element, scrolled to, confirmed and tapped, and " +
     "each tap must change the screen; it first goes Back (up to 4 times) while its first name is nowhere. Navigation only: it never " +
     "types or toggles; `timeout` is per step.\n" +
-    "`device_crawl({levels?, rows?, max_items?, pagination?, continueFrom?, resume?, haltOnInterruption?})` maps the list on the screen, as crawl does: it " +
+    "`phone_crawl({levels?, rows?, max_items?, pagination?, continueFrom?, resume?, haltOnInterruption?})` maps the list on the screen, as crawl does: it " +
     "scrolls the list to its top itself, so never scroll before calling it. It " +
     "resolves with {count, top_proven?, end_proven, next, pages: [{page, items: [{pos, text, id, handle, details?}]}]} (top_proven " +
     "false: rows above the first may be missing); levels 2+ also opens each " +
     "row; resume a partial map with continueFrom = next (resume \"continue\" by default, or \"startOver\" or \"goto\"). A popup, sheet, passcode or Face ID prompt over the list is backed " +
     "out of once by the close control the screen checker boxes and noted; with haltOnInterruption true, or when it does not close, " +
     "it stops with needs_help: ask the user.\n" +
-    "`device_scrape({url, maxScreens?, app?, haltOnInterruption?, freshLaunch?})` opens a page by its address, as the scrape call does " +
+    "`phone_scrape({url, maxScreens?, app?, haltOnInterruption?, freshLaunch?})` opens a page by its address, as the scrape call does " +
     "(app://settings/general/about: the app on its first screen, then each step tapped by its visible name and checked on the " +
     "screen), and reads it to its end: it resolves with {url, title, markdown, screensRead, reachedEnd}. A step the screen does " +
-    "not show, or another app's screen, rejects it; interruptions are handled as in device_crawl. freshLaunch true stops the app " +
+    "not show, or another app's screen, rejects it; interruptions are handled as in phone_crawl. freshLaunch true stops the app " +
     "and launches it cold first, so nothing is backed out of.\n" +
-    "To open a website on Android, `device_openApp({url})`: one call opens it in a new Chrome tab, waits for the page and " +
+    "To open a website on Android, `phone_open({url})`: one call opens it in a new Chrome tab, waits for the page and " +
     "resolves with {ok, url}, the address bar's text; if it fails, open the browser and type the address.\n" +
-    "Also: `device_longTap({selector, duration})` (1000 ms by default, 300-3000), " +
-    "`device_scroll({direction})` (`direction` is the content to show: \"down\" for lower rows, the finger moving up), " +
-    "`device_swipe({startX, startY, endX, endY})` (the finger's own path, for a drag that is not a scroll), `device_back({})`, `device_pressHome({})` (home, from any app), " +
-    `\`device_press({key, selector?})\` (${(a11yEngine ? A11Y_ENGINE_PRESS_KEYS : PRESS_KEYS).join(", ")}; Enter or Search submits a search or form, and a selector is ` +
+    "Also: `phone_longTap({selector, duration})` (1000 ms by default, 300-3000), " +
+    "`phone_scroll({direction})` (`direction` is the content to show: \"down\" for lower rows, the finger moving up), " +
+    "`phone_swipe({startX, startY, endX, endY})` (the finger's own path, for a drag that is not a scroll), `phone_back({})`, `phone_home({})` (home, from any app), " +
+    `\`phone_press({key, selector?})\` (${(a11yEngine ? A11Y_ENGINE_PRESS_KEYS : PRESS_KEYS).join(", ")}; Enter or Search submits a search or form, and a selector is ` +
     (a11yEngine
-      ? "tapped first; this phone has no Tab, Escape or arrow keys, so scroll with device_scroll), and "
+      ? "tapped first; this phone has no Tab, Escape or arrow keys, so scroll with phone_scroll), and "
       : "tapped first; an iPhone has only Enter and Search, plus Backspace, Tab and Escape on an iOS 27 iPhone on the native connection), and ") +
     "the queries " +
-    "`device_textContent({selector})`, `device_isVisible({selector})` (no waiting)" +
+    "`phone_text({selector})`, `phone_visible({selector})` (no waiting)" +
     (omitPictures
-      ? " and `device_count({selector})`; "
-      : ", `device_count({selector})` and `device_screenshot({})` ({width, height}); ") +
-    "a query also takes the selector at the top level (`device_textContent({ref: \"e2\"})` or `device_textContent({describe: \"…\"})`). " +
-    "The screen read is `device_snapshot`: in a script `await page.snapshot()` " +
+      ? " and `phone_count({selector})`; "
+      : ", `phone_count({selector})` and `phone_screenshot({})` ({width, height}); ") +
+    "a query also takes the selector at the top level (`phone_text({ref: \"e2\"})` or `phone_text({describe: \"…\"})`). " +
+    "The screen read is `phone_snapshot`: in a script `await phone.snapshot()` " +
     "resolves with the screen as JSON ({seq, app, title, elements: [{ref, type, text, desc, res, box}]}) for picking refs or values in code; a " +
     "script's result already ends with the screen it left, so do not read the screen after it" +
-    (fromShot ? ".\n" : ", and `page.snapshot({tree: true})` reads the accessibility tree instead (slower).\n") +
+    (fromShot ? ".\n" : ", and `phone.snapshot({tree: true})` reads the accessibility tree instead (slower).\n") +
     "A failed call rejects, and it may have acted first: a search for a target can scroll the list, and a call of several " +
-    "steps can tap before it fails (fill taps the field before its text is refused). So read the screen before retrying a " +
+    "steps can tap before it fails (type taps the field before its text is refused). So read the screen before retrying a " +
     "failed step, and never redo the steps before it. The failure's message starts with `StaleRefError: `, `TimeoutError: `, `NotFoundError: ` or " +
     "`AmbiguousError: `, and its sentence carries the rest: StaleRefError taps nothing and carries the fresh snapshot (`seq` and `e0..eN`) so you can retry with a current ref; NotFoundError names the tap that leads there; AmbiguousError lists the " +
     "candidates; goto's add the step index and its name. A script reads that off the caught error's `message`.\n" +
@@ -1880,7 +1909,7 @@ function withScriptDeadline(code: string, timeoutMs: number): string {
   return `// @options: ${JSON.stringify({ ...opts, timeout_ms: timeoutMs })}${rest}`;
 }
 
-const AGENT_PAGE_PRELUDE = `const { setTimeout, clearTimeout } = (() => {
+const AGENT_PHONE_PRELUDE = `const { setTimeout, clearTimeout } = (() => {
   let seq = 0;
   const active = new Set();
   const setTimeout = (fn, ms, ...args) => {
@@ -1904,7 +1933,7 @@ const AGENT_PAGE_PRELUDE = `const { setTimeout, clearTimeout } = (() => {
         const step = Math.min(${DEVICE_PAUSE_MAX_MS}, left);
         left -= step;
         try {
-          await tools.device_wait({ ms: step });
+          await tools.phone_wait({ ms: step });
         } catch {
           active.delete(id);
           return;
@@ -1918,8 +1947,8 @@ const AGENT_PAGE_PRELUDE = `const { setTimeout, clearTimeout } = (() => {
   const clearTimeout = (h) => { active.delete(h); };
   return { setTimeout, clearTimeout };
 })();
-const page = (() => {
-  const missing = (name) => new Error(name + " is not part of page; describeNamespace(\\"device\\") lists what is");
+const phone = (() => {
+  const missing = (name) => new Error(name + " is not part of phone; describeNamespace(\\"phone\\") lists what is");
   const guard = (owner, target) => new Proxy(target, { get(t, p) {
     if (typeof p === "symbol" || p in t || p === "then" || p === "toJSON") return t[p];
     throw missing(owner + "." + String(p));
@@ -1927,201 +1956,148 @@ const page = (() => {
   const timeout = (o) => (o && o.timeout !== undefined ? { timeout: o.timeout } : {});
   const irreversible = (o) => (o && o.irreversible === true ? { irreversible: true } : {});
   const done = async (p) => { await p; };
-  const refTarget = (ref, seq) => {
-    if (typeof ref === "string") return seq !== undefined ? { ref, seq } : { ref };
-    if (ref && typeof ref === "object" && !Array.isArray(ref)) {
-      if ("index" in ref && ref.index !== undefined) {
-        throw new Error("snapshot ref targets do not support index; pass a single ref");
+  const asTarget = (t) => {
+    if (typeof t === "string") return { ref: t };
+    if (t && typeof t === "object" && !Array.isArray(t)) {
+      if ("id" in t && t.id !== undefined && "res" in t && t.res !== undefined) {
+        throw new Error("a target cannot specify both id and res; use id");
       }
-      if (seq !== undefined && "seq" in ref && ref.seq !== undefined && ref.seq !== seq) {
-        throw new Error("conflicting snapshot seq: target specifies " + String(ref.seq) + " but seq is " + String(seq));
+      if ("index" in t && t.index !== undefined) {
+        if ("ref" in t && t.ref !== undefined) {
+          throw new Error("snapshot ref targets do not support index; pass a single ref");
+        }
+        if ("describe" in t && t.describe !== undefined) {
+          throw new Error("describe selectors do not support index; name the specific occurrence in describe instead");
+        }
       }
-      return seq !== undefined && ref.seq === undefined ? { ...ref, seq } : ref;
-    }
-    return seq !== undefined ? { ref: String(ref), seq } : { ref: String(ref) };
-  };
-  const checkTargetIndex = (t) => {
-    if (t && typeof t === "object" && !Array.isArray(t) && "index" in t && t.index !== undefined) {
-      if ("ref" in t && t.ref !== undefined) {
-        throw new Error("snapshot ref targets do not support index; pass a single ref");
-      }
-      if ("describe" in t && t.describe !== undefined) {
-        throw new Error("describe selectors do not support index; name the specific occurrence in describe instead");
+      if ("id" in t && t.id !== undefined) {
+        const { id, ...rest } = t;
+        return { ...rest, res: id };
       }
     }
     return t;
   };
-  const asTarget = (t) => (typeof t === "string" ? { ref: t } : checkTargetIndex(t));
-  const shared = (selector) => ({
-    tap: (o) => done(tools.device_tap({ selector, ...timeout(o), ...irreversible(o) })),
-    click: (o) => done(tools.device_tap({ selector, ...timeout(o), ...irreversible(o) })),
-    longTap: (o) => done(tools.device_longTap({ selector, ...(o && o.duration !== undefined ? { duration: o.duration } : {}), ...timeout(o) })),
-    fill: (value, o) => done(tools.device_fill({ selector, value: String(value), ...timeout(o) })),
-    press: (key, o) => done(tools.device_press({ key: String(key), selector, ...timeout(o), ...irreversible(o) })),
-    textContent: async () => (await tools.device_textContent({ selector })).text,
-    isVisible: async () => (await tools.device_isVisible({ selector })).visible,
-    count: async () => (await tools.device_count({ selector })).count,
-  });
-  const refLocator = (selector, name) => guard(name, {
-    ...shared(selector),
-    waitFor: async (o) => {
-      const wantGone = Boolean(o && (o.state === "hidden" || o.state === "detached"));
-      const { visible } = await tools.device_isVisible({ selector });
-      if (visible === wantGone) {
-        const refLabel = selector && typeof selector.ref === "string" ? selector.ref : String(selector && selector.ref);
-        throw new Error("TimeoutError: wait: " + refLabel + " is " + (visible ? "visible" : "not visible") + " (wanted " + (wantGone ? "gone" : "visible") + ")");
-      }
-    },
-  });
-  const lastLocator = (selector, name) => {
-    const resolveLast = async (o) => {
-      let { count } = await tools.device_count({ selector });
-      if (!(count > 0)) {
-        await tools.device_wait({ selector, state: "visible", ...timeout(o) });
-        ({ count } = await tools.device_count({ selector }));
-      }
-      if (!(count > 0)) throw new Error("NotFoundError: " + name + " matched 0 elements");
-      return { ...selector, index: count - 1 };
-    };
-    return guard(name, {
-      tap: async (o) => { await tools.device_tap({ selector: await resolveLast(o), ...timeout(o), ...irreversible(o) }); },
-      click: async (o) => { await tools.device_tap({ selector: await resolveLast(o), ...timeout(o), ...irreversible(o) }); },
-      longTap: async (o) => {
-        await tools.device_longTap({ selector: await resolveLast(o), ...(o && o.duration !== undefined ? { duration: o.duration } : {}), ...timeout(o) });
-      },
-      fill: async (value, o) => {
-        await tools.device_fill({ selector: await resolveLast(o), value: String(value), ...timeout(o) });
-      },
-      press: async (key, o) => {
-        await tools.device_press({ key: String(key), selector: await resolveLast(o), ...timeout(o), ...irreversible(o) });
-      },
-      textContent: async (o) => (await tools.device_textContent({ selector: await resolveLast(o) })).text,
-      isVisible: async () => {
-        const { count } = await tools.device_count({ selector });
-        if (!(count > 0)) return false;
-        return (await tools.device_isVisible({ selector: { ...selector, index: count - 1 } })).visible;
-      },
-      count: async () => ((await tools.device_count({ selector })).count > 0 ? 1 : 0),
-      waitFor: async (o) => {
-        const wantGone = Boolean(o && (o.state === "hidden" || o.state === "detached"));
-        let { count } = await tools.device_count({ selector });
-        if (!(count > 0)) {
-          if (wantGone) return;
-          await tools.device_wait({ selector, state: "visible", ...timeout(o) });
-          ({ count } = await tools.device_count({ selector }));
-          if (!(count > 0)) throw new Error("NotFoundError: " + name + " matched 0 elements");
-        }
-        await tools.device_wait({ selector: { ...selector, index: count - 1 }, state: wantGone ? "gone" : "visible", ...timeout(o) });
-      },
-      scrollIntoViewIfNeeded: async (o) => {
-        await tools.device_wait({ selector: await resolveLast(o), state: "visible", scroll: true, ...timeout(o) });
-      },
-    });
+  const isPressOpts = (v) => {
+    if (!v || typeof v !== "object" || Array.isArray(v)) return false;
+    return Object.keys(v).every((k) => k === "timeout" || k === "irreversible");
   };
-  const locator = (selector, name) => guard(name, {
-    ...shared(selector),
-    nth: (i) => {
-      if (selector && "describe" in selector && selector.describe !== undefined) {
-        throw new Error(name + ".nth(" + i + ") does not support index; name the specific occurrence in getByDescription instead");
-      }
-      return locator({ ...selector, index: i }, name + ".nth(" + i + ")");
-    },
-    first: () => {
-      if (selector && "describe" in selector && selector.describe !== undefined) {
-        throw new Error(name + ".first() does not support index; name the specific occurrence in getByDescription instead");
-      }
-      return locator({ ...selector, index: 0 }, name + ".first()");
-    },
-    last: () => {
-      if (selector && "describe" in selector && selector.describe !== undefined) {
-        throw new Error(name + ".last() does not support index; name the specific occurrence in getByDescription instead");
-      }
-      return selector && selector.index !== undefined
-        ? locator(selector, name + ".last()")
-        : lastLocator(selector, name + ".last()");
-    },
-    waitFor: (o) => done(tools.device_wait({ selector, state: o && (o.state === "hidden" || o.state === "detached") ? "gone" : "visible", ...timeout(o) })),
-    scrollIntoViewIfNeeded: (o) => done(tools.device_wait({ selector, state: "visible", scroll: true, ...timeout(o) })),
-  });
-  const by = (kind, method) => (value) => locator({ [kind]: String(value) }, "page." + method + "(" + JSON.stringify(String(value)) + ")");
-  const openApp = (app) => {
+  const openApp = (app, o) => {
     if (app && typeof app === "object" && !Array.isArray(app)) {
-      return done(tools.device_openApp({
+      return done(tools.phone_open({
         ...(app.app !== undefined ? { app: String(app.app) } : {}),
         ...(app.url !== undefined ? { url: String(app.url) } : {}),
         ...(app.activity !== undefined ? { activity: String(app.activity) } : {}),
-        ...(app.timeout !== undefined ? { timeout: app.timeout } : {}),
+        ...(app.timeout !== undefined ? { timeout: app.timeout } : timeout(o)),
       }));
     }
     if (typeof app === "string" && /^https?:\\/\\//i.test(app.trim())) {
-      return done(tools.device_openApp({ url: app.trim() }));
+      return done(tools.phone_open({ url: app.trim(), ...timeout(o) }));
     }
-    return done(tools.device_openApp({ app: String(app) }));
+    return done(tools.phone_open({ app: String(app), ...timeout(o) }));
   };
-  const walk = async (route, app) => {
-    if (app !== undefined) await openApp(app);
-    await tools.device_goto({ route });
+  const walk = async (route, app, o) => {
+    if (app !== undefined) await openApp(app, o);
+    await tools.phone_goto({ route, ...timeout(o) });
   };
-  const goto = (target, o) => {
+  const open = (target, o) => {
+    if (target === undefined || target === null) throw new Error("phone.open: pass an app name/id, URL, app:// address, or screen path");
     const app = o && o.app !== undefined ? String(o.app) : undefined;
-    if (Array.isArray(target)) return walk(target.map(String), app);
+    if (Array.isArray(target)) return walk(target.map(String), app, o);
+    if (target && typeof target === "object") return openApp(target, o);
     const at = String(target).trim();
-    if (/^https?:\\/\\//i.test(at)) return done(tools.device_openApp({ url: at, ...(app !== undefined ? { app } : {}) }));
+    if (/^https?:\\/\\//i.test(at)) return done(tools.phone_open({ url: at, ...(app !== undefined ? { app } : {}), ...timeout(o) }));
     const m = /^app:\\/\\/([^/?#\\s]+)(\\/[^?#\\s]*)?$/i.exec(at);
-    if (!m) return walk([at], app);
-    const steps = (m[2] || "").split("/").filter((s) => s.length > 0).map(decodeURIComponent);
-    return steps.length === 0 ? openApp(decodeURIComponent(m[1])) : walk(steps, decodeURIComponent(m[1]));
+    if (m) {
+      const steps = (m[2] || "").split("/").filter((s) => s.length > 0).map(decodeURIComponent);
+      return steps.length === 0 ? openApp(decodeURIComponent(m[1]), o) : walk(steps, decodeURIComponent(m[1]), o);
+    }
+    return openApp(at, o);
   };
-  const swipe = async (o) => {
-    if (typeof o === "string") { await tools.device_scroll({ direction: o }); return; }
-    if (o && typeof o === "object" && !Array.isArray(o)) {
-      if (o.direction !== undefined) { await tools.device_scroll({ direction: o.direction }); return; }
-      if (o.startX !== undefined || o.startY !== undefined || o.endX !== undefined || o.endY !== undefined) {
-        await tools.device_swipe({ startX: o.startX, startY: o.startY, endX: o.endX, endY: o.endY });
+  const swipe = async (fromOrOpts, to) => {
+    if (
+      fromOrOpts && typeof fromOrOpts === "object" && !Array.isArray(fromOrOpts) &&
+      to && typeof to === "object" && !Array.isArray(to) &&
+      fromOrOpts.x !== undefined && fromOrOpts.y !== undefined &&
+      to.x !== undefined && to.y !== undefined
+    ) {
+      await tools.phone_swipe({ startX: fromOrOpts.x, startY: fromOrOpts.y, endX: to.x, endY: to.y });
+      return;
+    }
+    if (typeof fromOrOpts === "string") {
+      await tools.phone_scroll({ direction: fromOrOpts });
+      return;
+    }
+    if (fromOrOpts && typeof fromOrOpts === "object" && !Array.isArray(fromOrOpts)) {
+      if (fromOrOpts.duration !== undefined) throw missing("phone.swipe's duration option");
+      if (fromOrOpts.direction !== undefined) {
+        await tools.phone_scroll({ direction: fromOrOpts.direction });
         return;
       }
-      if (o.from && o.to) {
-        await tools.device_swipe({ startX: o.from.x, startY: o.from.y, endX: o.to.x, endY: o.to.y });
+      if (fromOrOpts.startX !== undefined || fromOrOpts.startY !== undefined || fromOrOpts.endX !== undefined || fromOrOpts.endY !== undefined) {
+        await tools.phone_swipe({ startX: fromOrOpts.startX, startY: fromOrOpts.startY, endX: fromOrOpts.endX, endY: fromOrOpts.endY });
+        return;
+      }
+      if (fromOrOpts.from && fromOrOpts.to) {
+        await tools.phone_swipe({ startX: fromOrOpts.from.x, startY: fromOrOpts.from.y, endX: fromOrOpts.to.x, endY: fromOrOpts.to.y });
         return;
       }
     }
-    throw new Error("page.swipe: pass a direction, {from: {x, y}, to: {x, y}}, or {startX, startY, endX, endY}");
+    throw new Error("phone.swipe: pass (from, to), {from: {x, y}, to: {x, y}}, {startX, startY, endX, endY}, or a direction");
   };
-  const tap = async (target, o) => {
-    await tools.device_tap({ selector: asTarget(target), ...timeout(o), ...irreversible(o) });
-  };
-  const goBack = () => done(tools.device_back({}));
-  const pressHome = () => done(tools.device_pressHome({}));
-  return guard("page", {
-    getByRef: (ref, seq) => refLocator(refTarget(ref, seq), "page.getByRef(" + JSON.stringify(typeof ref === "string" ? ref : ref && ref.ref) + ")"),
-    getByText: by("text", "getByText"),
-    getByLabel: by("desc", "getByLabel"),
-    getByTestId: by("res", "getByTestId"),
-    getByDescription: by("describe", "getByDescription"),
-    tap,
-    click: tap,
-    longTap: async (target, o) => {
-      await tools.device_longTap({ selector: asTarget(target), ...(o && o.duration !== undefined ? { duration: o.duration } : {}), ...timeout(o) });
+  return guard("phone", {
+    snapshot: (o) => tools.phone_snapshot(o || {}),
+    screenshot: () => {
+      if (typeof tools.phone_screenshot !== "function") throw missing("phone.screenshot");
+      return tools.phone_screenshot({});
     },
-    fill: async (target, value, o) => {
-      await tools.device_fill({ selector: asTarget(target), value: String(value), ...timeout(o) });
+    tap: (target, o) => done(tools.phone_tap({ selector: asTarget(target), ...timeout(o), ...irreversible(o) })),
+    longTap: (target, o) => done(tools.phone_longTap({ selector: asTarget(target), ...(o && o.duration !== undefined ? { duration: o.duration } : {}), ...timeout(o) })),
+    type: (target, text, o) => done(tools.phone_type({ selector: asTarget(target), text: String(text), ...timeout(o) })),
+    press: (key, targetOrOpts, o) => {
+      if (targetOrOpts === undefined) {
+        return done(tools.phone_press({ key: String(key), ...timeout(o), ...irreversible(o) }));
+      }
+      if (o === undefined && isPressOpts(targetOrOpts)) {
+        return done(tools.phone_press({ key: String(key), ...timeout(targetOrOpts), ...irreversible(targetOrOpts) }));
+      }
+      return done(tools.phone_press({ key: String(key), selector: asTarget(targetOrOpts), ...timeout(o), ...irreversible(o) }));
     },
-    goto,
-    goBack,
-    back: goBack,
-    waitForTimeout: (ms) => done(tools.device_wait({ ms })),
-    wait: (arg) => done(typeof arg === "number" ? tools.device_wait({ ms: arg }) : tools.device_wait(arg || {})),
-    scroll: (direction) => done(tools.device_scroll({ direction })),
+    back: () => done(tools.phone_back({})),
+    home: () => done(tools.phone_home({})),
+    scroll: (direction, o) => {
+      if (o !== undefined && (!o || typeof o !== "object" || Object.keys(o).length > 0)) {
+        throw missing("phone.scroll options");
+      }
+      return done(tools.phone_scroll({ direction }));
+    },
     swipe,
-    keyboard: guard("page.keyboard", { press: (key, o) => done(tools.device_press({ key: String(key), ...irreversible(o) })) }),
-    press: (key, target, o) => done(tools.device_press({ key: String(key), ...(target !== undefined ? { selector: asTarget(target) } : {}), ...timeout(o), ...irreversible(o) })),
-    openApp,
-    pressHome,
-    home: pressHome,
-    snapshot: (o) => tools.device_snapshot(o || {}),
-    screenshot: () => tools.device_screenshot({}),
-    scrape: (url, o) => tools.device_scrape({ ...(o || {}), url: String(url) }),
-    crawl: (o) => tools.device_crawl(o || {}),
+    open,
+    wait: async (msOrTarget, o) => {
+      if (typeof msOrTarget === "number") {
+        await tools.phone_wait({ ms: msOrTarget });
+        return;
+      }
+      const selector = asTarget(msOrTarget);
+      const wantGone = Boolean(o && (o.state === "gone" || o.state === "hidden" || o.state === "detached"));
+      if (selector && typeof selector === "object" && typeof selector.ref === "string") {
+        const { visible } = await tools.phone_visible({ selector });
+        if (visible === wantGone) {
+          throw new Error("TimeoutError: wait: " + selector.ref + " is " + (visible ? "visible" : "not visible") + " (wanted " + (wantGone ? "gone" : "visible") + ")");
+        }
+        return;
+      }
+      await tools.phone_wait({
+        selector,
+        state: wantGone ? "gone" : "visible",
+        ...(o && o.scroll === true ? { scroll: true } : {}),
+        ...timeout(o),
+      });
+    },
+    text: async (target) => (await tools.phone_text({ selector: asTarget(target) })).text,
+    visible: async (target) => (await tools.phone_visible({ selector: asTarget(target) })).visible,
+    count: async (target) => (await tools.phone_count({ selector: asTarget(target) })).count,
+    scrape: (url, o) => tools.phone_scrape({ ...(o || {}), url: String(url) }),
+    crawl: (o) => tools.phone_crawl(o || {}),
   });
 })();`.replace(/\n\s*/g, " ");
 
@@ -2129,7 +2105,7 @@ export function withDeviceScriptPrelude(code: string, timeoutMs: number): string
   const timed = withScriptDeadline(code, timeoutMs);
   const nl = timed.indexOf("\n");
   const body = nl === -1 ? "" : timed.slice(nl + 1);
-  return `${nl === -1 ? timed : timed.slice(0, nl)}\n${AGENT_PAGE_PRELUDE} {\n${body}\n}`;
+  return `${nl === -1 ? timed : timed.slice(0, nl)}\n${AGENT_PHONE_PRELUDE} {\n${body}\n}`;
 }
 
 const DEVICE_PROGRESS = Type.Object({}, { additionalProperties: true });
@@ -2201,11 +2177,11 @@ const ScrapeSchema = Type.Object({
   reachedEnd: Type.Boolean(),
 });
 
-/** Every device verb a script calls. The screen read is the session's own `device_snapshot` tool, registered once. */
+/** Every phone verb a script calls. The screen read is the session's own `phone_snapshot` tool, registered once. */
 export const DEVICE_TOOL_NAMES = [
-  "device_tap", "device_longTap", "device_fill", "device_wait", "device_goto", "device_crawl", "device_scrape",
-  "device_openApp", "device_scroll", "device_swipe", "device_back", "device_pressHome", "device_press", "device_textContent", "device_isVisible", "device_count",
-  "device_screenshot",
+  "phone_tap", "phone_longTap", "phone_type", "phone_wait", "phone_goto", "phone_crawl", "phone_scrape",
+  "phone_open", "phone_scroll", "phone_swipe", "phone_back", "phone_home", "phone_press", "phone_text", "phone_visible", "phone_count",
+  "phone_screenshot",
 ] as const;
 
 /** A result's own text, redacted and capped, then the screen the call left. */
@@ -2258,7 +2234,7 @@ export function mapRowsText(map: Record<string, unknown>): string {
     used += line.length + 1;
   }
   const left = rows.length - lines.length;
-  if (left > 0) lines.push(`${left} more row${left === 1 ? " is" : "s are"} left out here; device_crawl in a script gets every row`);
+  if (left > 0) lines.push(`${left} more row${left === 1 ? " is" : "s are"} left out here; phone_crawl in a script gets every row`);
   const stop = map.end_proven !== true && map.stopped_at !== undefined ? [`stopped at row ${String(map.stopped_at)}: ${String(map.reason)}`] : [];
   return [...lines, ...stop, mapLine(map)].join("\n");
 }
@@ -2380,7 +2356,11 @@ export class DeviceRun {
   }
 
   signalFor(signal?: AbortSignal): AbortSignal {
-    return signal ? AbortSignal.any([signal, this.signal]) : this.signal;
+    const stop = this.hooks.stopSignal;
+    if (signal && stop && stop !== signal) return AbortSignal.any([signal, stop, this.signal]);
+    if (signal) return AbortSignal.any([signal, this.signal]);
+    if (stop) return AbortSignal.any([stop, this.signal]);
+    return this.signal;
   }
 
   private serial<T>(verb: string, sig: AbortSignal, work: () => Promise<T>): Promise<T> {
@@ -3506,7 +3486,7 @@ export class DeviceRun {
         if (matches.length > 0) matched = true;
         if (matches.length > 1) {
           throw fail("AmbiguousError", `${matches.length} elements are named ${selectorName(sel)}; nothing was tapped: name the screen ` +
-            "by a text only one element shows, or use device_tap with a describe");
+            "by a text only one element shows, or use phone_tap with a describe");
         }
         const el = matches[0] ?? null;
         const why = gotoRefusal(name, el, read.els, read.text);
@@ -3679,7 +3659,9 @@ export class DeviceRun {
     console.error(`[device] ${JSON.stringify({ session_id: this.hooks.sessionId, ...call })}`);
   }
 
-  async screenForResult(): Promise<string | null> {
+  async screenForResult(signal?: AbortSignal): Promise<string | null> {
+    const stop = this.hooks.stopSignal;
+    if (signal?.aborted || stop?.aborted) return null;
     if (this.lastRead !== null && !this.actedSinceRead) {
       const cur = this.hooks.engine.currentRead;
       if (cur && cur.text === this.lastRead) {
@@ -3697,8 +3679,12 @@ export class DeviceRun {
       }
     }
     if (!this.hooks.readScreen) return null;
+    const readSig = signal && stop && stop !== signal
+      ? AbortSignal.any([signal, stop])
+      : signal ?? stop;
     try {
-      const text = await this.hooks.readScreen();
+      const text = await this.hooks.readScreen(readSig);
+      if (readSig?.aborted) return null;
       if (text !== null && this.hooks.engine.currentRead?.text === text) {
         this.hooks.engine.discloseCurrentRead();
       }
@@ -3791,7 +3777,7 @@ export class DeviceRun {
           if (fb.verdict !== "found") {
             throw new DeviceScriptError("NotFoundError", `tap: not tapped: ${at} is inside ${elementName(el)}, and the screen ` +
               `checker does not confirm it there now${fb.noul === null ? "" : ` (p ${fb.noul.toFixed(2)})`}; nothing was tapped. ` +
-              (el.range ? "It is a slider: set it with device_fill({selector: {text: \"<its label>\"}, value: \"30%\"})."
+              (el.range ? "It is a slider: set it with phone_type({selector: {text: \"<its label>\"}, text: \"30%\"})."
                 : "Name it by its text/desc/res instead of a coordinate."), { noul: fb.noul, by: "none" });
           }
           const point = !el.range && "by" in fb && fb.by === "jev" && "w" in fb && [fb.x, fb.y, fb.w, fb.h].every(Number.isFinite) ? { x: fb.x, y: fb.y } : target;
@@ -3877,17 +3863,17 @@ export class DeviceRun {
     })).then(ok);
   }
 
-  async fill(args: { selector?: unknown; ref?: unknown; seq?: unknown; value?: unknown; timeout?: number }, sig: AbortSignal, ctx: ExtensionToolContext): Promise<DeviceResult> {
-    const argErr = validateExplicitSeqArgs(args);
+  async fill(args: { selector?: unknown; ref?: unknown; seq?: unknown; text?: unknown; value?: unknown; timeout?: number }, sig: AbortSignal, ctx: ExtensionToolContext): Promise<DeviceResult> {
+    const argErr = validateExplicitSeqArgs(args, { allowTopLevelText: true });
     if (argErr !== null) throw new Error(`fill: ${argErr}; nothing was typed`);
-    const target = targetFromArgs(args);
+    const target = targetFromArgs(args, { allowTopLevelText: true });
     return this.serial("fill", sig, () => this.record("fill", targetKind(target), targetLen(target), async () => {
-      const value = args.value;
+      const value = args.text !== undefined ? args.text : args.value;
       const toLevel = typeof value === "string" && (LEVEL.test(value) || LEVEL_PAIR.test(value));
       const refTarget = parseRefTarget(target);
       if (refTarget) {
         if ("error" in refTarget) throw new Error(`fill: ${refTarget.error}; nothing was typed`);
-        if (typeof value !== "string") throw new Error("fill: `value` must be the text to type; nothing was typed");
+        if (typeof value !== "string") throw new Error("fill: `text` must be the text to type; nothing was typed");
         this.guardBeforeRefAction("fill", sig);
         const resolved = this.hooks.engine.resolveSnapshotRef(refTarget.ref, refTarget.seq);
         const wheel = this.hooks.platform === "ios" && isPickerWheel(resolved?.element);
@@ -4003,7 +3989,7 @@ export class DeviceRun {
         };
       }
       if (isPoint(target)) {
-        if (typeof value !== "string") throw new Error("fill: `value` must be the text to type; nothing was typed");
+        if (typeof value !== "string") throw new Error("fill: `text` must be the text to type; nothing was typed");
         this.guardBeforeRefAction("fill", sig);
         const r = await this.hooks.engine.fill({
           x: target.x,
@@ -4028,7 +4014,7 @@ export class DeviceRun {
       }
       const one = parseSelector(target);
       if ("error" in one) throw new Error(`fill: ${one.error}; nothing was typed${toLevel ? " (a slider takes one key, e.g. {desc: \"Media volume\"})" : ""}`);
-      if (typeof value !== "string") throw new Error("fill: `value` must be the text to type; nothing was typed");
+      if (typeof value !== "string") throw new Error("fill: `text` must be the text to type; nothing was typed");
       const parsed: Selector = toLevel ? { ...one, level: true } : one;
       const hit = await this.resolveTarget("fill", parsed, actionTimeout(args.timeout), sig, ctx);
       const done = { noul: hit.noul, scores: hit.scores, by: hit.target.by, find_ms: hit.find_ms, scrolls: hit.scrolls || undefined, source: hit.source };
@@ -4207,7 +4193,7 @@ export class DeviceRun {
       if (typeof args.url !== "string" || !args.url.trim()) throw new Error("openApp: give the web address as `url`; nothing was sent");
       // Only Chrome's address bar is known by its id, so only Chrome's load can be read back.
       if (args.app !== undefined && args.app !== CHROME_PACKAGE) {
-        throw new Error("openApp: a url opens only in Chrome; to use another browser open it with device_openApp({app}) and type the address; nothing was sent");
+        throw new Error("openApp: a url opens only in Chrome; to use another browser open it with phone_open({app}) and type the address; nothing was sent");
       }
       const raw = args.url.trim();
       const web = webAddress(/^[a-z][a-z0-9+.-]*:\/\//i.test(raw) ? raw : `https://${raw}`);
@@ -4229,7 +4215,7 @@ export class DeviceRun {
         return { text: `opened ${load.shown} in Lusor's Chrome tab; the page has loaded`, structured: { ok: true as const, url: load.shown }, extra: {} };
       }
       throw new Error(`openApp: ${new URL(web.href).host} did not load within ${ms} ms; the address bar shows "${load.bar}". This phone may have no shell or no Chrome: ` +
-        "open the browser with device_openApp({app}) and type the address");
+        "open the browser with phone_open({app}) and type the address");
     }));
   }
 
@@ -4605,9 +4591,9 @@ export class DeviceRun {
         ? this.hooks.knownSize?.(imageSize(rawBytes) ?? takenSize ?? null) ?? null
         : tapSize({ data: taken.data, mimeType: taken.mimeType, ...(takenSize ? { px: takenSize } : {}) }, () => this.hooks.size());
       const px = size ? rounded(size) : undefined;
-      const text = px ? `${px.width}x${px.height}` : "Its size in tap coordinates is not known until device_snapshot reads the screen";
+      const text = px ? `${px.width}x${px.height}` : "Its size in tap coordinates is not known until phone_snapshot reads the screen";
       if (ctx.model?.input.includes("image") !== true) {
-        return { text: `${text}. This session's model does not read images, so no picture is returned: read the screen with device_snapshot, or ask check_image about it.`, structured: px };
+        return { text: `${text}. This session's model does not read images, so no picture is returned: read the screen with phone_snapshot, or ask check_image about it.`, structured: px };
       }
       const fitted = (await mapShotImage(rawBytes).catch(() => null)) ?? { data: taken.data, mimeType: taken.mimeType };
       if (!this.hooks.mayContinue()) throw new Error(blocked);
@@ -4634,9 +4620,9 @@ const ok = <T>(r: DeviceResult<T>): DeviceResult => ({ ...r, structured: { ok: t
 
 function unresolvedMessage(verb: "tap" | "longTap" | "fill", res: Resolution, timeout: number | null, treeOnly: boolean): string {
   const done = verb === "fill" ? "filled" : "tapped";
-  const again = verb === "longTap" ? "device_longTap" : verb === "fill" ? "device_fill" : "device_tap";
+  const again = verb === "longTap" ? "phone_longTap" : verb === "fill" ? "phone_type" : "phone_tap";
   const retry = treeOnly
-    ? `Call ${again} again with text, desc or res from device_snapshot, or read the screen.`
+    ? `Call ${again} again with text, desc or res from phone_snapshot, or read the screen.`
     : `Call ${again} again with a describe that names the ${verb === "fill" ? "field" : "item"}, or read the screen.`;
   return res.why === "hint"
     ? `${verb}: not ${done}: ${res.error}. Tap that first, then try again.`
@@ -4652,7 +4638,7 @@ async function screenshotAfter(run: DeviceRun, r: DeviceResult, sig: AbortSignal
     return { screen: seen, ...(shot.image ? { image: shot.image } : {}) };
   } catch (e) {
     if (sig.aborted) throw e;
-    return { screen: `no screenshot was taken (${e instanceof Error ? e.message : String(e)}); call device_snapshot to look` };
+    return { screen: `no screenshot was taken (${e instanceof Error ? e.message : String(e)}); call phone_snapshot to look` };
   }
 }
 
@@ -4669,18 +4655,21 @@ function createDeviceToolList(runs: { execute: ExecuteDeviceTool }, fromShot: bo
   const withRun = <P,>(fn: (p: P, sig: AbortSignal, ctx: ExtensionToolContext, run: DeviceRun) => Promise<DeviceResult>) =>
     async (toolCallId: string, params: P & { progress?: unknown }, signal: AbortSignal | undefined, _onUpdate: unknown, ctx: ExtensionToolContext) =>
       runs.execute(toolCallId, params?.progress, signal, ctx, (sig, run) => fn(params, sig, ctx, run));
-  const withRefRun = <P,>(fn: (p: P, sig: AbortSignal, ctx: ExtensionToolContext, run: DeviceRun) => Promise<DeviceResult>) => {
+  const withRefRun = <P,>(
+    fn: (p: P, sig: AbortSignal, ctx: ExtensionToolContext, run: DeviceRun) => Promise<DeviceResult>,
+    opts?: ValidateExplicitSeqOptions,
+  ) => {
     const runTool = withRun(fn);
     return async (toolCallId: string, params: P & { progress?: unknown }, signal: AbortSignal | undefined, onUpdate: unknown, ctx: ExtensionToolContext) => {
-      const seqErr = validateExplicitSeqArgs(params);
+      const seqErr = validateExplicitSeqArgs(params, opts);
       if (seqErr !== null) throw new Error(seqErr);
       return runTool(toolCallId, params, signal, onUpdate, ctx);
     };
   };
   return [
-    { ...base("device_tap", byok
+    { ...base("phone_tap", byok
       ? "Tap an element by current snapshot {ref: \"e4\"} (0 extra checks; StaleRefError carries the fresh screen), or " +
-        "one element named by {text}, {desc} or {res} copied from device_snapshot. A point {x, y} is only for a spot no element covers. " +
+        "one element named by {text}, {desc} or {res} copied from phone_snapshot. A point {x, y} is only for a spot no element covers. " +
         "Set irreversible: true when the tap sends a message, publishes a post, shares, or confirms a payment in any language. " +
         "A declarative selector is waited for (5 s, or timeout) and scrolled into view; when missing or ambiguous it taps nothing and fails with NotFoundError or " +
         "AmbiguousError. No {describe} selector: this session has no screen checker."
@@ -4693,87 +4682,90 @@ function createDeviceToolList(runs: { execute: ExecuteDeviceTool }, fromShot: bo
         schema({ selector: TargetSchema, timeout: Type.Optional(Type.Number()), irreversible: IRREVERSIBLE_FIELD }), OkSchema),
       prepareArguments: prepareRefTargetArguments,
       execute: withRefRun((p: { selector?: unknown; ref?: unknown; seq?: unknown; timeout?: number; irreversible?: boolean }, sig, ctx, run) => run.tap(p, sig, ctx)) },
-    { ...base("device_longTap", "Press and hold an element by snapshot {ref: \"e4\"} or selector ({text}, {desc}, {res}, {describe}), e.g. to open its context menu; duration in ms, 1000 by default, 300 to 3000.",
+    { ...base("phone_longTap", "Press and hold an element by snapshot {ref: \"e4\"} or selector ({text}, {desc}, {res}, {describe}), e.g. to open its context menu; duration in ms, 1000 by default, 300 to 3000.",
         schema({ selector: TargetSchema, duration: Type.Optional(Type.Number()), timeout: Type.Optional(Type.Number()) }), OkSchema),
       prepareArguments: prepareRefTargetArguments,
       execute: withRefRun((p: { selector?: unknown; ref?: unknown; seq?: unknown; duration?: number; timeout?: number }, sig, ctx, run) => run.longTap(p, sig, ctx)) },
-    { ...base("device_fill", "Tap a field by snapshot {ref: \"e4\"} or declarative selector ({text}, {desc}, {res}, {describe}), then replace its text; value \"\" empties it. A point {x, y} is only for a spot no element covers. Never for a vault secret: use type_secret. A slider " +
+    { ...base("phone_type", "Tap a field by snapshot {ref: \"e4\"} or declarative selector ({text}, {desc}, {res}, {describe}), then replace its text; text \"\" empties it. A point {x, y} is only for a spot no element covers. Never for a vault secret: use type_secret. A slider " +
         "(by ref or its label, e.g. {text: \"Media\"}) is set to the value instead, a percent (\"30%\") or a number in its own range, and read " +
         "back; a two-knob range slider takes its two ends (\"20%-80%\"). An iPhone picker wheel is set to a row it has (\"5\", \"30 minutes\", \"PM\").",
-        schema({ selector: TargetSchema, value: Type.String(), timeout: Type.Optional(Type.Number()) }), OkSchema),
-      prepareArguments: prepareRefTargetArguments,
-      execute: withRefRun((p: { selector?: unknown; ref?: unknown; seq?: unknown; value?: unknown; timeout?: number }, sig, ctx, run) => run.fill(p, sig, ctx)) },
-    { ...base("device_wait", "Wait until a declarative selector's element is visible or gone (state; 10 s by default, 30 s at most), check a current snapshot {ref} visibility without polling, or pause ms " +
-        "(5 s at most). Use it to confirm a slow screen arrived; tap, fill and goto already wait for their targets.",
+        schema({ selector: TargetSchema, text: Type.String(), timeout: Type.Optional(Type.Number()) }), OkSchema),
+      prepareArguments: preparePhoneTypeArguments,
+      execute: withRefRun(
+        (p: { selector?: unknown; ref?: unknown; seq?: unknown; text?: unknown; value?: unknown; timeout?: number }, sig, ctx, run) => run.fill(p, sig, ctx),
+        { allowTopLevelText: true },
+      ) },
+    { ...base("phone_wait", "Wait until a declarative selector's element is visible or gone (state; 10 s by default, 30 s at most), check a current snapshot {ref} visibility without polling, or pause ms " +
+        "(5 s at most). Use it to confirm a slow screen arrived; tap, type and goto already wait for their targets.",
         schema({ selector: Type.Optional(SelectorSchema), ms: Type.Optional(Type.Number()),
           state: Type.Optional(Type.Union([Type.Literal("visible"), Type.Literal("gone")])), timeout: Type.Optional(Type.Number()),
           scroll: Type.Optional(Type.Boolean({ description: "With state visible on a declarative selector, scroll the list until the element shows; nothing is tapped (not supported for snapshot refs)." })) }), OkSchema),
       prepareArguments: prepareRefTargetArguments,
       execute: withRefRun((p: { selector?: unknown; ref?: unknown; seq?: unknown; ms?: number; state?: string; timeout?: number; scroll?: boolean }, sig, ctx, run) => run.wait(p, sig, ctx)) },
-    { ...base("device_goto", "Walk to a known screen: route is the names to tap in order, e.g. [\"General\", \"About\"]. Each name is " +
+    { ...base("phone_goto", "Walk to a known screen: route is the names to tap in order, e.g. [\"General\", \"About\"]. Each name is " +
         "the text or desc of exactly one element, scrolled to, confirmed and tapped, and each tap must change the screen; when the first " +
         "name is nowhere it goes Back up to 4 times, and it may follow a route recorded earlier. Navigation only: it never types or " +
         "toggles. timeout is per step.",
         schema({ route: Type.Union([Type.Array(Type.String()), Type.String()]), timeout: Type.Optional(Type.Number()) }), OkSchema),
       execute: withRun((p: { route?: unknown; timeout?: number }, sig, ctx, run) => run.goto(p, sig, ctx)) },
-    { ...base("device_crawl", "Map the list on the screen: every row (pos, text, id, handle), the count, and whether the end is " +
+    { ...base("phone_crawl", "Map the list on the screen: every row (pos, text, id, handle), the count, and whether the end is " +
         "proven. It scrolls the list to its top itself, so never scroll first. levels 2 also opens each row; rows filters them; " +
         "a partial map resumes with continueFrom set to the returned next. Use it to inventory or count a list instead of swiping and " +
         "reading by hand.", schema(MAP_OPTION_FIELDS), MapSchema),
       execute: withRun((p: Record<string, unknown>, sig, ctx, run) => run.map(p, sig, ctx)) },
-    { ...base("device_scrape", "Open an app page by its address and read it to its end as Markdown, in one call that changes nothing: " +
+    { ...base("phone_scrape", "Open an app page by its address and read it to its end as Markdown, in one call that changes nothing: " +
         "app://settings/general/about opens the app, then taps each step by its visible name; on Android an http(s) address opens in " +
         "Chrome. A step the screen does not show, or another app's screen, fails it. freshLaunch true starts the app cold first.",
         schema(SCRAPE_FIELDS), ScrapeSchema),
       execute: withRun((p: Record<string, unknown>, sig, ctx, run) => run.scrape(p, sig, ctx)) },
-    { ...base("device_openApp", "Bring an app to the front by its package id (Android) or bundle id (iPhone), e.g. {app: " +
+    { ...base("phone_open", "Bring an app to the front by its package id (Android) or bundle id (iPhone), e.g. {app: " +
         "\"com.android.settings\"}; list_apps gives the ids. On Android {url} opens a website in a new Chrome tab.",
         schema({ app: Type.Optional(Type.String()), url: Type.Optional(Type.String()), timeout: Type.Optional(Type.Number()) }),
         Type.Object({ ok: Type.Literal(true), url: Type.Optional(Type.String()) })),
       execute: withRun((p: { app?: unknown; url?: unknown; timeout?: number }, sig, ctx, run) => run.openApp(p, sig, ctx)) },
-    { ...base("device_scroll", "Scroll the page; vertical moves (`up`/`down`) target about 70-80% of the list with a small row overlap, while `left`/`right` swipe horizontally. `direction` names the content to show, not the finger: " +
+    { ...base("phone_scroll", "Scroll the page; vertical moves (`up`/`down`) target about 70-80% of the list with a small row overlap, while `left`/`right` swipe horizontally. `direction` names the content to show, not the finger: " +
         "\"down\" shows lower rows (the finger moves up), \"up\" shows higher rows (the finger moves down), \"right\" what is to the " +
         "right (the finger moves left), \"left\" what is to the left. Never run a blind loop of \"up\" scrolls without reading the screen " +
         "between moves, because scrolling up at the top of a mobile browser or feed triggers pull-to-refresh and can reload or clear the page.",
         schema({ direction: Type.Union([Type.Literal("up"), Type.Literal("down"), Type.Literal("left"), Type.Literal("right")],
           { description: "The content to show, not the finger's direction: \"down\" for lower rows." }) }), OkSchema),
       execute: withRun((p: { direction?: unknown }, sig, ctx, run) => run.scroll(p, sig, ctx)) },
-    { ...base("device_swipe", "Drag the finger along its own path from (startX, startY) to (endX, endY), for a drag that is not a " +
-        "scroll (dismissing a card, pull-to-refresh). To scroll, use device_scroll; a `direction` here scrolls the same way.",
+    { ...base("phone_swipe", "Drag the finger along its own path from (startX, startY) to (endX, endY), for a drag that is not a " +
+        "scroll (dismissing a card, pull-to-refresh). To scroll, use phone_scroll; a `direction` here scrolls the same way.",
         schema({ direction: Type.Optional(Type.Union([Type.Literal("up"), Type.Literal("down"), Type.Literal("left"), Type.Literal("right")],
           { description: "The content to show, not the finger's direction: \"down\" for lower rows." })),
           startX: Type.Optional(Type.Number()), startY: Type.Optional(Type.Number()),
           endX: Type.Optional(Type.Number()), endY: Type.Optional(Type.Number()) }), OkSchema),
       execute: withRun((p: { direction?: unknown; startX?: unknown; startY?: unknown; endX?: unknown; endY?: unknown }, sig, ctx, run) =>
         run.swipe(p, sig, ctx)) },
-    { ...base("device_back", "Go back one step: the screen's own Back button, else the Back key or gesture. It may close only an " +
+    { ...base("phone_back", "Go back one step: the screen's own Back button, else the Back key or gesture. It may close only an " +
         "overlay, so read the screen after each.", schema({}), OkSchema),
       execute: withRun((_p: Record<string, never>, sig, ctx, run) => run.back(sig, ctx)) },
-    { ...base("device_pressHome", "Home: leave the app or return to its root.", schema({}), OkSchema),
+    { ...base("phone_home", "Home: leave the app or return to its root.", schema({}), OkSchema),
       execute: withRun((_p: Record<string, never>, sig, ctx, run) => run.pressHome(sig, ctx)) },
-    { ...base("device_press", a11yEngine
+    { ...base("phone_press", a11yEngine
         ? "Press a key: Enter or Search submits a search or form, Backspace deletes a character. This phone has no Tab, Escape or " +
-          "arrow keys: to move a list use device_scroll. With a selector, that element is tapped first. Set irreversible: true when the key press sends a message, publishes a post, shares, or confirms a payment in any language."
+          "arrow keys: to move a list use phone_scroll. With a selector, that element is tapped first. Set irreversible: true when the key press sends a message, publishes a post, shares, or confirms a payment in any language."
         : "Press a key: Enter or Search submits a search or form; Android also has Backspace, Tab, Escape and the " +
           "arrows. With a selector, that element is tapped first. Set irreversible: true when the key press sends a message, publishes a post, shares, or confirms a payment in any language.",
         schema({ key: Type.String({ description: (a11yEngine ? A11Y_ENGINE_PRESS_KEYS : PRESS_KEYS).join(", ") }), selector: Type.Optional(SelectorSchema),
           timeout: Type.Optional(Type.Number()), irreversible: IRREVERSIBLE_FIELD }), OkSchema),
       prepareArguments: prepareRefTargetArguments,
       execute: withRefRun((p: { key?: unknown; selector?: unknown; ref?: unknown; seq?: unknown; timeout?: number; irreversible?: boolean }, sig, ctx, run) => run.press(p, sig, ctx)) },
-    { ...base("device_textContent", "Read one element's text now by snapshot {ref} or selector, with no waiting; returns {text}.",
+    { ...base("phone_text", "Read one element's text now by snapshot {ref} or selector, with no waiting; returns {text}.",
         schema(QUERY_SELECTOR_FIELDS), Type.Object({ text: Type.String() })),
       prepareArguments: prepareRefTargetArguments,
       execute: withRefRun((p: { selector?: unknown; ref?: unknown; seq?: unknown }, sig, ctx, run) => run.textContent(p, sig, ctx)) },
-    { ...base("device_isVisible", "Whether a snapshot {ref} or selector's element is on the screen now, with no waiting; returns {visible}.",
+    { ...base("phone_visible", "Whether a snapshot {ref} or selector's element is on the screen now, with no waiting; returns {visible}.",
         schema(QUERY_SELECTOR_FIELDS), Type.Object({ visible: Type.Boolean() })),
       prepareArguments: prepareRefTargetArguments,
       execute: withRefRun((p: { selector?: unknown; ref?: unknown; seq?: unknown }, sig, ctx, run) => run.isVisible(p, sig, ctx)) },
-    { ...base("device_count", "How many elements on the current screen a snapshot {ref} or selector matches; returns {count}. For a whole list use device_crawl.",
+    { ...base("phone_count", "How many elements on the current screen a snapshot {ref} or selector matches; returns {count}. For a whole list use phone_crawl.",
         schema(QUERY_SELECTOR_FIELDS), Type.Object({ count: Type.Number() })),
       prepareArguments: prepareRefTargetArguments,
       execute: withRefRun((p: { selector?: unknown; ref?: unknown; seq?: unknown }, sig, ctx, run) => run.count(p, sig, ctx)) },
-    { ...base("device_screenshot", byok
-      ? "One fresh screenshot to look at yourself, with its size in tap coordinates, the units of device_tap({selector: {x, y}}) " +
+    { ...base("phone_screenshot", byok
+      ? "One fresh screenshot to look at yourself, with its size in tap coordinates, the units of phone_tap({selector: {x, y}}) " +
         "and swipes: tap what you see there by its point. A script gets the picture's pixel size only."
       : "One fresh screenshot to look at yourself, with its size in tap coordinates, the units of points, swipes and every box; " +
         "a script gets the picture's pixel size only.", schema({}),
@@ -4805,7 +4797,7 @@ export interface DeviceStaleRecovery {
 export interface DeviceRuns {
   tools: ToolDefinition[];
   begin(key: string): boolean;
-  end(key: string, readScreen: boolean): Promise<{ screen: string | null; calls: DeviceCall[] }>;
+  end(key: string, readScreen: boolean, signal?: AbortSignal): Promise<{ screen: string | null; calls: DeviceCall[] }>;
   noteRead(toolCallId: string, read: DeviceRead, source: "screen" | "tree"): void;
   invalidateRead?(key: string): void;
   clearStaleRecovery?(key: string): void;
@@ -4827,12 +4819,12 @@ export function createDeviceRuns(hooks: DeviceHooks): DeviceRuns {
       scripts.set(key, { run: new DeviceRun(hooks, key, false), release: admit.acquireWorker() });
       return true;
     },
-    async end(key, readScreen) {
+    async end(key, readScreen, signal) {
       const entry = scripts.get(key);
       if (!entry) return { screen: null, calls: [] };
       scripts.delete(key);
       await entry.run.settle();
-      const screen = readScreen ? await entry.run.screenForResult() : null;
+      const screen = readScreen ? await entry.run.screenForResult(signal) : null;
       entry.release();
       return { screen, calls: entry.run.calls };
     },
@@ -4881,7 +4873,7 @@ export function createDeviceRuns(hooks: DeviceHooks): DeviceRuns {
       try {
         const r = await work(sig, run);
         const after = key !== "" || r.screen !== true ? null
-          : hooks.byokScreen ? await screenshotAfter(run, r, sig, ctx) : { screen: await run.screenForResult() };
+          : hooks.byokScreen ? await screenshotAfter(run, r, sig, ctx) : { screen: await run.screenForResult(sig) };
         const image = r.image ?? after?.image;
         const text = formatDeviceText(r.text, hooks.egress, after?.screen ?? null, key === "" ? "Screen after the call:" : "Screen after the script:");
         return {

@@ -128,7 +128,7 @@ interface ScrollSize { width: number; height: number }
 export type PhoneOffline = { code: "phone_offline"; message: string };
 
 export const PICTURE_ONLY_TOOLS: ReadonlySet<string> = new Set([
-  "device_screenshot",
+  "phone_screenshot",
   "screenshot",
   "check_image",
   "watch_video",
@@ -136,7 +136,7 @@ export const PICTURE_ONLY_TOOLS: ReadonlySet<string> = new Set([
 
 export const TREE_DOWNGRADE_NOTICE =
   "Live screen pictures became unavailable on this phone, so this session switched to tree-only reads. " +
-  "device_screenshot and other picture-only tools are unavailable; use device_snapshot and tree selectors (ref, text, desc, or res) instead.";
+  "phone_screenshot and other picture-only tools are unavailable; use phone_snapshot and tree selectors (ref, text, desc, or res) instead.";
 
 export interface ChainRead {
   tree: string;
@@ -423,6 +423,10 @@ async function createSession(
   const PHONE_RECONNECTED = "The phone disconnected and has reconnected, so this action may not have run. Read the screen before acting again.";
   const PHONE_DROP_STATUSES = new Set([404, 503, 504]);
   let phoneOffline: PhoneOffline | undefined;
+  const sessionAbort = new AbortController();
+  const runStopSignal: AbortSignal = stopSignal
+    ? AbortSignal.any([stopSignal, sessionAbort.signal])
+    : sessionAbort.signal;
 
   const INJECTION_EXCEPTION = "injectInputEvent failed";
   const INJECTION_FAILURES_BEFORE_RESTART = 3;
@@ -467,6 +471,7 @@ async function createSession(
       if (stop?.aborted) return;
     }
     phoneOffline = { code: "phone_offline", message: "Your phone went offline during the task. Reconnect it and try again." };
+    sessionAbort.abort(phoneOffline);
     const id = config.completion_awakeable_id;
     if (id && !awakeableResolved && !getPendingFailure(id)) {
       notePendingFailure(id, { message: phoneOffline.message, failureClass: phoneOffline.code });
@@ -545,6 +550,7 @@ async function createSession(
     const id = config.completion_awakeable_id;
     if (config.deviceless || streamStop || (modelFreeTurn && stop === STREAM_STOP) || stopSignal?.aborted || doneState.completed || awakeableResolved || (id && getAwakeableOutcome(id))) return;
     streamStop = stop;
+    sessionAbort.abort(stop);
     console.warn(`[stream-frame] ${JSON.stringify({ session_id: config.session_id, stopped: streamStop.code, ...(stop === IOS_NO_STREAM_STOP ? { reason: "ios_never_started" } : {}) })}`);
     if (modelFreeTurn) return;
     if (scrapeSpec) return scrapeStreamStop.abort();
@@ -917,7 +923,7 @@ async function createSession(
     }) as typeof def.execute;
     pi.registerTool<TParams, TDetails, unknown>({
       ...def,
-      ...(picturesDisabled() && def.namespace?.name === "device"
+      ...(picturesDisabled() && def.namespace?.name === "phone"
         ? { namespace: deviceNamespace(false, a11yEngine, true) }
         : {}),
       ...(DEVICE_MUTATING_TOOLS.has(def.name) && !codemodeScheduled(def.name)
@@ -1846,14 +1852,14 @@ async function createSession(
   let startedToolCallsCount = 0;
 
   const UI_CAPTURE_TOOLS = new Set([
-    "device_tap", "device_longTap", "device_fill", "device_scroll", "device_swipe",
-    "device_openApp", "device_back", "device_pressHome", "device_press", "device_goto",
+    "phone_tap", "phone_longTap", "phone_type", "phone_scroll", "phone_swipe",
+    "phone_open", "phone_back", "phone_home", "phone_press", "phone_goto",
     "swipe", "type", "key", "clear", "back", "home", "recent",
     "start_app", "stop_app", "screenshot", "get_ui_state", DEVICE_SNAPSHOT_TOOL,
   ]);
   const REPLAY_ACTION_TOOLS = new Set([
-    "device_tap", "device_longTap", "device_fill", "device_scroll", "device_swipe",
-    "device_openApp", "device_back", "device_pressHome", "device_press", "device_goto",
+    "phone_tap", "phone_longTap", "phone_type", "phone_scroll", "phone_swipe",
+    "phone_open", "phone_back", "phone_home", "phone_press", "phone_goto",
     "swipe", "type", "key", "clear", "back",
     "home", "recent", "start_app", "stop_app",
     "tap", "open_app", "kill",
@@ -2099,9 +2105,9 @@ async function createSession(
   }
 
   registerToolMU({
-    name: "device_restart",
+    name: "phone_restart",
     label: "Restart phone",
-    promptSnippet: TOOL_SNIPPETS.device_restart,
+    promptSnippet: TOOL_SNIPPETS.phone_restart,
     description:
       "Restart this phone. Use it whenever the task or the user asks to restart or reboot the phone, instead of the phone's " +
       "power menu. A cloud phone or an Android phone with full access restarts, and this call waits once (up to 2 minutes) " +
@@ -2137,7 +2143,7 @@ async function createSession(
         "that the person can't fix. Don't ask them about it. Wait a moment and read the screen again; if the stream stays down, the run stops by itself.";
     } else if (!allowPictureMiss && await pictureStillMissed(signal)) {
       text = "This question was not sent: the phone's screen picture isn't available right now, a problem on our side that the person can't " +
-        "fix. Keep working from the screen layout (device_snapshot), and don't ask them about the screen or a recording permission.";
+        "fix. Keep working from the screen layout (phone_snapshot), and don't ask them about the screen or a recording permission.";
     } else return null;
     return { content: [{ type: "text" as const, text }], details: { ok: false, reason: "stream_unavailable" } };
   }
@@ -2324,7 +2330,7 @@ async function createSession(
 
   function sessionBindings() {
     return {
-      transcript, stopSignal, systemProbeJudge, requestAudit, openedAt, deviceDriver, piRetriesModel,
+      transcript, stopSignal, runStopSignal, systemProbeJudge, requestAudit, openedAt, deviceDriver, piRetriesModel,
       screenshotSink, sendCheckModel, pi, popupAnswers, console, env, envFlagSession, interactCodeRun,
       interactDirectRun, modelFreeTurn, interactUrlRun, systemScrape, scrapeSpec, interactTurn,
       interactFormats, videoCrawl, crawlSpec, aiBilled, config, a11yEngine, a11yKeyRefusal,

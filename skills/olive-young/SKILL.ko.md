@@ -10,7 +10,7 @@ bundle_id: com.cjmall.iphone-oliveyoung
 # 올리브영 (Olive Young)
 
 ## 앱 실행 및 이동
-- Android에서는 `device_openApp({app: "com.oliveyoung"})`, iPhone에서는 `device_openApp({app: "com.cjmall.iphone-oliveyoung"})`로 앱을 엽니다.
+- Android에서는 `phone_open({app: "com.oliveyoung"})`, iPhone에서는 `phone_open({app: "com.cjmall.iphone-oliveyoung"})`로 앱을 엽니다.
 - 상단 바에 검색창(검색 / Search)과 장바구니 아이콘이 있습니다. 주요 탭에는 홈, 카테고리, 랭킹, 세일, 오특, 마이페이지가 표시됩니다. 위치가 아니라 탭 라벨로 선택합니다.
 - 프로모션 팝업이나 세일 배너는 닫기 또는 오늘 그만 보기를 탭해 닫습니다.
 

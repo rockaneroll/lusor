@@ -8,14 +8,16 @@ Licences by directory:
 
 - MIT License: the repository root, packages/cli, packages/local,
   apps/agent-service, packages/sdk, packages/sdk-python, packages/pi,
-  packages/format, crates/lusor-format, crates/lusor-drivers, crates/lusor-cli, experimental/lusor-blood, apps/shared-adb-lib, integrations/herdr, integrations/rex,
+  packages/format, crates/lusor-format, crates/lusor-drivers, crates/lusor-cli, crates/lusor-ios-runner, crates/lusor-ios-native, experimental/lusor-blood, apps/shared-adb-lib, integrations/herdr, integrations/rex,
   integrations/dify, integrations/crewai, integrations/n8n,
   integrations/activepieces, integrations/langflow, integrations/flowise,
   integrations/zed, integrations/roo-code, integrations/continue,
-  integrations/vscode, integrations/raycast, examples, challenges, skills, kits,
+  integrations/vscode, integrations/raycast, integrations/agent-device, examples, challenges, skills, kits,
   skills-unverified, benchmarks, docs and plugins (each with its own LICENSE), plus the plugin
   marketplace manifests in .claude-plugin, .cursor-plugin and .factory-plugin
   (covered by plugins/LICENSE).
+- GNU Affero General Public License v3.0 only (AGPL-3.0-only):
+  apps/android-engine and apps/android-app, each with its own LICENSE.
 - BSD License (3-Clause): apps/ios-wda, under apps/ios-wda/LICENSE. It is a
   fork of WebDriverAgent, Copyright (c) 2015-present, Facebook, Inc., based on
   Appium WebDriverAgent v16.5.0.
@@ -40,3 +42,17 @@ Third-party code with its own licence:
   Deusty, LLC, under the BSD License; RoutingHTTPServer, Copyright (c) 2011
   Matt Stevens, under the MIT License; and CocoaAsyncSocket, in the public
   domain.
+- apps/android-app: bundles the Shizuku client libraries
+  (dev.rikka.shizuku:api and dev.rikka.shizuku:provider,
+  https://github.com/RikkaApps/Shizuku-API), Copyright (c) 2021 RikkaW,
+  under the MIT License, and ships Gradle Wrapper 8.13
+  (apps/android-app/gradle/wrapper/gradle-wrapper.jar), Copyright (c)
+  Gradle, Inc., under the Apache License 2.0; see
+  apps/android-app/THIRD_PARTY_NOTICES.txt (also packaged in the APK at
+  assets/THIRD_PARTY_NOTICES.txt).
+- crates/lusor-ios-native/vendor/jktcp: jktcp v0.1.8
+  (https://github.com/jkcoxson/jktcp), Copyright (c) 2026 Jackson Coxson,
+  under the MIT License; see crates/lusor-ios-native/vendor/jktcp/LICENSE.
+- crates/lusor-ios-native/src/cryptexd.rs and crates/lusor-ios-native/src/tss.rs:
+  derived from idevice v0.1.68 (https://github.com/jkcoxson/idevice),
+  Copyright (c) Jackson Coxson, under the MIT License.

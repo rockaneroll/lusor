@@ -31,9 +31,19 @@ export const VALID_KEYS = new Set([
   "back", "home", "recent",
 ]);
 
+const CLOUD_IOS_KEYS = new Set(["Enter", "Backspace", "Tab", "Escape", "back", "home", "recent"]);
 const CLOUD_BUTTONS = new Set(["back", "home", "recent"]);
 const SERIAL_RE = /^[\w.:@%-]{1,200}$/;
 const CLOUD_ID_RE = /^[A-Za-z0-9._:-]{1,128}$/;
+const MAX_DISPLAY_DIM = 16_384;
+
+function parseOptionalPositiveSeq(value, fieldName) {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 1) {
+    throw new Error(`${fieldName} must be a positive integer`);
+  }
+  return value;
+}
 
 export function clamp(value, lo, hi) {
   return Math.min(hi, Math.max(lo, value));
@@ -63,7 +73,16 @@ export function validateAction(raw) {
     if (!Number.isFinite(raw.x) || !Number.isFinite(raw.y) || raw.x < 0 || raw.x > 1 || raw.y < 0 || raw.y > 1) {
       throw new Error("tap coordinates must be normalized numbers in [0, 1]");
     }
-    return { type: "tap", x: raw.x, y: raw.y, longPress: raw.longPress === true };
+    const geometrySeq = parseOptionalPositiveSeq(raw.geometrySeq, "tap.geometrySeq");
+    const frameSeq = parseOptionalPositiveSeq(raw.frameSeq, "tap.frameSeq");
+    return {
+      type: "tap",
+      x: raw.x,
+      y: raw.y,
+      longPress: raw.longPress === true,
+      ...(geometrySeq !== undefined ? { geometrySeq } : {}),
+      ...(frameSeq !== undefined ? { frameSeq } : {}),
+    };
   }
   if (type === "swipe") {
     const coords = [raw.startX, raw.startY, raw.endX, raw.endY];
@@ -74,6 +93,8 @@ export function validateAction(raw) {
       ? 300
       : Math.round(clamp(Number(raw.durationMs), 120, 2_000));
     if (!Number.isFinite(durationMs)) throw new Error("swipe durationMs must be finite");
+    const geometrySeq = parseOptionalPositiveSeq(raw.geometrySeq, "swipe.geometrySeq");
+    const frameSeq = parseOptionalPositiveSeq(raw.frameSeq, "swipe.frameSeq");
     return {
       type: "swipe",
       startX: raw.startX,
@@ -81,6 +102,8 @@ export function validateAction(raw) {
       endX: raw.endX,
       endY: raw.endY,
       durationMs,
+      ...(geometrySeq !== undefined ? { geometrySeq } : {}),
+      ...(frameSeq !== undefined ? { frameSeq } : {}),
     };
   }
   if (type === "type") {
@@ -102,7 +125,7 @@ export function unsupportedReason(phone, action) {
   if (action.type !== "key") return null;
   const supported = phone.route === "adb" ? action.key in ADB_KEYS
     : phone.route === "wda" ? action.key in WDA_KEYS
-    : phone.platform === "ios" ? ["Enter", "back", "home"].includes(action.key)
+    : phone.platform === "ios" ? CLOUD_IOS_KEYS.has(action.key)
     : action.key in ADB_KEYS;
   return supported ? null : `${action.key} is not supported on this ${phone.platform === "ios" ? "iPhone" : "phone"}.`;
 }
@@ -153,6 +176,93 @@ export function mapPoint(x, y, size) {
   return {
     x: Math.round(clamp(x, 0, 1) * (size.width - 1)),
     y: Math.round(clamp(y, 0, 1) * (size.height - 1)),
+  };
+}
+
+export function parseCloudDisplayGeometry(message) {
+  if (!message || typeof message !== "object" || Array.isArray(message)) return null;
+  const dw = message.display_width;
+  const dh = message.display_height;
+  if (
+    typeof dw !== "number" || !Number.isInteger(dw) || dw <= 0 || dw > MAX_DISPLAY_DIM
+    || typeof dh !== "number" || !Number.isInteger(dh) || dh <= 0 || dh > MAX_DISPLAY_DIM
+  ) {
+    return null;
+  }
+  let rotation = 0;
+  if (message.rotation !== undefined && message.rotation !== null) {
+    if (
+      typeof message.rotation !== "number"
+      || !Number.isInteger(message.rotation)
+      || message.rotation < 0
+      || message.rotation > 3
+    ) {
+      return null;
+    }
+    rotation = message.rotation;
+  }
+  return { displayWidth: dw, displayHeight: dh, rotation };
+}
+
+export function cloudGeometryEqual(a, b) {
+  return Boolean(
+    a && b
+    && a.displayWidth === b.displayWidth
+    && a.displayHeight === b.displayHeight
+    && a.rotation === b.rotation
+  );
+}
+
+function rotateQuarterTurns(u, v, turns) {
+  switch (turns & 3) {
+    case 1:
+      return { u: 1 - v, v: u };
+    case 2:
+      return { u: 1 - u, v: 1 - v };
+    case 3:
+      return { u: v, v: 1 - u };
+    default:
+      return { u, v };
+  }
+}
+
+function frameInDisplaySpace(frame, display, turns) {
+  if (turns % 2 === 0) return true;
+  if (frame.width === frame.height || display.width === display.height) return true;
+  return (frame.width > frame.height) === (display.width > display.height);
+}
+
+export function mapCloudPoint(normalizedX, normalizedY, geometry, frameSize) {
+  if (
+    !Number.isFinite(normalizedX) || !Number.isFinite(normalizedY)
+    || normalizedX < 0 || normalizedX > 1 || normalizedY < 0 || normalizedY > 1
+  ) {
+    return null;
+  }
+  if (
+    !geometry
+    || !Number.isInteger(geometry.displayWidth) || geometry.displayWidth <= 0
+    || !Number.isInteger(geometry.displayHeight) || geometry.displayHeight <= 0
+    || !Number.isInteger(geometry.rotation) || geometry.rotation < 0 || geometry.rotation > 3
+  ) {
+    return null;
+  }
+  if (
+    !frameSize
+    || !Number.isFinite(frameSize.width) || frameSize.width <= 0
+    || !Number.isFinite(frameSize.height) || frameSize.height <= 0
+  ) {
+    return null;
+  }
+  const u = clamp(normalizedX, 0, 1);
+  const v = clamp(normalizedY, 0, 1);
+  const display = { width: geometry.displayWidth, height: geometry.displayHeight };
+  const point = frameInDisplaySpace(frameSize, display, geometry.rotation)
+    ? { u, v }
+    : rotateQuarterTurns(u, v, geometry.rotation);
+  return {
+    x: Math.round(clamp(point.u * display.width, 0, display.width - 1)),
+    y: Math.round(clamp(point.v * display.height, 0, display.height - 1)),
   };
 }
 
@@ -327,7 +437,11 @@ export function toCloudDirectActions(action, size) {
   if (action.type === "swipe") {
     const a = mapPoint(action.startX, action.startY, size);
     const b = mapPoint(action.endX, action.endY, size);
-    return [{ type: "swipe", startX: a.x, startY: a.y, endX: b.x, endY: b.y, durationMs: action.durationMs }, { type: "wait", ms: 600 }, { type: "screenshot" }];
+    return [
+      { type: "swipe", startX: a.x, startY: a.y, endX: b.x, endY: b.y, durationMs: action.durationMs },
+      { type: "wait", ms: 600 },
+      { type: "screenshot" },
+    ];
   }
   if (action.type === "key") {
     const step = CLOUD_BUTTONS.has(action.key) ? { type: action.key } : { type: "key", key: action.key };

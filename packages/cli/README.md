@@ -54,6 +54,7 @@ npx lusor-ai crawl app://tiktok --formats video --limit 3 --prompt "Which produc
 - `crawl --formats video` watches up to `--limit` videos (1 or more, default 10) the same way, swiping up to the next video after each. It returns one document per video in `data`, and `videoSecondsWatched` for the whole crawl. It takes `--max-seconds` and `--prompt`, and not `--max-depth` or `--read`.
 - `interact --formats video` runs the turn, then watches the video on the screen the turn ended on, with no swipe, and returns it in `data.videos`. `--max-seconds` sets how long, and `--video-prompt <text>` asks it a question, since `--prompt` is the turn's task.
 - The video scrape's vision model is any OpenAI-compatible `/chat/completions` endpoint that accepts images. Set `LUSOR_VIDEO_READER_BASE_URL`, `LUSOR_VIDEO_READER_API_KEY` and `LUSOR_VIDEO_READER_MODEL`, or `OPENAI_API_KEY` alone for `gpt-4o-mini`. `--model` does not apply to it. The transcriber reads `LUSOR_VIDEO_TRANSCRIBER_API_KEY` or `OPENAI_API_KEY`, at `LUSOR_VIDEO_TRANSCRIBER_BASE_URL` with `LUSOR_VIDEO_TRANSCRIBER_MODEL` (default `whisper-1`), and may be any OpenAI-compatible `/audio/transcriptions` endpoint. Without a key, each `transcript` is `null` and `warning` says how to add one. An iPhone clip carries the app's audio when ReplayKit Broadcast sends it; Broadcast starts once per scrape. An Android clip is video only.
+- `run --skill <path>` loads a local app skill, such as one you are writing, next to the built-in ones: `npx lusor-ai run "Text Anna I'm on my way" --skill ./google-messages`. The path is a skill folder or its `SKILL.md`, and `--skill` can be repeated. A local skill replaces a built-in skill of the same name. A wrong path, a `SKILL.md` that cannot be loaded, or a skill for another platform stops the command with exit code 2 before the run starts.
 - The model and its thinking level come from the `config.toml` in this package. Set `MOBILE_USE_CONFIG_PATH` to use your own file.
 
 ## Run on your own iPhone
@@ -105,8 +106,8 @@ npx lusor-ai search "fluffy slippers" --cloud --app tiktok
 `lusor interact` opens an address, then works on the screen the phone shows, one turn per call. Each turn is one of these:
 
 - `--direct <json>` runs phone actions in order, with no model. Pass one action or a list, such as `[{"type":"state"}]` (returns `seq` and generational `ref`s `e0`, `e1`, ... with elements shaped as `{ ref, frame, text, desc, id, class, value }`), `{"type":"tap","ref":"e0","seq":1}`, `{"type":"tap","text":"General"}`, `{"type":"fill","ref":"e1","seq":1,"text":"Wi-Fi"}`, `{"type":"fill","selector":{"text":"Search"},"text":"Wi-Fi"}`, or raw coordinates `{"type":"tap","x":200,"y":400}`.
-- `--code <js>` runs a script that drives the phone through `page`, with no model. Scripts can call `await page.snapshot()`, `page.getByRef(ref, seq?)`, `page.tap({ ref, seq? })`, `page.longTap({ ref, seq? })`, and `page.fill({ ref, seq? }, value)` alongside declarative locators such as `await page.getByText("General").tap()`. `page.snapshot()` returns `{ seq, app, title, elements }` where each element uses `{ ref, type, text, desc, res, box }` (note `type`, `box`, and `res` here versus `class`, `frame`, and `id` in `direct` `state`). The value the script returns is the turn's `output`.
-- On an iPhone, `fill` on a `PickerWheel` element (a time, date or quantity wheel) moves the wheel to that row instead of typing: `await page.fill({ ref: "e56" }, "35")`, or `{"type":"fill","ref":"e56","text":"35"}` in `--direct`. The text is a row as the wheel shows it (`"35 minutes"`, `"2 min"`). A bare number (`"35"`) works on clock time wheels, but not on every wheel: the Timer needs `"2 min"`. A row it does not have fails, and the error names the row the wheel shows.
+- `--code <js>` runs a script that drives the phone through `phone`, with no model. Scripts can call `phone.snapshot(opts?)`, `phone.screenshot()`, `phone.tap(target, opts?)`, `phone.longTap(target, opts?)`, `phone.type(target, text, opts?)`, `phone.press(key, target?, opts?)`, `phone.back()`, `phone.home()`, `phone.scroll(direction)`, `phone.swipe(from, to)`, `phone.open(target, opts?)`, `phone.wait(msOrTarget, opts?)`, `phone.text(target)`, `phone.visible(target)`, and `phone.count(target)`. A `target` is `"e4"`, `{ ref, seq? }`, `{ text, index? }`, `{ desc, index? }`, `{ id, index? }` (or `{ res, index? }`), `{ describe }`, or `{ x, y }` (on `tap`/`longTap`). `phone.snapshot()` returns `{ seq, app, title, elements }` where each element uses `{ ref, type, text, desc, res, box }` (note `type`, `box`, and `res` here versus `class`, `frame`, and `id` in `direct` `state`). The value the script returns is the turn's `output`.
+- On an iPhone, `phone.type` (or `fill` in `--direct`) on a `PickerWheel` element (a time, date or quantity wheel) moves the wheel to that row instead of typing: `await phone.type({ ref: "e56" }, "35")`, or `{"type":"fill","ref":"e56","text":"35"}` in `--direct`. The text is a row as the wheel shows it (`"35 minutes"`, `"2 min"`). A bare number (`"35"`) works on clock time wheels, but not on every wheel: the Timer needs `"2 min"`. A row it does not have fails, and the error names the row the wheel shows.
 - `--code-file <path>` reads a `--code` script from a UTF-8 file, or from stdin when `<path>` is `-`. Use it for multi-line scripts to avoid shell quoting issues and Windows `.cmd` shim newline truncation.
 - `--prompt <text>` has the agent do the steps and answer.
 
@@ -115,9 +116,9 @@ export LUSOR_WDA_URL=http://127.0.0.1:8100
 
 ID=$(npx lusor-ai interact app://settings --direct '[{"type":"state"},{"type":"screenshot"}]' | jq -r .id)
 npx lusor-ai interact --id "$ID" --direct '{"type":"tap","ref":"e0","seq":1}' --formats markdown
-npx lusor-ai interact --id "$ID" --code 'await page.goBack(); const snap = await page.snapshot(); return snap.elements.length;'
+npx lusor-ai interact --id "$ID" --code 'await phone.back(); const snap = await phone.snapshot(); return snap.elements.length;'
 npx lusor-ai interact --id "$ID" --code-file ./steps.js
-printf 'const snap = await page.snapshot();\nreturn snap.elements.map((e) => e.text);\n' | npx lusor-ai interact --id "$ID" --code-file -
+printf 'const snap = await phone.snapshot();\nreturn snap.elements.map((e) => e.text);\n' | npx lusor-ai interact --id "$ID" --code-file -
 npx lusor-ai interact --id "$ID" --prompt "Which row is below General?"
 npx lusor-ai interact --id "$ID" --stop
 ```
@@ -223,7 +224,7 @@ npx lusor-ai init --all --auth api-key --dry-run
 | Command | On your own phone | With `--cloud` |
 | --- | --- | --- |
 | `lusor devices` | The phones attached over `adb`, and an iPhone's runner (`--wda-url`) | The phones in your workspace |
-| `lusor run "<task>"` | Runs the agent on the task (`--watch`) | Runs the agent on the task (`--watch`) |
+| `lusor run "<task>"` | Runs the agent on the task (`--skill`, `--watch`) | Runs the agent on the task (`--watch`) |
 | `lusor scrape <address>` | Reads one page as markdown or a screenshot (`--formats`, `--read`, `--max-screens`, `--watch`) | Reads one page as markdown or a screenshot (`--formats`, `--read`, `--max-screens`, `--watch`) |
 | `lusor crawl <address>` | Reads the start page and the pages its rows open (`--limit`, `--max-depth`, `--watch`) | Reads the start page and the pages its rows and tabs open (`--limit`, `--max-depth`, `--watch`) |
 | `lusor interact [<address>]` | Works on a screen turn by turn with `--direct`, `--code`, `--code-file` or `--prompt` (`--id`, `--formats`, `--stop`, `--watch`) | Works on a screen turn by turn with `--direct`, `--code`, `--code-file` or `--prompt` (`--id`, `--formats`, `--stop`, `--watch`) |

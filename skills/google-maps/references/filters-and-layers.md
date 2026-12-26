@@ -27,7 +27,7 @@ The first card may be an ad. It reads "Sponsored", then "By" with the advertiser
 ## The Filters sheet
 
 Tap the Filters chip to open the full sheet. It has these sections:
-- Price per person: a slider with two handles that runs from $1 to "$100 or more". Set it with `device_fill` and a range value, one value for each handle.
+- Price per person: a slider with two handles that runs from $1 to "$100 or more". Set it with `phone_type` and a range value, one value for each handle.
 - Rating: Any, 3.5 stars, 4.0 stars and 4.5 stars.
 - Number of reviews: Any and "more than 1000".
 - Hours: Any, Open now and Custom.

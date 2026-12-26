@@ -223,7 +223,7 @@ lusor.interact(
 | 동작 | 추가 항목 |
 | --- | --- |
 | `tap`, `fill` | 동작한 지점인 `x`와 `y`, 스냅샷 ref 또는 일치한 요소로 대상 지정된 경우 `ref`. |
-| `state` | `seq`, `elements`, `elementCount`, `screenWidth`, `screenHeight`. 각 요소는 화면에 있는 경우 `{ ref, frame, text, desc, id, class, value }`를 사용하며, `frame`은 `[x, y, width, height]`, `ref`는 `e0`, `e1`, ...입니다(`code` 턴에서는 `page.snapshot()`이 대신 `{ ref, type, text, desc, res, box }`를 사용합니다). |
+| `state` | `seq`, `elements`, `elementCount`, `screenWidth`, `screenHeight`. 각 요소는 화면에 있는 경우 `{ ref, frame, text, desc, id, class, value }`를 사용하며, `frame`은 `[x, y, width, height]`, `ref`는 `e0`, `e1`, ...입니다(`code` 턴에서는 `phone.snapshot()`이 대신 `{ ref, type, text, desc, res, box }`를 사용합니다). |
 | `screenshot` | 최대 24시간 유효한 `https` 링크 또는 인라인 `data:image/png;base64,…` URL인 `screenshot`, 그리고 `mimeType`, `width`, `height`. |
 
 ```json

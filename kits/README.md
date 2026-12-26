@@ -9,7 +9,7 @@ Simulators test the apps you build. Lusor runs the real apps people actually liv
 This repository splits mobile automation knowledge into two layers:
 
 - [`../skills/`](../skills/): compact per-app navigation manuals that teach an agent where controls live, which steps work, and which traps to avoid in one app.
-- `kits/`: runnable outcome-first jobs that combine deterministic `page.*` scripts, AI agent fallback when screens diverge, declared capabilities and pause gates, a JSON Schema, and verified output.
+- `kits/`: runnable outcome-first jobs that combine deterministic `phone.*` scripts, AI agent fallback when screens diverge, declared capabilities and pause gates, a JSON Schema, and verified output.
 
 ## Available Kits
 
@@ -19,6 +19,7 @@ This repository splits mobile automation knowledge into two layers:
 | [`amazon-price-compare`](amazon-price-compare) | `read` | Read-only; never adds to cart or orders unless explicitly asked | Buy Box price, list price, rating, review count, and ranked New/Used offers |
 | [`airbnb-stay-finder`](airbnb-stay-finder) | `read` | Read-only; never books or messages hosts unless explicitly asked | Ranked stays under a nightly price cap, with displayed total vs per-night price |
 | [`tiktok-video-research`](tiktok-video-research) | `read` | Read-only; never likes, comments, or follows unless explicitly asked | Creator display name, caption, engagement counts, sponsored flag, and structured takeaways |
+| [`social-trend-to-mobile-action`](social-trend-to-mobile-action) | `read`, `act` | Read-only profile inspection; never subscribes, follows, likes, comments, or DMs unless explicitly asked | Ranked `/v1/search` video discovery, top creator selection, and native channel/profile details (`writeActionExecuted: false`) |
 | [`authenticated-purchase`](authenticated-purchase) | `read`, `act`, `transact` | Mandatory human approval (`awaiting_human`) before placing an order; Vault secrets never reach the model | Receipt summary, item price, tax, total, approval status, and recording reference |
 
 ## Install the skills

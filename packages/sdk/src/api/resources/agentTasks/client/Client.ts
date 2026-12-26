@@ -131,13 +131,11 @@ export class AgentTasksClient {
     /**
      * `status` is `processing` while the task waits for its phone or
      * works, `awaiting_human` when it stopped to ask a question, and
-     * `completed`, `failed` or `cancelled` once it ended. The words are
-     * Firecrawl's; `awaiting_human` and `cancelled` are a phone task's own.
+     * `completed`, `failed` or `cancelled` once it ended.
      *
-     * The result reads like Firecrawl's agent status: `success`, `status`,
-     * `data` and `expiresAt`. `data` is the task's final answer: the object
-     * its `schema` describes when it was started with one, otherwise the
-     * answer as text.
+     * The result returns `success`, `status`, `data`, and `expiresAt`.
+     * `data` is the task's final answer: the object its `schema` describes
+     * when it was started with one, otherwise the answer as text.
      *
      * `recordingUrl` is the run's recording. Fetch it with the same API
      * key to get signed video segments. It is an absolute URL.

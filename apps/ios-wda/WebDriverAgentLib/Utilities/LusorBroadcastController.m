@@ -15,7 +15,7 @@
 
 #import "FBLogger.h"
 #import "FBRunLoopSpinner.h"
-#import "LusorBroadcastPipeline.h"
+#import "lusor_ios_runner.h"
 #import "XCUIApplication.h"
 #import "XCUIApplication+FBHelpers.h"
 

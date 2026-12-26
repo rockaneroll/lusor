@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="page_bg">#121211</color>
+    <color name="card_bg">#1C1C1A</color>
+    <color name="card_stroke">#2E2E2B</color>
+    <color name="text_primary">#F5F5F3</color>
+    <color name="text_secondary">#A3A29C</color>
+    <color name="accent">#F5F5F3</color>
+    <color name="accent_text">#121211</color>
+    <color name="button_secondary_bg">#292926</color>
+    <color name="button_secondary_text">#F5F5F3</color>
+    <color name="pill_dex_bg">#163623</color>
+    <color name="pill_dex_text">#81C995</color>
+    <color name="pill_a11y_bg">#172B4D</color>
+    <color name="pill_a11y_text">#8AB4F8</color>
+    <color name="pill_warn_bg">#3B2B0B</color>
+    <color name="pill_warn_text">#FDD663</color>
+    <bool name="light_system_bars">false</bool>
+</resources>

@@ -27,7 +27,7 @@ Ask Maps는 채팅 도우미를 엽니다. 요청받지 않았다면 건너뜁�
 ## Filters 시트
 
 Filters 칩을 탭하면 전체 시트가 열리며 다음 섹션이 포함됩니다.
-- Price per person: $1부터 "$100 or more"까지 조절하는 양쪽 핸들 슬라이더입니다. 각 핸들 값을 담아 `device_fill`에 범위 값으로 설정합니다.
+- Price per person: $1부터 "$100 or more"까지 조절하는 양쪽 핸들 슬라이더입니다. 각 핸들 값을 담아 `phone_type`에 범위 값으로 설정합니다.
 - Rating: Any, 3.5 stars, 4.0 stars, 4.5 stars
 - Number of reviews: Any, "more than 1000"
 - Hours: Any, Open now, Custom

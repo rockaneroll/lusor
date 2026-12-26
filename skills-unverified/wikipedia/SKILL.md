@@ -10,7 +10,7 @@ author: supercode0211-jpg
 # Wikipedia
 
 ## Opening
-- Open it with `device_openApp({app: "org.wikipedia"})`. Nothing below needs an account.
+- Open it with `phone_open({app: "org.wikipedia"})`. Nothing below needs an account.
 - If Home shows "Cannot connect to internet" with Retry, tap Retry once. If it stays, stop and tell the person. Don't answer from memory.
 
 ## First launch

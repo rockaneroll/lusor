@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Lusor Local</string>
+    <string name="accessibility_service_label">Lusor Local Automation</string>
+    <string name="accessibility_service_description">Reads structured UI trees, takes screenshots, and performs tap, swipe, drag, and text actions for local automation over HTTP or WebSocket.</string>
+    <string name="notification_service_label">Lusor Local Notifications</string>
+
+    <string name="header_subtitle">On-device Android control v%1$s</string>
+    <string name="mode_full_access_dex">Full Access DEX</string>
+    <string name="mode_accessibility">Accessibility</string>
+    <string name="mode_setup_needed">Setup Needed</string>
+
+    <string name="section_local_control_server">Local Control Server</string>
+    <string name="action_start_server">Start Server</string>
+    <string name="action_stop_server">Stop Server</string>
+    <string name="server_status_running">Running</string>
+    <string name="server_status_starting">Starting</string>
+    <string name="server_status_stopped">Stopped</string>
+    <string name="server_address_starting">%1$s:%2$d (starting)</string>
+    <string name="server_address_stopped">%1$s:%2$d (stopped)</string>
+    <string name="lan_title">Allow Wi-Fi / LAN</string>
+    <string name="lan_subtitle">Default is loopback 127.0.0.1 only. LAN requires Bearer token auth.</string>
+    <string name="bearer_token_label">Bearer token (required on every endpoint except /health):</string>
+    <string name="bearer_token_unavailable">Unavailable</string>
+    <string name="action_show">Show</string>
+    <string name="action_hide">Hide</string>
+    <string name="action_copy_token">Copy token</string>
+    <string name="action_rotate_token">Rotate token</string>
+    <string name="clipboard_bearer_token_label">Lusor Local Bearer token</string>
+    <string name="toast_bearer_token_copied">Bearer token copied</string>
+    <string name="toast_bearer_token_copy_failed">Failed to copy token</string>
+    <string name="toast_bearer_token_rotated">Bearer token rotated</string>
+    <string name="toast_bearer_token_rotate_failed">Failed to rotate token</string>
+
+    <string name="section_setup_and_features">Setup and Features</string>
+    <string name="setup_accessibility_title">Accessibility Service</string>
+    <string name="setup_accessibility_enabled">Enabled and active</string>
+    <string name="setup_accessibility_disabled">Off. Enable for instant on-device control.</string>
+    <string name="action_open_settings">Open Settings</string>
+    <string name="setup_notifications_title">Notification Access</string>
+    <string name="setup_notifications_enabled">Enabled (%1$d stored)</string>
+    <string name="setup_notifications_disabled">Off. Enable to capture notifications and stream over /ws.</string>
+    <string name="setup_overlay_title">Interactive Element Overlay</string>
+    <string name="setup_overlay_subtitle">Draws bounding boxes and indices for clickable controls.</string>
+    <string name="setup_dex_title">Full Access Engine (DEX)</string>
+    <string name="action_pair">Pair</string>
+    <string name="action_connect">Connect</string>
+    <string name="action_disconnect">Disconnect</string>
+    <string name="action_grant_shizuku">Grant Shizuku</string>
+    <string name="toast_connecting_dex">Connecting Full Access DEX engine</string>
+    <string name="dex_connected_via">Connected via %1$s</string>
+    <string name="dex_transport_shizuku">Shizuku</string>
+    <string name="dex_transport_wireless_debugging">Wireless Debugging</string>
+    <string name="shizuku_status_ready">Shizuku: Granted and ready</string>
+    <string name="shizuku_status_permission_required">Shizuku: Running, permission required</string>
+    <string name="shizuku_status_not_running">Shizuku: Not running (optional)</string>
+
+    <string name="toast_pairing_instructions">Open Pair device with pairing code and enter the 6 digits in the notification</string>
+    <string name="dialog_pairing_notifications_title">Enable pairing notifications</string>
+    <string name="dialog_pairing_notifications_channel_disabled">Wireless Debugging pairing uses the Wireless Debugging Pairing notification to enter the 6-digit code. Enable that notification channel in App Notification Settings, then tap Pair again.</string>
+    <string name="dialog_pairing_notifications_disabled">Wireless Debugging pairing uses a reply notification to submit the 6-digit code while Android Settings is open. Enable notifications for Lusor Local, then tap Pair again.</string>
+    <string name="action_open_notification_settings">Open Notification Settings</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_allow_now">Allow now</string>
+
+    <string name="channel_server_name">Local Control Server</string>
+    <string name="channel_pairing_name">Wireless Debugging Pairing</string>
+    <string name="notification_mode_setup_needed">Setup needed</string>
+    <string name="notification_server_running">%1$s (%2$s)</string>
+    <string name="notification_server_active">Control service active (%1$s)</string>
+    <string name="notification_pairing_title">Pair Wireless Debugging</string>
+    <string name="notification_pairing_prompt">Enter the 6-digit Wireless Debugging pairing code</string>
+    <string name="notification_pairing_retry_wrong_code">Code did not match. Enter the 6-digit code shown now.</string>
+    <string name="notification_pairing_retry_failed">Pairing failed. Enter the 6-digit code shown now.</string>
+    <string name="notification_pairing_input_label">6-digit pairing code</string>
+    <string name="notification_pairing_action">Enter code</string>
+
+    <string name="dex_status_not_connected">Not connected</string>
+    <string name="dex_status_pairing_code_invalid">Pairing code must be 6 digits</string>
+    <string name="dex_status_pairing_interrupted">Pairing interrupted</string>
+    <string name="dex_status_pairing_failed">Pairing failed: %1$s</string>
+    <string name="dex_status_no_pairing_port_found">No pairing port found</string>
+    <string name="dex_status_paired">Paired with Wireless Debugging</string>
+    <string name="dex_status_pairing_code_wrong">Incorrect pairing code</string>
+    <string name="dex_status_reconnecting">Reconnecting</string>
+    <string name="dex_status_connected_shizuku">Connected (Shizuku)</string>
+    <string name="dex_status_shizuku_failed_trying_wireless">Shizuku failed, trying Wireless Debugging</string>
+    <string name="dex_status_discovery_interrupted">Wireless Debugging discovery interrupted</string>
+    <string name="dex_status_wireless_port_not_found">Wireless Debugging port not found</string>
+    <string name="dex_status_connected_wireless">Connected (Wireless Debugging)</string>
+    <string name="dex_status_connect_failed">Connect failed: %1$s</string>
+    <string name="dex_status_disconnected">Disconnected</string>
+    <string name="dex_status_adb_disconnected">ADB engine disconnected</string>
+    <string name="dex_status_shizuku_disconnected">Shizuku engine disconnected</string>
+    <string name="dex_status_shizuku_lost">Shizuku engine lost</string>
+    <string name="dex_status_adb_lost">ADB engine lost</string>
+</resources>

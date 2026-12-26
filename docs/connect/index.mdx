@@ -11,6 +11,14 @@ https://mcp.lusor.ai/mcp
 
 You don't need to wait for an app directory listing. Adding Lusor by URL works today in every interactive app below. Evaluating mobile MCP options? See [Best mobile automation MCP servers in 2026](/connect/compare-mobile-mcp) for a side-by-side comparison with Callstack `agent-device`, Mobile Next `mobile-mcp`, Mobilerun, and Appium MCP servers.
 
+### Local stdio MCP with `phone-cli` (no account or LLM key)
+
+Prefer local terminal and stdio MCP control with zero Lusor account and zero model API key? Install `phone-cli` (`npm install -g phone-cli`) for flat commands and `phone mcp` over real iOS 27+ iPhones (no Xcode needed) and Android phones, with an optional `--cloud` flag for Lusor Cloud Phones.
+
+<Card title="phone-cli (local CLI and stdio MCP)" icon="terminal" href="/core/phone-cli" arrow>
+  Install with npm install -g phone-cli, run phone mcp for Claude Code, Codex, Cursor, OpenClaw, Hermes, or Pi, and pass --cloud for Lusor Cloud Phones.
+</Card>
+
 ### AI apps and coding agents
 
 <CardGroup cols={2}>
@@ -129,10 +137,10 @@ Signing in with Lusor (OAuth) exposes 20 tools covering phone control, screensho
 
 ### How do I connect an iPhone or Android phone to use over MCP?
 
-On iOS 27, install the [Lusor iPhone app](/help/install-the-iphone-app) (TestFlight beta) to pair over Wi-Fi with no computer (requires a Lusor account). On iOS 17 to 26, pair through the [Lusor Mac app](/help/connect-your-iphone) on an Apple silicon Mac with full Xcode and a USB cable for first setup, then Wi-Fi. On Android 12 or later, pair through [Lusor Launcher](/help/connect-your-android) with no Mac required, or add a Cloud Android [Lusor Phone](/phones/personal-vs-cloud) ($40/month per phone) with no hardware.
+On iOS 27+, install [Lusor AI](/help/install-the-iphone-app) (TestFlight beta) and turn on **Workspace VPN** to pair over Wi-Fi with no cable or computer (requires a Lusor account; optional **Lusor Link** adds mobile data). On iOS 26.4+, install **Lusor AI**, turn on **Workspace VPN** on Wi-Fi, and finish a one-time wired USB pair in Chrome or Edge with **Lusor Link** (no Mac or Xcode required; Wi-Fi only for now; **Lusor for Mac** optional). On iOS 17 to 26.3, pair through [Lusor for Mac](/help/connect-your-iphone) on an Apple silicon Mac with full Xcode and a USB cable for initial setup, then Wi-Fi. On Android 12 or later, pair through [Lusor Launcher](/help/connect-your-android) with no Mac required, or add a Cloud Android [Lusor Phone](/phones/personal-vs-cloud) ($40/month per phone) with no hardware.
 
 ### Can I use Lusor locally from a coding agent without a Lusor account?
 
-Yes. Run the open-source [Local CLI](/core/local-cli) (`npx lusor-ai`) in your terminal. Local Android works with `adb` over Wi-Fi (`adb connect` or Wireless Debugging), USB `adb`, or an emulator with no Mac and no account. Local iPhone requires a Mac with Xcode running the WebDriverAgent runner (`--wda-url`, USB `iproxy`, or an iOS Simulator). Local runs record video and steps only when you pass `--record`, whereas hosted agent sessions through Lusor MCP record by default.
+Yes. For flat zero-LLM-key terminal commands and a local stdio MCP server (`phone mcp`) on real iOS 27+ iPhones (no Xcode) and Android phones, install [`phone-cli`](/core/phone-cli) (`npm install -g phone-cli`, with optional `--cloud` for Lusor Cloud Phones). For multi-screen `scrape`, `crawl`, and built-in agent loops, run the open-source [Local CLI](/core/local-cli) (`npx lusor-ai`). Local Android works with `adb` over Wi-Fi (`adb connect` or Wireless Debugging), USB `adb`, or an emulator with no Mac and no account. Local runs record video and steps only when you pass `--record`, whereas hosted agent sessions through Lusor MCP record by default.
 
 Last updated: 2026-12-22

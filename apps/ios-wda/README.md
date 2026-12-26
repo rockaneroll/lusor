@@ -33,16 +33,16 @@ The runner serves its routes one at a time, except `/status` and `/vision/screen
 
 ## Streaming
 
-The `WebDriverAgentBroadcast` ReplayKit extension sends the screen as H.264 on device port 9300 and the app's sound as AAC on port 9301. It never captures the microphone. The screenshot stream sends H.264 on port 9302 by default and carries no audio. The stream listeners bind the same address as the HTTP server and follow the same `USE_IP` rules. A stream does not start when `USE_IP` is refused. `LusorBroadcastPipeline/` is the Rust library that encodes and serves both streams.
+The `WebDriverAgentBroadcast` ReplayKit extension sends the screen as H.264 on device port 9300 and the app's sound as AAC on port 9301. It never captures the microphone. The screenshot stream sends H.264 on port 9302 by default and carries no audio. The stream listeners bind the same address as the HTTP server and follow the same `USE_IP` rules. A stream does not start when `USE_IP` is refused. `LusorBroadcastPipeline/` encodes and serves both streams and links into the runner through the unified `crates/lusor-ios-runner` static library.
 
 ## Build and run
 
-Build on macOS with Xcode and Rust installed. The Xcode build compiles `LusorBroadcastPipeline` with `cargo` and embeds the broadcast extension in the runner.
+Build on macOS with Xcode and Rust installed. The Xcode build compiles the unified `lusor-ios-runner` Rust static library (`crates/lusor-ios-runner`, combining the command denylist, ReplayKit broadcast pipeline, and runner logic) with `cargo` and embeds the broadcast extension in the runner.
 
-First, from the repository root, build the shared device denylist static archives once (and rerun whenever `apps/shared-adb-lib` changes):
+To prebuild both device and Simulator static archives ahead of an Xcode build (or after editing `crates/lusor-ios-runner`, `apps/shared-adb-lib`, or `apps/ios-wda/LusorBroadcastPipeline`), run from the repository root:
 
 ```bash
-bash apps/ios-wda/Scripts/build-denylist-lib.sh
+bash apps/ios-wda/Scripts/build-ios-runner-lib.sh
 ```
 
 ### iOS Simulator (unsigned)

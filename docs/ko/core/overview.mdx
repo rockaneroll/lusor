@@ -4,7 +4,7 @@ icon: "signs-post"
 description: "Lusor Core(scrape, map, crawl, interact, agent)를 사용해 API 없이 iOS 및 Android 앱에서 구조화된 Markdown, 페이지 검증 JSON, 스크린샷을 수집합니다."
 ---
 
-공개 API가 없는 모바일 앱에서 데이터를 수집하려면 Lusor Core의 다섯 가지 호출(`scrape`, `map`, `crawl`, `interact`, `agent`)과 `app://` 주소를 사용해 실제 iOS 및 Android 화면을 Markdown, 페이지 검증 JSON(누락되거나 검증되지 않은 필드는 `metadata.unverified`에 표시됨), 스크린샷으로 읽습니다. `map`과 호스팅 페이지 검증 `json` 스크레이프를 포함한 다섯 가지 호출 모두 Lusor Cloud에서 호스팅 REST API, SDK, MCP를 통해 페어링된 휴대폰 또는 Cloud Android [Lusor Phone](/ko/phones/personal-vs-cloud)(휴대폰당 월 $40)을 대상으로 사용할 수 있습니다. `npx lusor-ai --cloud`는 `map`, `crawl`, `interact`, `run`, `scrape`(Markdown 및 스크린샷만, 구조화된 JSON 스크레이프는 호스팅 REST API, SDK 또는 MCP 사용)를 지원합니다. Lusor 계정 없이 로컬에서 `npx lusor-ai`를 실행하면 `scrape`(Markdown, 스크린샷 또는 로컬 비디오), `crawl`, `interact`, `run`을 직접 본인 휴대폰에서 실행합니다.
+공개 API가 없는 모바일 앱에서 구조화된 데이터를 읽으려면 앱 데이터 호출(`scrape`, `map`, `crawl`)을 [Interact](/ko/interact) 및 [Agent](/ko/core/agent)와 함께 `app://` 주소로 사용해 실제 iOS 및 Android 화면을 Markdown, 페이지 검증 JSON(누락되거나 검증되지 않은 필드는 `metadata.unverified`에 표시됨), 스크린샷으로 읽습니다. `map`과 호스팅 페이지 검증 `json` 스크레이프를 포함한 다섯 가지 호출 모두 Lusor Cloud에서 호스팅 REST API, SDK, MCP를 통해 페어링된 휴대폰 또는 Cloud Android [Lusor Phone](/ko/phones/personal-vs-cloud)(휴대폰당 월 $40)을 대상으로 사용할 수 있습니다. `npx lusor-ai --cloud`는 `map`, `crawl`, `interact`, `run`, `scrape`(Markdown 및 스크린샷만, 구조화된 JSON 스크레이프는 호스팅 REST API, SDK 또는 MCP 사용)를 지원합니다. Lusor 계정 없이 로컬에서 `npx lusor-ai`를 실행하면 `scrape`(Markdown, 스크린샷 또는 로컬 비디오), `crawl`, `interact`, `run`을 직접 본인 휴대폰에서 실행합니다.
 
 ```mermaid
 flowchart LR
@@ -62,7 +62,7 @@ flowchart LR
 
 ```ts Interact
 const name = await lusor.interact("app://settings/general/about", {
-  code: 'return await page.getByText("Name").textContent();',
+  code: 'return await phone.text({ text: "Name" });',
 });
 console.log(name.output);
 ```
@@ -170,7 +170,7 @@ Scrape는 단계가 없는 Interact입니다. 주소와 `prompt`도 `code`도 �
 - **휴대폰 하나, 작업 하나.** 휴대폰은 한 번에 하나의 작업을 실행합니다. 사용 중인 휴대폰에 새 작업을 보내면 대기합니다. 기존 작업의 id로 Interact 턴을 보내면 대신 `429 device_busy`를 반환합니다.
 - **읽기 모드.** `read`는 호출이 화면을 읽는 방식을 설정합니다. [읽기 모드](/ko/core/scrape/read-modes)를 참고하세요.
 - **인터넷.** 호출은 휴대폰 자체의 연결을 사용합니다. [프록시](/ko/core/scrape/proxies)를 참고하세요.
-- **휴대폰과 녹화.** Android에서 로컬 `npx lusor-ai` 실행은 Mac도 Lusor 계정도 필요 없으며(Wi-Fi `adb`, USB, 또는 에뮬레이터) `--record`를 전달할 때만 `recording.mp4`와 `steps.json`을 로컬에 저장합니다. 로컬 iPhone CLI 실행은 WebDriverAgent를 실행하는 Xcode가 있는 Mac이 필요합니다(`--wda-url`, USB `iproxy`, 또는 iOS Simulator). 호스팅 Lusor Cloud 호출의 경우 [Lusor iPhone 앱](/ko/help/install-the-iphone-app)(TestFlight 베타, 컴퓨터 불필요)으로 iOS 27 iPhone을 Wi-Fi로 페어링하거나, [Lusor Mac 앱](/ko/help/connect-your-iphone)으로 iOS 17~26 iPhone을 연결하거나, [Lusor Launcher](/ko/help/connect-your-android)로 Android 12+ 휴대폰을 연결하거나, Cloud Android(월 $40)를 추가하세요. 호스팅 에이전트 세션은 기본적으로 녹화합니다.
+- **휴대폰과 녹화.** Android에서 로컬 `npx lusor-ai` 실행은 Mac도 Lusor 계정도 필요 없으며(Wi-Fi `adb`, USB, 또는 에뮬레이터) `--record`를 전달할 때만 `recording.mp4`와 `steps.json`을 로컬에 저장합니다. 로컬 iPhone CLI 실행은 WebDriverAgent를 실행하는 Xcode가 있는 Mac이 필요합니다(`--wda-url`, USB `iproxy`, 또는 iOS Simulator). 호스팅 Lusor Cloud 호출의 경우 [Lusor AI](/ko/help/install-the-iphone-app)(TestFlight 베타, 컴퓨터 불필요)로 iOS 27+ iPhone을 Wi-Fi로 페어링하거나, **Lusor AI**와 Chrome 또는 Edge의 일회성 USB 페어링으로 iOS 26(iOS 26.4+) iPhone을 Wi-Fi로 연결하거나(Mac 및 Xcode 불필요, 현재 Wi-Fi 전용), [Lusor for Mac](/ko/help/connect-your-iphone)으로 iOS 17부터 25 iPhone을 연결하거나, [Lusor Launcher](/ko/help/connect-your-android)로 Android 12+ 휴대폰을 연결하거나, Cloud Android(월 $40)를 추가하세요. 호스팅 에이전트 세션은 기본적으로 녹화합니다.
 
 ## 벤치마크 참고
 
@@ -188,7 +188,7 @@ Android 휴대폰을 Wi-Fi(`adb connect` 또는 Wireless Debugging), USB `adb`, 
 
 ### 앱 데이터를 추출하려면 Mac이나 Cloud Phone이 필요한가요?
 
-Android에는 필요 없습니다. 로컬 Android CLI 실행(`npx lusor-ai`)과 페어링된 개인 Android 휴대폰(Lusor Launcher를 통한 Android 12+)은 Mac도 Cloud Phone도 필요 없습니다. iPhone의 경우 iOS 27은 TestFlight 베타 앱과 Lusor 계정으로 컴퓨터 없이 Wi-Fi 페어링이 가능하며, iOS 17~26 페어링과 로컬 iPhone CLI 실행은 Xcode가 있는 Mac이 필요합니다. Cloud Android 휴대폰(휴대폰당 월 $40)은 하드웨어가 전혀 필요 없습니다.
+Android와 iOS 26+에는 필요 없습니다. 로컬 Android CLI 실행(`npx lusor-ai`)과 페어링된 개인 Android 휴대폰(Lusor Launcher를 통한 Android 12+)은 Mac도 Cloud Phone도 필요 없습니다. iPhone의 경우 iOS 27+는 **Lusor AI**(TestFlight 베타)와 Lusor 계정으로 컴퓨터 없이 Wi-Fi 페어링이 가능하며, iOS 26(iOS 26.4+)은 **Lusor AI**와 Chrome 또는 Edge의 일회성 USB 페어링으로 Wi-Fi 페어링이 가능합니다(Mac 및 Xcode 불필요, 현재 Wi-Fi 전용). iOS 17부터 25 Cloud 페어링과 로컬 iPhone CLI 실행에만 Xcode가 있는 Mac이 필요합니다. Cloud Android 휴대폰(휴대폰당 월 $40)은 하드웨어가 전혀 필요 없습니다.
 
 ### Lusor 대신 웹 스크레이퍼를 언제 사용해야 하나요?
 

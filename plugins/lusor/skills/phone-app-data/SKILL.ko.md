@@ -5,7 +5,7 @@ description: Lusor 앱 데이터 MCP 도구(lusor_map, lusor_scrape, lusor_searc
 
 # 폰 앱 데이터 및 근거 기반 추출
 
-Lusor 앱 데이터 도구를 사용해 실제 iPhone 및 Android 앱 화면을 읽고, 근거 있는 Markdown이나 JSON을 추출하며, 앱 영상을 시청하고, 결정적 `page.*` 스크립트나 직접 제어 턴을 실행합니다. 화면 주소는 소문자와 하이픈으로 구분된 `app://<app>/<path>` 형식(예: `app://settings/general/about`)을 사용합니다. 이 스킬은 다른 Lusor 스킬 없이 단독으로 사용할 수 있습니다.
+Lusor 앱 데이터 도구를 사용해 실제 iPhone 및 Android 앱 화면을 읽고, 근거 있는 Markdown이나 JSON을 추출하며, 앱 영상을 시청하고, 결정적 `phone.*` 스크립트나 직접 제어 턴을 실행합니다. 화면 주소는 소문자와 하이픈으로 구분된 `app://<app>/<path>` 형식(예: `app://settings/general/about`)을 사용합니다. 이 스킬은 다른 Lusor 스킬 없이 단독으로 사용할 수 있습니다.
 
 ## 도구 가용성, 폰 선택, 앱 스킬 확인
 
@@ -28,7 +28,7 @@ Lusor 앱 데이터 도구를 사용해 실제 iPhone 및 Android 앱 화면을 
    - `lusor_crawl`은 필터를 지정하지 않으면 탭 시 동작이 실행되는 항목(`Shut Down`, `Sign Out`, `Delete`, 전화 발신 번호, 결제 항목 등)까지 모든 행을 엽니다. 반드시 읽기 전용 `include_paths`(언어에 관계없이 안전한 `["^/general/about$", "^/general/software-update$"]` 같은 고정 패턴 권장) 또는 `exclude_paths`를 명시하세요.
    - `lusor_crawl({ url, limit, max_depth, include_paths, exclude_paths, formats, phone_id, fresh_launch, wait_seconds })`로 시작하고, `lusor_check_crawl_status({ id, cursor, limit, wait_seconds: 50, include_errors })`로 폴링 및 페이지네이션합니다. 크롤링 중지는 `lusor_stop({ id })`를 사용합니다.
 5. **다중 턴 코드, 프롬프트, 직접 동작 실행 (`lusor_interact` 및 `lusor_interact_stop`):**
-   - `url`과 함께 `prompt`, JavaScript `code`(`page.snapshot()`, `getByRef`, `getByText`, `getByLabel`, `getByTestId`, `getByDescription`, `tap`, `longTap`, `fill`, `scroll`, `goto`, `textContent`), 또는 `direct` 동작(`state`, `{ ref, seq }` 또는 0 기반 셀렉터를 쓰는 `tap`과 `fill`, `swipe`, `type`, `key`, `setClipboard`, `openUrl`)으로 시작할 수 있습니다. 현재 화면에서 `direct`만으로 시작하거나 열려 있는 세션을 `id`로 이어 갈 수도 있습니다.
+   - `url`과 함께 `prompt`, JavaScript `code`(`{ ref, seq? }`, `{ text | desc | res, index? }`, `{ describe }` 타깃 객체를 직접 받고 `phone.tap`과 `phone.longTap`에서만 `{ x, y }` 좌표를 지원하는 `phone.snapshot()`, `phone.screenshot()`, `phone.tap(target)`, `phone.longTap(target)`, `phone.type(target, text)`, `phone.press(key)`, `phone.back()`, `phone.home()`, `phone.scroll(direction)`, `phone.swipe(...)`, `phone.open(appOrUrl)`, `phone.wait(target)`, `phone.text(target)`, `phone.visible(target)`, `phone.count(target)`), 또는 `direct` 동작(`state`, `{ ref, seq }` 또는 0 기반 셀렉터를 쓰는 `tap`과 `fill`, `swipe`, `type`, `key`, `setClipboard`, `openUrl`)으로 시작할 수 있습니다. 현재 화면에서 `direct`만으로 시작하거나 열려 있는 세션을 `id`로 이어 갈 수도 있습니다.
    - 구형 1 기반 단독 `index` 타게팅은 절대 사용하지 마세요. `stale_ref`가 발생하면 오류에 함께 반환된 최신 화면을 읽거나 `state`를 실행한 뒤 거부된 동작만 다시 시도하세요.
    - 끝나지 않은 턴은 `lusor_interact({ id, wait_seconds: 50 })`만 호출해 폴링하고, 작업이 끝나면 `lusor_interact_stop({ id })`로 세션을 닫으세요.
 

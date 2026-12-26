@@ -102,7 +102,8 @@ function moduleOf(block) {
     const lines = block.split("\n");
     const ownImports = lines.filter((line) => line.startsWith("import "));
     const body = lines.filter((line) => !line.startsWith("import ")).join("\n");
-    const shared = IMPORTS.filter((line) => !ownImports.some((own) => own.endsWith(line.slice(line.lastIndexOf(" from ")))));
+    const isType = (line) => line.startsWith("import type ");
+    const shared = IMPORTS.filter((line) => !ownImports.some((own) => isType(own) === isType(line) && own.endsWith(line.slice(line.lastIndexOf(" from ")))));
     const own = declared(body);
     const prelude = Object.entries(STAND_INS)
         .filter(([name]) => !own.has(name) && (name === "lusor" || new RegExp(`\\b${name}\\b`).test(body)))

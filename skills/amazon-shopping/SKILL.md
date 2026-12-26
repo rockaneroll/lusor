@@ -61,16 +61,16 @@ bundle_id: com.amazon.Amazon
 - When a filter chip under the search bar matches the task exactly (for example "Under $25" or a brand), tap it. It needs no slider.
 - Otherwise tap Filters on the results page, beside the result count. A sheet opens with sections such as Prime & Delivery, Price & Deals, Customer Reviews and Brands. Scroll the sheet to reach a section.
 - Price & Deals has a two-handle price slider with the low and high prices shown above or beside it, and deal options such as All Discounts and Today's Deals.
-- Set the slider with `device_fill` and a range value such as "20 to 60". Don't drag the handles by hand.
+- Set the slider with `phone_type` and a range value such as "20 to 60". Don't drag the handles by hand.
 - Read both prices back. A slider snaps to fixed steps, so a bound can land on a rounded step instead of the task's exact number. Treat a snapped bound as an approximate range: report the range it shows and do not claim an exact match.
 - Tap the button at the bottom of the sheet ("Show N results") to apply. Check the results page now shows the price filter before reading any result.
 - If the fill fails twice, close the sheet with its X, use the nearest price chip if one fits, and report the range you could apply.
 
 ## iPhone
-- Open it with `device_openApp({app: "com.amazon.Amazon"})`.
+- Open it with `phone_open({app: "com.amazon.Amazon"})`.
 - The search bar is at the top, and the bottom bar holds Home, You, Cart and the Menu. Tap the bottom-left Home tab to return to Home and refresh the page to the top. Search, results, filters and product pages follow the steps above.
-- The resource ids and key codes above are Android only. On an iPhone, find each control by its label (Search Amazon, Add to Cart, Buy Now, Filters), and submit a search with `device_press({key: "Enter"})`.
-- There is no Back key. `device_back({})` taps the back arrow at the top left of the screen.
+- The resource ids and key codes above are Android only. On an iPhone, find each control by its label (Search Amazon, Add to Cart, Buy Now, Filters), and submit a search with `phone_press({key: "Enter"})`.
+- There is no Back key. `phone_back({})` taps the back arrow at the top left of the screen.
 
 ## Timing Guidelines
 - App cold start: 3-5s.

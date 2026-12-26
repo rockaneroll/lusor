@@ -14,7 +14,7 @@ Interact는 이미 실행한 작업을 이어서 진행할 수도 있습니다. 
     평문으로 지시를 내립니다. AI 에이전트가 이를 수행합니다.
   </Card>
   <Card title="코드 턴" icon="code" href="/ko/interact/code">
-    에이전트 모델 없이 `page` 핸들에서 스크립트를 실행합니다.
+    에이전트 모델 없이 `phone` 핸들에서 스크립트를 실행합니다.
   </Card>
   <Card title="직접 턴" icon="hand-pointer" href="/ko/interact/direct">
     모델도 스크립트도 없이 정확한 탭, 스와이프, 키 입력, 앱 실행을 보냅니다.
@@ -26,7 +26,7 @@ Interact는 이미 실행한 작업을 이어서 진행할 수도 있습니다. 
 
 ## 턴 보내기
 
-첫 턴은 주소와 함께 보내고, 이후 턴은 작업의 id와 함께 보냅니다. 턴은 `prompt`, `code` 또는 `direct`입니다. `prompt`는 평문 지시이며 AI 에이전트가 수행합니다. `code`는 에이전트 없이 실행되는 `page` 핸들 위의 스크립트입니다. `direct`는 모델도 스크립트도 없이 실행되는 정확한 휴대폰 동작 목록입니다. `direct` 턴은 주소 없이 휴대폰이 보여 주는 화면에서 작업을 시작할 수도 있습니다. [직접 턴](/ko/interact/direct)을 참고하세요.
+첫 턴은 주소와 함께 보내고, 이후 턴은 작업의 id와 함께 보냅니다. 턴은 `prompt`, `code` 또는 `direct`입니다. `prompt`는 평문 지시이며 AI 에이전트가 수행합니다. `code`는 에이전트 없이 실행되는 `phone` 핸들 위의 스크립트입니다. `direct`는 모델도 스크립트도 없이 실행되는 정확한 휴대폰 동작 목록입니다. `direct` 턴은 주소 없이 휴대폰이 보여 주는 화면에서 작업을 시작할 수도 있습니다. [직접 턴](/ko/interact/direct)을 참고하세요.
 
 주소에서 시작하려면 `POST /v1/interact`를 사용합니다. TypeScript SDK의 `interact()`는 턴을 시작하고 결과를 기다립니다.
 
@@ -154,11 +154,11 @@ npx lusor-ai interact app://tiktok --direct '{"type":"state"}' --formats video -
 
 ## 에이전트 없이 코드 실행
 
-`code` 턴은 에이전트 모델 없이 `page` 핸들에서 JavaScript를 실행합니다. [코드 턴](/ko/interact/code)에 예제와 스크립트 러너의 제한이 있습니다.
+`code` 턴은 에이전트 모델 없이 `phone` 핸들에서 JavaScript를 실행합니다. [코드 턴](/ko/interact/code)에 예제와 스크립트 러너의 제한이 있습니다.
 
-### `page` 핸들
+### `phone` 핸들
 
-스크립트가 호출할 수 있는 로케이터와 메서드는 [코드 턴](/ko/interact/code#page-핸들)에 나열되어 있습니다.
+스크립트가 호출할 수 있는 대상 형식, 동사, OS 단축 명령은 [코드 턴](/ko/interact/code#phone-핸들)에 나열되어 있습니다.
 
 ## 휴대폰 동작을 직접 실행
 
@@ -217,7 +217,7 @@ npx lusor-ai interact app://tiktok --direct '{"type":"state"}' --formats video -
 | --- | --- | --- |
 | `url` | 시작 시, `direct`를 보내지 않는 경우 | 주소에서 시작할 때 열 주소입니다. `url` 없는 `direct` 시작은 휴대폰이 보여 주는 화면에서 실행됩니다. 스킴이 있는 문자열(`app://amazon`, `https://example.com`)은 주소이며, 이후 턴에서는 대신 경로에 작업 id를 전달합니다. |
 | `prompt` | `prompt`/`code`/`direct` 중 하나 | 평문 지시이며 AI 에이전트가 수행합니다. 최대 8,192자입니다. [프롬프트 턴](/ko/interact/prompt)을 참고하세요. |
-| `code` | `prompt`/`code`/`direct` 중 하나 | 에이전트 없이 `page` 핸들에서 실행되는 스크립트입니다. 최대 20,000자입니다. [코드 턴](/ko/interact/code)을 참고하세요. |
+| `code` | `prompt`/`code`/`direct` 중 하나 | 에이전트 없이 `phone` 핸들에서 실행되는 스크립트입니다. 최대 20,000자입니다. [코드 턴](/ko/interact/code)을 참고하세요. |
 | `direct` | `prompt`/`code`/`direct` 중 하나 | 모델도 스크립트도 없이 순서대로 실행되는 하나의 휴대폰 동작 또는 1에서 100개의 목록입니다. [직접 턴](/ko/interact/direct)을 참고하세요. |
 | `formats` | 아니요 | 턴이 끝난 화면에서 읽어 `data`로 반환되는 Scrape의 형식입니다. |
 | `read` | 아니요 | 이 턴이 휴대폰 화면을 읽는 방식입니다. 기본값 `"hybrid"`는 접근성 트리를 읽고 화면 그림과 대조합니다. `"tree"`는 모델 없이 트리를 읽습니다. `"screen"`(베타)은 화면 그림만 읽습니다. 주소에서 시작할 때 `"tree"`를 쓰면 주소를 여는 것이 그림을 읽으므로 주소가 열리기 전에 실패합니다. |

@@ -29,8 +29,10 @@ class LusorInteractToolSchema(BaseModel):
     code: str | None = Field(
         default=None,
         description=(
-            "JavaScript turn code with page.snapshot(), page.getByRef(), page.getByText(), "
-            "page.getByLabel(), page.getByTestId(), and page.getByDescription(). "
+            "JavaScript turn code with phone.snapshot(), phone.tap(target), phone.longTap(target), "
+            "phone.type(target, text), phone.press(key), phone.open(appOrUrl), phone.wait(target), "
+            "phone.text(target), phone.visible(target), and phone.count(target) using target objects "
+            "({ref, seq?}, {text|desc|res, index?}, {describe}, or {x, y}). "
             "Mutually exclusive with prompt and direct."
         ),
     )
@@ -72,7 +74,7 @@ class LusorInteractTool(_LusorBaseTool):
     name: str = "lusor_interact"
     description: str = (
         "Start, continue, inspect, or stop multi-turn phone interactions via Lusor using prompts, "
-        "JavaScript page.* code, or 0-based direct actions (snapshot refs, 0-based selectors, or coordinates)."
+        "JavaScript phone.* code, or 0-based direct actions (snapshot refs, 0-based selectors, or coordinates)."
     )
     args_schema: type[BaseModel] = LusorInteractToolSchema
 

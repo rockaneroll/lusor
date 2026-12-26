@@ -10,7 +10,7 @@ bundle_id: com.coupang.Coupang
 # 쿠팡 (Coupang)
 
 ## 앱 실행 및 이동
-- Android에서는 `device_openApp({app: "com.coupang.mobile"})`, iPhone에서는 `device_openApp({app: "com.coupang.Coupang"})`로 앱을 엽니다.
+- Android에서는 `phone_open({app: "com.coupang.mobile"})`, iPhone에서는 `phone_open({app: "com.coupang.Coupang"})`로 앱을 엽니다.
 - 최초 실행 시 언어 선택 창이 뜨면 한국어를 선택합니다. 시작 배너나 이벤트 모달은 `닫기` 또는 `나중에` 버튼으로 닫습니다. 시작 이벤트 모달이 Chrome 로그인 페이지로 이동하면 로그인하지 말고 쿠팡 앱으로 돌아와 모달을 닫습니다.
 - 상단 바에 검색창(쿠팡에서 검색하세요 / Search Coupang)이 있습니다. 하단 탭에는 카테고리, 검색, 홈, 마이쿠팡, 장바구니가 표시됩니다. 위치가 아니라 라벨로 선택합니다.
 

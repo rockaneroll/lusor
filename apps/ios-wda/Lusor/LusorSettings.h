@@ -62,6 +62,9 @@ NSUInteger LusorSettingsGeneration(void);
 /// {version, values}: what `/status` and the settings route report.
 + (NSDictionary *)activeSettings;
 
+/// Resets active runtime settings back to defaults.
++ (void)reset;
+
 @end
 
 NS_ASSUME_NONNULL_END

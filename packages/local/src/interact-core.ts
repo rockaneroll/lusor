@@ -100,7 +100,7 @@ type ScreenSource = "real_tree" | "generated_tree";
 export interface ScreenProvider<E> { readonly source: ScreenSource; read(): Promise<E[]> }
 
 interface InteractOptions {
-  /** More than one element of a read matching a selector refuses it (Playwright's strict mode). False: the screen checker finds
+  /** Strict mode: refuses ambiguous matches when more than one element of a read matches a selector. False: the screen checker finds
    *  the target by its words, as for a target the read does not hold. Default false. */
   strictMultiMatch?: boolean;
 }

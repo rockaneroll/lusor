@@ -64,7 +64,7 @@ npx lusor-ai crawl app://settings --limit 3 --max-depth 1
 
 ```bash
 npx lusor-ai interact --id "$ID" --code-file ./steps.js
-printf 'const snap = await page.snapshot();\nreturn snap.elements.map((e) => e.text);\n' | npx lusor-ai interact --id "$ID" --code-file -
+printf 'const snap = await phone.snapshot();\nreturn snap.elements.map((e) => e.text);\n' | npx lusor-ai interact --id "$ID" --code-file -
 ```
 
 AI 에이전트 작업을 로컬로 실행하고 `recording.mp4`와 `steps.json`을 저장하려면, 키를 셸 기록에 붙여넣지 말고 시크릿 관리자나 추적되지 않는 `.env` 파일에서 `DEEPSEEK_API_KEY`(또는 `--model`에 선택한 제공자의 키)를 로드합니다:
@@ -72,6 +72,14 @@ AI 에이전트 작업을 로컬로 실행하고 `recording.mp4`와 `steps.json`
 ```bash
 npx lusor-ai run "Open Settings and tell me which OS version this phone runs." --record
 ```
+
+작성 중인 앱 스킬을 테스트하려면 `--skill`로 해당 폴더를 전달합니다. 기본 제공 스킬과 함께 로드되며, 같은 이름의 기본 제공 스킬을 대체합니다. 여러 스킬을 로드하려면 플래그를 반복합니다:
+
+```bash
+npx lusor-ai run "Text Anna I'm on my way" --skill ./google-messages
+```
+
+경로가 잘못되었거나, `SKILL.md`를 로드할 수 없거나, 다른 플랫폼용 스킬인 경우 실행이 시작되기 전에 종료 코드 2로 명령이 중단됩니다.
 
 휴대폰이 하나만 연결되어 있으면 `--device`를 생략합니다. 다른 휴대폰의 의도하지 않은 컨트롤에 작동하지 않도록 ref를 탭하기 전에 항상 반환된 스냅샷 요소를 검사하고, 작업이 끝나면 `--stop`으로 interact 세션을 종료합니다.
 
@@ -104,7 +112,7 @@ npx lusor-ai run "Open Settings and tell me which OS version this phone runs." -
 | 명령 | 로컬(자신의 휴대폰, 계정 없음) | `--cloud` 사용(Lusor Cloud, `LUSOR_API_KEY`) |
 | --- | --- | --- |
 | `devices` | 연결된 `adb` Android 휴대폰과 응답하는 WDA iPhone(`--wda-url`)을 나열합니다 | Lusor 워크스페이스의 휴대폰을 나열합니다 |
-| `run "<task>"` | 에이전트를 실행합니다(`--device`, `--wda-url`, `--read`, `--record`, `--watch`, `--model`, `--artifacts`) | 워크스페이스 휴대폰에서 에이전트를 실행합니다(`--device`, `--watch`) |
+| `run "<task>"` | 에이전트를 실행합니다(`--device`, `--wda-url`, `--read`, `--skill`, `--record`, `--watch`, `--model`, `--artifacts`) | 워크스페이스 휴대폰에서 에이전트를 실행합니다(`--device`, `--watch`) |
 | `scrape <app://address>` | 한 페이지를 Markdown, 스크린샷, 또는 단일 휴대폰 `--formats video`로 읽습니다(`--max-screens`, `--max-seconds`, `--prompt`, `--read`, `--record`, `--watch`, `--model`, `--artifacts`) | 한 페이지를 Markdown 또는 스크린샷으로 읽습니다(`--formats`, `--read`, `--max-screens`, `--watch`; `--formats video`와 `--record`는 거부) |
 | `crawl <app://address>` | 시작 페이지와 목록 행을 읽거나(`--limit`, `--max-depth`), `--formats video`로 최대 `--limit`개의 피드 비디오를 시청합니다(`--max-seconds`, `--prompt`, `--record`, `--watch`, `--artifacts`) | 워크스페이스 휴대폰에서 행과 탭을 크롤링합니다(`--formats`, `--read`, `--limit`, `--max-depth`, `--watch`; `--formats video`와 `--record`는 거부) |
 | `interact [<app://address>]` | 단계별 `--direct`, `--code`, `--code-file`, 또는 `--prompt`(`--id`, `--formats`, `--read`, `--max-seconds`, `--video-prompt`, `--fresh-launch`, `--stop`, 첫 턴의 `--record`, `--watch`, `--model`, `--artifacts`) | 워크스페이스 휴대폰에서 동일한 턴(`--id`, `--formats`, `--read`, `--fresh-launch`, `--stop`, `--watch`) |

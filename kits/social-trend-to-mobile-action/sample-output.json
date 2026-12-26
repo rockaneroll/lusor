@@ -1,0 +1,50 @@
+{
+  "app": "youtube",
+  "query": "espresso",
+  "videosAnalyzed": 2,
+  "discoveredVideos": [
+    {
+      "handle": "@tannercolsoncoffee",
+      "caption": "How to make good espresso ☕",
+      "likes": "1.2M",
+      "likesApprox": 1200000,
+      "comments": "8908",
+      "scenes": [
+        "Hand holding espresso puck",
+        "Coffee grinder filled with beans",
+        "Ground coffee in portafilter basket",
+        "Preparing an espresso portafilter",
+        "Espresso machine brewing into glass",
+        "Espresso pouring into glass"
+      ]
+    },
+    {
+      "handle": "@homebaristalife",
+      "caption": "One of the most satisfying parts of making ...",
+      "likes": "20K",
+      "likesApprox": 20000,
+      "comments": "40",
+      "scenes": [
+        "Filling coffee portafilter with grounds"
+      ]
+    }
+  ],
+  "selectedCreator": {
+    "handle": "@tannercolsoncoffee",
+    "selectionReason": "Highest engagement among discovered videos (1.2M likes, 8908 comments)"
+  },
+  "mobileAction": {
+    "app": "youtube",
+    "actionTaken": "inspected_profile",
+    "writeActionExecuted": false,
+    "channelName": "Tanner Colson",
+    "handle": "@tannercolsoncoffee",
+    "subscribers": "1.23M",
+    "videoCount": "328 videos",
+    "bio": "Helping you make better coffee at home ☕️",
+    "topTitles": [
+      "Satisfying Matcha ASMR - The REN Matcha Whisk",
+      "The most satisfying coffee process"
+    ]
+  }
+}

@@ -160,7 +160,7 @@ export function createSendGate(mobile: MobileSession) {
     return send ?? refusedSendRetry(refusedSendTargets, verb, params, egress.project(tree));
   };
   const SCREEN_UNREAD_TEXT = "The screen could not be read just now (the device may be reconnecting), so this call was not run. " +
-    "Read the screen again with device_snapshot before you retry it.";
+    "Read the screen again with phone_snapshot before you retry it.";
   const SCREEN_READ_FAILED_TEXT = "The screen could not be read from the screenshot just now. Read the screen again before you act on it.";
   const SEND_CHECK_MAX_WAIT_MS = 8_000;
   const sendApproved = new Set<string>();

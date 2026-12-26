@@ -181,7 +181,7 @@ try {
 
   const codeTurn = await lusor.interact(initialTurn.id, {
     code: [
-      "const snap = await page.snapshot();",
+      "const snap = await phone.snapshot();",
       "return JSON.stringify({ seq: snap.seq, elementCount: snap.elements.length });",
     ].join(" "),
   });

@@ -10,7 +10,7 @@ bundle_id: com.iwilab.KakaoTalk
 # KakaoTalk (카카오톡)
 
 ## Opening and moving around
-- Open the app with `device_openApp({app: "com.kakao.talk"})` on Android or `device_openApp({app: "com.iwilab.KakaoTalk"})` on iPhone.
+- Open the app with `phone_open({app: "com.kakao.talk"})` on Android or `phone_open({app: "com.iwilab.KakaoTalk"})` on iPhone.
 - First run shows a device setup choice ("Set as Main Device") before the "Welcome to KakaoTalk" login screen. On setup, login, or phone verification screens, stop and hand off sign-in to the user. Never enter a phone number, password, or SMS code.
 - Once signed in, bottom tabs are 친구 (Friends), 채팅 (Chats), 오픈채팅 (Open Chat), 쇼핑 (Shopping), and 더보기 (More). Pick tabs by label.
 

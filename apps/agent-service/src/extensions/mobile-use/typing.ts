@@ -483,12 +483,17 @@ export function normalizeFieldText(text: string): string {
 }
 
 export type ClearedFieldStatus = "empty" | "placeholder" | "not_empty";
+export type ClearedPlaceholderEdge = "prefix" | "suffix" | "either";
 
 export interface ClassifyClearedFieldOptions {
   afterField: IndexedElement;
   first: TypeMismatch;
   typed: string;
   preTypeField?: IndexedElement;
+}
+
+function normalizeFoldedFieldText(text: string): string {
+  return normalizeFieldText(foldTypographicPunctuation(text));
 }
 
 function isSecretField(e: IndexedElement): boolean {
@@ -500,8 +505,8 @@ function isSecretField(e: IndexedElement): boolean {
 }
 
 function isHintOnly(display: string, hint: string | undefined): boolean {
-  const h = hint === undefined ? "" : normalizeFieldText(hint);
-  return h.length > 0 && normalizeFieldText(display) === h;
+  const h = hint === undefined ? "" : normalizeFoldedFieldText(hint);
+  return h.length > 0 && normalizeFoldedFieldText(display) === h;
 }
 
 function withoutHint(display: string, hint: string | undefined): string | undefined {
@@ -524,21 +529,86 @@ function withoutHint(display: string, hint: string | undefined): string | undefi
   return undefined;
 }
 
-function strippedTypedMatches(beforeNorm: string, typedNorm: string, afterNorm: string): boolean {
-  if (typedNorm.length === 0) return false;
-  if (beforeNorm.endsWith(typedNorm) && normalizeFieldText(beforeNorm.slice(0, -typedNorm.length)) === afterNorm) {
-    return true;
+function matchesStrippedTypedPrefix(beforeNorm: string, typedNorm: string, afterNorm: string): boolean {
+  return typedNorm.length > 0
+    && beforeNorm.endsWith(typedNorm)
+    && normalizeFieldText(beforeNorm.slice(0, -typedNorm.length)) === afterNorm;
+}
+
+function matchesStrippedTypedSuffix(beforeNorm: string, typedNorm: string, afterNorm: string): boolean {
+  return typedNorm.length > 0
+    && beforeNorm.startsWith(typedNorm)
+    && normalizeFieldText(beforeNorm.slice(typedNorm.length)) === afterNorm;
+}
+
+function inferClearedPlaceholderEdge(
+  beforeRaw: string,
+  placeholderRaw: string,
+  typed: string,
+  preTypeRaw?: string,
+): ClearedPlaceholderEdge {
+  const beforeNorm = normalizeFoldedFieldText(beforeRaw);
+  const phNorm = normalizeFoldedFieldText(placeholderRaw);
+  if (phNorm.length === 0) return "either";
+
+  const typedNorm = normalizeFoldedFieldText(typed);
+  const prefixTyped = matchesStrippedTypedPrefix(beforeNorm, typedNorm, phNorm);
+  const suffixTyped = matchesStrippedTypedSuffix(beforeNorm, typedNorm, phNorm);
+  if (prefixTyped !== suffixTyped) return prefixTyped ? "prefix" : "suffix";
+
+  if (prefixTyped && suffixTyped && preTypeRaw !== undefined) {
+    const preNorm = normalizeFoldedFieldText(preTypeRaw);
+    if (preNorm !== phNorm) {
+      const preStarts = preNorm.startsWith(phNorm);
+      const preEnds = preNorm.endsWith(phNorm);
+      if (preStarts !== preEnds) return preStarts ? "prefix" : "suffix";
+    }
   }
-  if (beforeNorm.startsWith(typedNorm) && normalizeFieldText(beforeNorm.slice(typedNorm.length)) === afterNorm) {
-    return true;
+
+  const starts = beforeNorm.startsWith(phNorm);
+  const ends = beforeNorm.endsWith(phNorm);
+  if (starts !== ends) return starts ? "prefix" : "suffix";
+  return "either";
+}
+
+export function matchesWithClearedPlaceholder(
+  afterText: string,
+  placeholder: string,
+  typed: string,
+  edge: ClearedPlaceholderEdge,
+): boolean {
+  const afterNorm = normalizeFoldedFieldText(afterText);
+  const placeholderNorm = normalizeFoldedFieldText(placeholder);
+  const typedNorm = normalizeFoldedFieldText(typed);
+  if (placeholderNorm.length === 0 || typedNorm.length === 0 || afterNorm.length <= placeholderNorm.length) {
+    return false;
   }
+
+  if ((edge === "prefix" || edge === "either") && afterNorm.startsWith(placeholderNorm)) {
+    const gluedRest = normalizeFieldText(afterNorm.slice(placeholderNorm.length));
+    if (gluedRest.length > 0 && typedDisplayMatches(gluedRest, typed, false)) return true;
+    if (LEADING_HINT_SEPARATOR.test(gluedRest)) {
+      const sepRest = normalizeFieldText(gluedRest.replace(LEADING_HINT_SEPARATOR, ""));
+      if (sepRest.length > 0 && typedDisplayMatches(sepRest, typed, false)) return true;
+    }
+  }
+
+  if ((edge === "suffix" || edge === "either") && afterNorm.endsWith(placeholderNorm)) {
+    const gluedRest = normalizeFieldText(afterNorm.slice(0, -placeholderNorm.length));
+    if (gluedRest.length > 0 && typedDisplayMatches(gluedRest, typed, false)) return true;
+    if (TRAILING_HINT_SEPARATOR.test(gluedRest)) {
+      const sepRest = normalizeFieldText(gluedRest.replace(TRAILING_HINT_SEPARATOR, ""));
+      if (sepRest.length > 0 && typedDisplayMatches(sepRest, typed, false)) return true;
+    }
+  }
+
   return false;
 }
 
 export function classifyClearedField(opts: ClassifyClearedFieldOptions): ClearedFieldStatus {
   const { afterField, first, typed, preTypeField } = opts;
   const afterRaw = afterField.field_text ?? afterField.text;
-  const afterNorm = normalizeFieldText(afterRaw);
+  const afterNorm = normalizeFoldedFieldText(afterRaw);
   if (afterNorm === "") return "empty";
 
   const secret = isSecretField(afterField)
@@ -546,19 +616,44 @@ export function classifyClearedField(opts: ClassifyClearedFieldOptions): Cleared
     || (preTypeField !== undefined && isSecretField(preTypeField));
   if (secret) return "not_empty";
 
-  if (isHintOnly(afterRaw, afterField.hint)) return "placeholder";
+  if (
+    isHintOnly(afterRaw, afterField.hint)
+    || isHintOnly(afterRaw, preTypeField?.hint)
+    || isHintOnly(afterRaw, first.field?.hint)
+  ) {
+    return "placeholder";
+  }
 
-  const beforeNorm = normalizeFieldText(first.field?.field_text ?? first.actual);
+  const beforeNorm = normalizeFoldedFieldText(first.field?.field_text ?? first.actual);
   if (afterNorm === beforeNorm) return "not_empty";
 
-  const preNorm = preTypeField ? normalizeFieldText(preTypeField.field_text ?? preTypeField.text) : "";
-  if (preNorm.length === 0 || afterNorm !== preNorm) return "not_empty";
+  const preNorm = preTypeField ? normalizeFoldedFieldText(preTypeField.field_text ?? preTypeField.text) : "";
+  if (preNorm.length === 0) return "not_empty";
 
-  const typedNorm = normalizeFieldText(typed);
+  const typedNorm = normalizeFoldedFieldText(typed);
+  const strippedPrefix = matchesStrippedTypedPrefix(beforeNorm, typedNorm, afterNorm);
+  const strippedSuffix = matchesStrippedTypedSuffix(beforeNorm, typedNorm, afterNorm);
+
+  if (afterNorm === preNorm) {
+    if (
+      strippedPrefix
+      || strippedSuffix
+      || beforeNorm.startsWith(afterNorm)
+      || beforeNorm.endsWith(afterNorm)
+    ) {
+      return "placeholder";
+    }
+    return "not_empty";
+  }
+
   if (
-    strippedTypedMatches(beforeNorm, typedNorm, afterNorm)
-    || beforeNorm.startsWith(afterNorm)
-    || beforeNorm.endsWith(afterNorm)
+    afterNorm.length < preNorm.length
+    && afterNorm.length >= 2
+    && /\p{L}/u.test(afterNorm)
+    && (
+      (strippedPrefix && preNorm.startsWith(afterNorm))
+      || (strippedSuffix && preNorm.endsWith(afterNorm))
+    )
   ) {
     return "placeholder";
   }
@@ -699,7 +794,7 @@ export function createTyping(mobile: MobileSession) {
   function coveredMessage(verb: string, element: IndexedElement, by: string): string {
     const label = element.text ? `"${element.text}"` : "the target element";
     return `${verb}: ${label} is covered by ${by}, so no part of it can be tapped (nothing was tapped). ` +
-      "Scroll it into view or dismiss what covers it, then call device_snapshot.";
+      "Scroll it into view or dismiss what covers it, then call phone_snapshot.";
   }
 
   function indexedElementOrError(index: number): { element: IndexedElement } | { error: string; maxIndex: number } {
@@ -713,8 +808,8 @@ export function createTyping(mobile: MobileSession) {
     if (!element) {
       return {
         error: maxIndex > 0
-          ? `Invalid element index ${index}. Call device_snapshot and target the element by its snapshot ref.`
-          : "No interactive elements cached. Call device_snapshot first and target the element by its snapshot ref.",
+          ? `Invalid element index ${index}. Call phone_snapshot and target the element by its snapshot ref.`
+          : "No interactive elements cached. Call phone_snapshot first and target the element by its snapshot ref.",
         maxIndex,
       };
     }
@@ -859,6 +954,12 @@ export function createTyping(mobile: MobileSession) {
     }
   }
 
+  type ClearForRetypeResult =
+    | { kind: "empty" }
+    | { kind: "unread" }
+    | { kind: "placeholder"; placeholder: string; edge: ClearedPlaceholderEdge }
+    | { kind: "aborted"; mismatch: TypeMismatch; error: string; clear: "failed" | "not_empty" };
+
   let stealthTypeUnsupported = false;
 
   async function retypeAndReadBack(
@@ -869,11 +970,11 @@ export function createTyping(mobile: MobileSession) {
     if (first.gone) return first;
     const target = first.field ? textTargetParams(first.field) : {};
     const cleared = await clearForRetype(first, text, target, signal, options, preTypeField);
-    if (typeof cleared !== "string") {
+    if (cleared.kind === "aborted") {
       logTypeRetry("android", first, cleared.mismatch, cleared.error, { clear: cleared.clear });
       return { ...cleared.mismatch, moved: first.moved, untargeted: first.untargeted };
     }
-    const baseParams = { text, clear: cleared !== "empty", ...target };
+    const baseParams = { text, clear: cleared.kind !== "empty", ...target };
     const paced = !stealthTypeUnsupported && !config.stealth_input && text.length > 0 && text.length <= MAX_STEALTH_TEXT_CHARS;
     let usedPaced = paced;
     let r = await dispatchTypedVerb("type", paced ? { ...baseParams, stealth: true } : baseParams, signal, options);
@@ -882,8 +983,26 @@ export function createTyping(mobile: MobileSession) {
       usedPaced = false;
       r = await dispatchTypedVerb("type", baseParams, signal, options);
     }
-    const after = r.ok ? await typedFieldMismatch(first.field, text, signal, false, undefined, read) : first;
-    logTypeRetry("android", first, after, r.ok ? undefined : r.error_message, { clear: cleared, ...(usedPaced ? { paced: true } : {}) });
+    let after = r.ok ? await typedFieldMismatch(first.field, text, signal, false, undefined, read) : first;
+    if (
+      r.ok
+      && after !== null
+      && !after.gone
+      && !after.moved
+      && after.field !== undefined
+      && !isSecretField(after.field)
+      && cleared.kind === "placeholder"
+      && cleared.placeholder.length > 0
+      && matchesWithClearedPlaceholder(
+        after.field.field_text ?? after.actual,
+        cleared.placeholder,
+        text,
+        cleared.edge,
+      )
+    ) {
+      after = null;
+    }
+    logTypeRetry("android", first, after, r.ok ? undefined : r.error_message, { clear: cleared.kind, ...(usedPaced ? { paced: true } : {}) });
     return after === null ? null : { ...after, moved: first.moved, untargeted: first.untargeted };
   }
 
@@ -894,25 +1013,39 @@ export function createTyping(mobile: MobileSession) {
     signal: AbortSignal | undefined,
     options: { skipPostDelay?: boolean },
     preTypeField?: IndexedElement,
-  ): Promise<"empty" | "placeholder" | "unread" | { mismatch: TypeMismatch; error: string; clear: string }> {
+  ): Promise<ClearForRetypeResult> {
     const c = await dispatchTypedVerb("clear", target, signal, { ...options, skipPostDelay: true });
-    if (!c.ok) return { mismatch: first, error: c.error_message, clear: "failed" };
+    if (!c.ok) return { kind: "aborted", mismatch: first, error: c.error_message, clear: "failed" };
     let field: IndexedElement | undefined;
     try {
       const cap = await maybeCapture(true, signal, undefined, false, false);
-      if (cap === null || "error" in cap) return "unread";
+      if (cap === null || "error" in cap) return { kind: "unread" };
       field = first.field ? typedFieldNow(mobile.lastInteractiveElements, first.field) : inputField(mobile.lastInteractiveElements);
     } catch {
-      return "unread";
+      return { kind: "unread" };
     }
-    if (!field) return "unread";
+    if (!field) return { kind: "unread" };
     const status = classifyClearedField({ afterField: field, first, typed, preTypeField });
     switch (status) {
       case "empty":
-      case "placeholder":
-        return status;
+        return { kind: "empty" };
+      case "placeholder": {
+        const placeholder = normalizeFieldText(field.field_text ?? field.text);
+        const edge = inferClearedPlaceholderEdge(
+          first.field?.field_text ?? first.actual,
+          placeholder,
+          typed,
+          preTypeField ? (preTypeField.field_text ?? preTypeField.text) : undefined,
+        );
+        return { kind: "placeholder", placeholder, edge };
+      }
       case "not_empty":
-        return { mismatch: { ...first, actual: field.text, field, uncleared: true }, error: "the field still reads text after clear", clear: "not_empty" };
+        return {
+          kind: "aborted",
+          mismatch: { ...first, actual: field.text, field, uncleared: true },
+          error: "the field still reads text after clear",
+          clear: "not_empty",
+        };
       default: {
         const _exhaustive: never = status;
         return _exhaustive;
@@ -969,10 +1102,10 @@ export function createTyping(mobile: MobileSession) {
         landed: false, mismatch: mismatch ?? undefined,
         error: `type: the device timed out (${r.error_message}) and the field reads ${JSON.stringify(egress.scrub(actual).slice(0, 200))}, ` +
           (unchanged ? "unchanged: the text was not typed. " : "not the expected result: it was typed only in part. ") +
-          "Do not retype the whole value blindly; read the field with device_snapshot and type only what is missing.",
+          "Do not retype the whole value blindly; read the field with phone_snapshot and type only what is missing.",
       };
     }
-    return { landed: false, error: `type: the device timed out and the field could not be read back, so whether the text landed is unconfirmed: ${r.error_message}. Call device_snapshot to read the field before retyping.` };
+    return { landed: false, error: `type: the device timed out and the field could not be read back, so whether the text landed is unconfirmed: ${r.error_message}. Call phone_snapshot to read the field before retyping.` };
   }
 
   const recentInboxTexts: string[] = [];
@@ -1108,23 +1241,23 @@ export function createTyping(mobile: MobileSession) {
     const value = JSON.stringify(egress.scrub(actual).slice(0, 200));
     if (uncleared) {
       return `type: the text did not land, and the field still reads ${value} after it was cleared for a retry, ` +
-        "so it was not retyped (typing would add to that text). Do not proceed on that value: call device_snapshot, " +
+        "so it was not retyped (typing would add to that text). Do not proceed on that value: call phone_snapshot, " +
         "then clear the field and fill it again.";
     }
     if (gone) {
       return "type: the field you typed into is gone after typing and no text field on screen shows the text you passed " +
         `(the screen may have changed${actual ? `; the input field there reads ${value}` : ""}). ` +
-        "Do not proceed on it (do not press Enter): call device_snapshot, find the field again and fill it by its ref.";
+        "Do not proceed on it (do not press Enter): call phone_snapshot, find the field again and fill it by its ref.";
     }
     if (untargeted) {
       return `type: the input field that has focus reads ${value} after typing, not the text you passed. ` +
-        "Do not proceed on that value (do not press Enter): call device_snapshot, then fill the field by its ref.";
+        "Do not proceed on that value (do not press Enter): call phone_snapshot, then fill the field by its ref.";
     }
     return moved
       ? `type: the field you typed into is gone after typing, and the input field that now has focus reads ${value}, not the text you passed. ` +
-        "Do not proceed on that value (do not press Enter): call device_snapshot, then fill the field that is there now by its ref."
+        "Do not proceed on that value (do not press Enter): call phone_snapshot, then fill the field that is there now by its ref."
       : `type: the field reads ${value} after typing, not the text you passed. ` +
-        "Do not proceed on that value: call device_snapshot, then clear the field and fill it again.";
+        "Do not proceed on that value: call phone_snapshot, then clear the field and fill it again.";
   }
 
   return {

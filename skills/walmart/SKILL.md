@@ -10,7 +10,7 @@ bundle_id: com.walmart.electronics
 # Walmart
 
 ## Opening and moving around
-- Open it with `device_openApp({app: "com.walmart.android"})` on Android or `device_openApp({app: "com.walmart.electronics"})` on iPhone.
+- Open it with `phone_open({app: "com.walmart.android"})` on Android or `phone_open({app: "com.walmart.electronics"})` on iPhone.
 - The app works as a guest. A "Sign In" link at the top left and an empty cart mean no one is signed in.
 - The bottom bar holds Shop, My Items, Sparky, Services and Account. Pick tabs by label, not position. Sparky is Walmart's chat assistant. Don't use it unless the task asks.
 

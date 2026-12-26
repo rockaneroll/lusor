@@ -14,7 +14,7 @@ Use interact when reaching the right screen takes steps, such as a search, a tap
     Give an instruction in plain words. An AI agent carries it out.
   </Card>
   <Card title="Code turns" icon="code" href="/interact/code">
-    Run a script on the `page` handle, with no agent model.
+    Run a script on the `phone` handle, with no agent model.
   </Card>
   <Card title="Direct turns" icon="hand-pointer" href="/interact/direct">
     Send exact taps, swipes, keys and app launches, with no model and no script.
@@ -26,7 +26,7 @@ Use interact when reaching the right screen takes steps, such as a search, a tap
 
 ## Send a turn
 
-Send the first turn with an address, and later turns with the task's id. A turn is a `prompt`, `code` or `direct`. A `prompt` is an instruction in plain words, carried out by an AI agent. `code` is a script on the `page` handle, run without an agent. `direct` is a list of exact phone actions, run with no model and no script. A `direct` turn can also start a task with no address, on the screen the phone shows. See [Direct turns](/interact/direct).
+Send the first turn with an address, and later turns with the task's id. A turn is a `prompt`, `code` or `direct`. A `prompt` is an instruction in plain words, carried out by an AI agent. `code` is a script on the `phone` handle, run without an agent. `direct` is a list of exact phone actions, run with no model and no script. A `direct` turn can also start a task with no address, on the screen the phone shows. See [Direct turns](/interact/direct).
 
 Start from an address with `POST /v1/interact`. The TypeScript SDK's `interact()` starts the turn and waits for its result:
 
@@ -154,11 +154,11 @@ npx lusor-ai interact app://tiktok --direct '{"type":"state"}' --formats video -
 
 ## Run code without an agent
 
-A `code` turn runs JavaScript on the `page` handle, with no agent model. [Code turns](/interact/code) has examples and the limits of the script runner.
+A `code` turn runs JavaScript on the `phone` handle, with no agent model. [Code turns](/interact/code) has examples and the limits of the script runner.
 
-### The `page` handle
+### The `phone` handle
 
-The locators and methods a script can call are listed in [Code turns](/interact/code#the-page-handle).
+The target forms, verbs, and OS shortcuts a script can call are listed in [Code turns](/interact/code#the-phone-handle).
 
 ## Run phone actions directly
 
@@ -217,7 +217,7 @@ Opening the address on a start from an address costs nothing; only the turn and 
 | --- | --- | --- |
 | `url` | On a start, unless it sends `direct` | The address to open, on a start from an address. A `direct` start without `url` runs on the screen the phone shows. A string with a scheme (`app://amazon`, `https://example.com`) is an address; on a later turn pass the task id in the path instead. |
 | `prompt` | One of `prompt`/`code`/`direct` | The instruction in plain words, carried out by an AI agent. Up to 8,192 characters. See [Prompt turns](/interact/prompt). |
-| `code` | One of `prompt`/`code`/`direct` | A script run on the `page` handle, without an agent. Up to 20,000 characters. See [Code turns](/interact/code). |
+| `code` | One of `prompt`/`code`/`direct` | A script run on the `phone` handle, without an agent. Up to 20,000 characters. See [Code turns](/interact/code). |
 | `direct` | One of `prompt`/`code`/`direct` | One phone action, or a list of 1 to 100, run in order with no model and no script. See [Direct turns](/interact/direct). |
 | `formats` | No | Scrape's formats, read off the screen the turn ends on and returned as `data`. |
 | `read` | No | How this turn reads the phone's screen. `"hybrid"`, the default, reads the accessibility tree and checks it against the screen picture. `"tree"` reads the tree with no model. `"screen"` (beta) reads the screen picture alone. A start from an address with `"tree"` fails before the address opens, because opening an address reads its picture. |

@@ -1,6 +1,9 @@
 # Lusor Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-25
 
-- Add the Control Phone command to start phone tasks on connected Lusor phones, capture inline phone screenshots, and browse recent workspace tasks.
-- Stream live task plans, numbered steps, formatted Markdown results, latest replay frames, watch-only live view links, and confirmed replays in Lusor.
+### Added
+
+- Control Phone command to start phone tasks on connected Lusor phones, capture inline phone screenshots, and browse recent workspace tasks.
+- Live task plans, numbered steps, scannable result cards, latest replay frames, Copy Output (`Command+Shift+C`), Repeat Task on This Phone, New Task on This Phone, watch-only live view links, and confirmed replays in Lusor.
+- Native `@lusor` Raycast AI Chat tools for listing phones, capturing phone screenshots and screen text with a Lusor session link, running a task after confirmation, and checking task status and results.

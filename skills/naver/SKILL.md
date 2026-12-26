@@ -10,7 +10,7 @@ bundle_id: com.nhncorp.NaverSearch
 # Naver (네이버)
 
 ## Opening and moving around
-- Open the app with `device_openApp({app: "com.nhn.android.search"})` on Android or `device_openApp({app: "com.nhncorp.NaverSearch"})` on iPhone.
+- Open the app with `phone_open({app: "com.nhn.android.search"})` on Android or `phone_open({app: "com.nhncorp.NaverSearch"})` on iPhone.
 - The home screen displays the green Naver search bar (검색어를 입력해주세요 / Enter search query) at the top, followed by shortcut icons and feed tabs such as 홈 (Home), 쇼핑 (Shopping), 클립 (Clip), and 콘텐츠 (Content). Pick controls by label, not position.
 - Dismiss startup banners or update prompts with 닫기 (Close) or 나중에 (Later).
 

@@ -10,7 +10,7 @@ bundle_id: com.instacart.client
 # Instacart
 
 ## 앱 실행
-- `device_openApp({app: "com.instacart.client"})`로 앱을 엽니다. Android와 iPhone의 앱 ID가 동일합니다.
+- `phone_open({app: "com.instacart.client"})`로 앱을 엽니다. Android와 iPhone의 앱 ID가 동일합니다.
 - 앱이 열리면 개인/비즈니스 계정 전환 스위치와 회원가입·로그인 버튼이 있는 환영 화면이 나타납니다.
 
 ## 로그인 장벽

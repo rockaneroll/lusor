@@ -1379,7 +1379,7 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = EE158AA01CBD452B00A3E3F0 /* Build configuration list for PBXNativeTarget "WebDriverAgentLib" */;
 			buildPhases = (
-				A10950000000000000000002 /* Build Rust broadcast pipeline */,
+				A10950000000000000000002 /* Build Rust iOS runner */,
 				EE158A941CBD452B00A3E3F0 /* Sources */,
 				EE158A951CBD452B00A3E3F0 /* Frameworks */,
 				EE158A961CBD452B00A3E3F0 /* Headers */,
@@ -1419,7 +1419,7 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = FBCAFE000000000000005003 /* Build configuration list for PBXNativeTarget "WebDriverAgentBroadcast" */;
 			buildPhases = (
-				A10950000000000000000001 /* Build Rust broadcast pipeline */,
+				A10950000000000000000001 /* Build Rust iOS runner */,
 				FBCAFE000000000000005006 /* Sources */,
 				FBCAFE000000000000005007 /* Frameworks */,
 				FBCAFE000000000000005008 /* Resources */,
@@ -1527,65 +1527,45 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
-		A10950000000000000000001 /* Build Rust broadcast pipeline */ = {
+		A10950000000000000000001 /* Build Rust iOS runner */ = {
 			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
 			buildActionMask = 2147483647;
 			files = (
 			);
 			inputFileListPaths = (
 			);
 			inputPaths = (
-				"$(SRCROOT)/Scripts/build-broadcast-pipeline.sh",
-				"$(SRCROOT)/LusorBroadcastPipeline/Cargo.toml",
-				"$(SRCROOT)/LusorBroadcastPipeline/src/apple.rs",
-				"$(SRCROOT)/LusorBroadcastPipeline/src/audio.rs",
-				"$(SRCROOT)/LusorBroadcastPipeline/src/frame_probe.rs",
-				"$(SRCROOT)/LusorBroadcastPipeline/src/framing.rs",
-				"$(SRCROOT)/LusorBroadcastPipeline/src/lib.rs",
-				"$(SRCROOT)/LusorBroadcastPipeline/src/secret_hold.rs",
-				"$(SRCROOT)/LusorBroadcastPipeline/src/sps.rs",
-				"$(SRCROOT)/LusorBroadcastPipeline/src/transport.rs",
-				"$(SRCROOT)/LusorBroadcastPipeline/src/video.rs",
 			);
-			name = "Build Rust broadcast pipeline";
+			name = "Build Rust iOS runner";
 			outputFileListPaths = (
 			);
 			outputPaths = (
-				"$(DERIVED_FILE_DIR)/liblusor_broadcast_pipeline.a",
+				"$(DERIVED_FILE_DIR)/liblusor_ios_runner.a",
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/bash;
-			shellScript = "\"$SRCROOT/Scripts/build-broadcast-pipeline.sh\"\n";
+			shellScript = "\"$SRCROOT/Scripts/build-ios-runner-lib.sh\"\n";
 		};
-		A10950000000000000000002 /* Build Rust broadcast pipeline */ = {
+		A10950000000000000000002 /* Build Rust iOS runner */ = {
 			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
 			buildActionMask = 2147483647;
 			files = (
 			);
 			inputFileListPaths = (
 			);
 			inputPaths = (
-				"$(SRCROOT)/Scripts/build-broadcast-pipeline.sh",
-				"$(SRCROOT)/LusorBroadcastPipeline/Cargo.toml",
-				"$(SRCROOT)/LusorBroadcastPipeline/src/apple.rs",
-				"$(SRCROOT)/LusorBroadcastPipeline/src/audio.rs",
-				"$(SRCROOT)/LusorBroadcastPipeline/src/frame_probe.rs",
-				"$(SRCROOT)/LusorBroadcastPipeline/src/framing.rs",
-				"$(SRCROOT)/LusorBroadcastPipeline/src/lib.rs",
-				"$(SRCROOT)/LusorBroadcastPipeline/src/secret_hold.rs",
-				"$(SRCROOT)/LusorBroadcastPipeline/src/sps.rs",
-				"$(SRCROOT)/LusorBroadcastPipeline/src/transport.rs",
-				"$(SRCROOT)/LusorBroadcastPipeline/src/video.rs",
 			);
-			name = "Build Rust broadcast pipeline";
+			name = "Build Rust iOS runner";
 			outputFileListPaths = (
 			);
 			outputPaths = (
-				"$(DERIVED_FILE_DIR)/liblusor_broadcast_pipeline.a",
+				"$(DERIVED_FILE_DIR)/liblusor_ios_runner.a",
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/bash;
-			shellScript = "\"$SRCROOT/Scripts/build-broadcast-pipeline.sh\"\n";
+			shellScript = "\"$SRCROOT/Scripts/build-ios-runner-lib.sh\"\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
@@ -1866,8 +1846,7 @@
 				);
 				GCC_TREAT_WARNINGS_AS_ERRORS = NO;
 				HEADER_SEARCH_PATHS = (
-					"\"$(SRCROOT)/../shared-adb-lib/include\"",
-					"$(SRCROOT)/LusorBroadcastPipeline/include",
+					"\"$(SRCROOT)/../../crates/lusor-ios-runner/include\"",
 				);
 				INFOPLIST_FILE = WebDriverAgentLib/Info.plist;
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
@@ -1880,18 +1859,10 @@
 					/System/Developer/Library/PrivateFrameworks,
 					/System/Developer/Library/Frameworks,
 				);
-				"LIBRARY_SEARCH_PATHS[sdk=iphoneos*]" = (
-					"\"$(SRCROOT)/Lusor/Vendor/shared-adb-lib/device\"",
-					"$(DERIVED_FILE_DIR)",
-				);
-				"LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]" = (
-					"\"$(SRCROOT)/Lusor/Vendor/shared-adb-lib/simulator\"",
-					"$(DERIVED_FILE_DIR)",
-				);
+				LIBRARY_SEARCH_PATHS = "$(DERIVED_FILE_DIR)";
 				OTHER_LDFLAGS = (
 					"$(inherited)",
-					"-lshared_adb_lib",
-					"-llusor_broadcast_pipeline",
+					"-llusor_ios_runner",
 					"-framework",
 					AudioToolbox,
 					"-framework",
@@ -1958,8 +1929,7 @@
 				);
 				GCC_TREAT_WARNINGS_AS_ERRORS = NO;
 				HEADER_SEARCH_PATHS = (
-					"\"$(SRCROOT)/../shared-adb-lib/include\"",
-					"$(SRCROOT)/LusorBroadcastPipeline/include",
+					"\"$(SRCROOT)/../../crates/lusor-ios-runner/include\"",
 				);
 				INFOPLIST_FILE = WebDriverAgentLib/Info.plist;
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
@@ -1972,19 +1942,11 @@
 					/System/Developer/Library/PrivateFrameworks,
 					/System/Developer/Library/Frameworks,
 				);
-				"LIBRARY_SEARCH_PATHS[sdk=iphoneos*]" = (
-					"\"$(SRCROOT)/Lusor/Vendor/shared-adb-lib/device\"",
-					"$(DERIVED_FILE_DIR)",
-				);
-				"LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]" = (
-					"\"$(SRCROOT)/Lusor/Vendor/shared-adb-lib/simulator\"",
-					"$(DERIVED_FILE_DIR)",
-				);
+				LIBRARY_SEARCH_PATHS = "$(DERIVED_FILE_DIR)";
 				ONLY_ACTIVE_ARCH = YES;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
-					"-lshared_adb_lib",
-					"-llusor_broadcast_pipeline",
+					"-llusor_ios_runner",
 					"-framework",
 					AudioToolbox,
 					"-framework",
@@ -2051,12 +2013,9 @@
 					/System/Developer/Library/PrivateFrameworks,
 					/System/Developer/Library/Frameworks,
 				);
-				"LIBRARY_SEARCH_PATHS[sdk=iphoneos*]" = "\"$(SRCROOT)/Lusor/Vendor/shared-adb-lib/device\"";
-				"LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]" = "\"$(SRCROOT)/Lusor/Vendor/shared-adb-lib/simulator\"";
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-all_load",
-					"-lshared_adb_lib",
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = ai.lusor.driver.UITests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -2107,13 +2066,10 @@
 					/System/Developer/Library/PrivateFrameworks,
 					/System/Developer/Library/Frameworks,
 				);
-				"LIBRARY_SEARCH_PATHS[sdk=iphoneos*]" = "\"$(SRCROOT)/Lusor/Vendor/shared-adb-lib/device\"";
-				"LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]" = "\"$(SRCROOT)/Lusor/Vendor/shared-adb-lib/simulator\"";
 				ONLY_ACTIVE_ARCH = YES;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-all_load",
-					"-lshared_adb_lib",
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = ai.lusor.driver.UITests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -2154,12 +2110,12 @@
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GCC_TREAT_WARNINGS_AS_ERRORS = NO;
-				HEADER_SEARCH_PATHS = "$(SRCROOT)/LusorBroadcastPipeline/include";
+				HEADER_SEARCH_PATHS = "\"$(SRCROOT)/../../crates/lusor-ios-runner/include\"";
 				INFOPLIST_FILE = WebDriverAgentBroadcast/Info.plist;
 				LIBRARY_SEARCH_PATHS = "$(DERIVED_FILE_DIR)";
 				OTHER_LDFLAGS = (
 					"$(inherited)",
-					"-llusor_broadcast_pipeline",
+					"-llusor_ios_runner",
 					"-framework",
 					AudioToolbox,
 					"-framework",
@@ -2186,13 +2142,13 @@
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GCC_TREAT_WARNINGS_AS_ERRORS = NO;
-				HEADER_SEARCH_PATHS = "$(SRCROOT)/LusorBroadcastPipeline/include";
+				HEADER_SEARCH_PATHS = "\"$(SRCROOT)/../../crates/lusor-ios-runner/include\"";
 				INFOPLIST_FILE = WebDriverAgentBroadcast/Info.plist;
 				LIBRARY_SEARCH_PATHS = "$(DERIVED_FILE_DIR)";
 				ONLY_ACTIVE_ARCH = YES;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
-					"-llusor_broadcast_pipeline",
+					"-llusor_ios_runner",
 					"-framework",
 					AudioToolbox,
 					"-framework",

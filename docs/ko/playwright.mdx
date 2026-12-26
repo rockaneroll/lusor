@@ -1,16 +1,15 @@
 ---
-title: "실제 휴대폰에서 Playwright 사용"
+title: "Android Chrome에서 Playwright 사용"
 sidebarTitle: "Playwright"
-description: "실제 Android 휴대폰의 Chrome에 CDP로 Playwright를 실행하고, 네이티브 iOS 및 Android 앱에서 Playwright 스타일 로케이터를 사용합니다."
+description: "Chrome DevTools Protocol(CDP)을 통해 실제 Android 휴대폰의 Chrome에 Playwright 또는 Puppeteer를 연결합니다."
 ---
 
-Lusor는 Playwright와 두 가지 방식으로 연결됩니다. Chrome DevTools Protocol(CDP)을 통해 실제 Android 휴대폰의 Chrome에 Playwright 자체를 실행하거나, Playwright 스타일 로케이터를 사용하는 `page` 핸들로 네이티브 iPhone 및 Android 앱을 스크립팅합니다.
+Chrome DevTools Protocol(CDP)을 통해 실제 Android 휴대폰의 Chrome에 Playwright 또는 Puppeteer를 연결합니다. 스크립트는 휴대폰 자체의 Chrome 프로필, 쿠키, 로그인 상태, 열린 탭을 그대로 사용합니다.
 
-| 용도 | 실행 위치 | 제어 대상 |
+| 클라이언트 | 실행 위치 | 제어 대상 |
 | --- | --- | --- |
 | CDP를 통한 Playwright | Android 휴대폰의 Chrome | 휴대폰 자체의 Chrome 프로필, 쿠키, 로그인, 탭 |
 | CDP를 통한 Puppeteer | Android 휴대폰의 Chrome | 동일한 Chrome DevTools 엔드포인트 |
-| Playwright 스타일 코드 턴 | 네이티브 iPhone 및 Android 앱 | DOM 없이 접근성 트리와 화면 |
 
 ## Android 휴대폰의 Chrome에 Playwright 실행
 
@@ -72,54 +71,24 @@ await browser.close();
 
 `browser.close()`는 Chrome을 중지하지 않고 휴대폰과의 연결만 해제합니다.
 
-## 네이티브 앱에서 Playwright 스타일 로케이터 사용
-
-네이티브 iPhone 및 Android 앱에는 DOM이 없습니다. [Interact](/ko/interact/code)의 `code` 턴은 스크립트에 `page` 핸들을 제공하며, Playwright 스타일 로케이터로 텍스트, 레이블, 테스트 ID 또는 일반 설명으로 요소를 찾은 다음 탭, 입력, 읽기를 수행합니다. 스크립트는 에이전트 모델 없이 실행됩니다.
-
-```ts
-import { LusorClient } from "@lusor/sdk";
-
-const lusor = new LusorClient({ apiKey: process.env.LUSOR_API_KEY! });
-
-const turn = await lusor.interact("app://settings", {
-  code: `
-    await page.getByTestId("com.android.settings:id/search_action_bar").tap();
-    await page.getByText("Search settings").fill("battery");
-    await page.keyboard.press("Enter");
-    await page.getByText("Battery").first().tap();
-    return await page.getByDescription("the battery percentage at the top").textContent();
-  `,
-});
-console.log(turn.output);
-```
-
-| 로케이터 | 찾는 대상 |
-| --- | --- |
-| `page.getByText(text)` | 화면에 그려진 단어. |
-| `page.getByLabel(label)` | 접근성 레이블. |
-| `page.getByTestId(id)` | Android 리소스 ID 또는 iPhone 접근성 식별자. |
-| `page.getByDescription(words)` | 상단의 검색 필드처럼 일반적인 단어로 설명된 요소. |
-| `page.getByRef(ref, seq?)` | `page.snapshot()`의 세대별 스냅샷 ref로 요소를 찾습니다. |
-
-로케이터와 `page` 메서드는 Playwright의 이름을 따릅니다. `tap()`, `click()`, `fill()`, `press()`, `textContent()`, `isVisible()`, `count()`, `waitFor()`, `scrollIntoViewIfNeeded()`, `first()`, `nth(i)`, `page.goto()`, `page.goBack()`, `page.keyboard.press()`, `page.scroll()`이 있습니다. 이 로케이터들은 Playwright 런타임이 아니라 Lusor의 네이티브 드라이버에서 실행됩니다. 모든 메서드, 옵션, 스크롤 동작, `StaleRefError` 복구에 대해서는 [Code turns](/ko/interact/code)를 참고하세요.
-
-## 각 경로를 지원하는 휴대폰
+## 지원 휴대폰
 
 | 경로 | Android | iPhone |
 | --- | --- | --- |
 | CDP를 통한 Playwright | Lusor Phone 또는 사용자의 Android 휴대폰의 Chrome | 아니요 |
-| Playwright 스타일 코드 턴 | 네이티브 앱 | 네이티브 앱 |
 | CDP를 통한 Puppeteer | Lusor Phone 또는 사용자의 Android 휴대폰의 Chrome | 아니요 |
+
+CDP로 Chrome을 제어하는 대신 플랫 `phone.*` 동사로 네이티브 iPhone 및 Android 앱을 스크립팅하려면 [코드 턴](/ko/interact/code)을 사용하세요.
 
 <CardGroup cols={2}>
   <Card title="Chrome over CDP" icon="chrome" href="/ko/phones/browser-cdp">
-    Android 휴대폰의 Chrome에 Playwright 또는 Puppeteer를 연결합니다.
+    Android Chrome over CDP의 인증, 오류 코드, 클라이언트 예제를 확인합니다.
   </Card>
-  <Card title="Code turns" icon="code" href="/ko/interact/code">
-    네이티브 iPhone 및 Android 앱에서 Playwright 스타일 로케이터를 사용합니다.
+  <Card title="코드 턴" icon="code" href="/ko/interact/code">
+    플랫 phone.* 동사로 네이티브 iPhone 및 Android 앱을 스크립팅합니다.
   </Card>
   <Card title="Local CLI" icon="terminal" href="/ko/core/local-cli">
-    npx lusor-ai browser와 기타 명령을 로컬에서 실행합니다.
+    로컬 휴대폰에서 npx lusor-ai browser와 기타 명령을 실행합니다.
   </Card>
   <Card title="TypeScript SDK" icon="code" href="/ko/sdks/typescript">
     @lusor/sdk를 설치하고 lusor.device(id).browser()를 호출합니다.

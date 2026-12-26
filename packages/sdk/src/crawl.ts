@@ -14,7 +14,7 @@ export interface CrawlWaitOptions extends BaseRequestOptions {
 }
 
 /**
- * Wait for the crawl to end and answer its last status, as Firecrawl's waiter does: a failed or cancelled crawl is returned
+ * Wait for the crawl to end and return its last status: a failed or cancelled crawl is returned
  * with `success: false` and its `error`, not thrown.
  */
 export async function waitForCrawl(

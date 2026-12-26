@@ -16,7 +16,7 @@ export namespace CrawlPage {
     export interface Metadata {
         /** The page's address, which `scrape` follows. */
         url: string;
-        /** The same address (Firecrawl's name for the page asked for). */
+        /** The same requested address for the page. */
         sourceURL: string;
         title?: string | undefined;
         /** Rows from the start page; 0 is the start page. */

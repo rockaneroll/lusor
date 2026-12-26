@@ -10,7 +10,7 @@ bundle_id: com.bestbuy.buyapp
 # Best Buy
 
 ## Opening and moving around
-- Open it with `device_openApp({app: "com.bestbuy.android"})` on Android or `device_openApp({app: "com.bestbuy.buyapp"})` on iPhone.
+- Open it with `phone_open({app: "com.bestbuy.android"})` on Android or `phone_open({app: "com.bestbuy.buyapp"})` on iPhone.
 - Searching works without signing in.
 - The bottom bar holds Home, Shop, Discover, Wallet, Account and Deals. Pick tabs by label, not position.
 

@@ -90,9 +90,9 @@ def sync_detailed(
 ) -> Response[CrawlTaskStatus | ErrorResponse]:
     """Get a crawl's status and pages
 
-     Firecrawl's crawl status. `status` is `scraping` while the task
-    waits for its phone or works, and `completed`, `failed` or
-    `cancelled` once it ended; the first read that says `completed`
+     Returns the crawl's current status and pages. `status` is `scraping`
+    while the task waits for its phone or works, and `completed`, `failed`
+    or `cancelled` once it ended; the first read that says `completed`
     carries every page.
 
     While the crawl runs, `data` holds the pages stored so far. Once it
@@ -137,9 +137,9 @@ def sync(
 ) -> CrawlTaskStatus | ErrorResponse | None:
     """Get a crawl's status and pages
 
-     Firecrawl's crawl status. `status` is `scraping` while the task
-    waits for its phone or works, and `completed`, `failed` or
-    `cancelled` once it ended; the first read that says `completed`
+     Returns the crawl's current status and pages. `status` is `scraping`
+    while the task waits for its phone or works, and `completed`, `failed`
+    or `cancelled` once it ended; the first read that says `completed`
     carries every page.
 
     While the crawl runs, `data` holds the pages stored so far. Once it
@@ -179,9 +179,9 @@ async def asyncio_detailed(
 ) -> Response[CrawlTaskStatus | ErrorResponse]:
     """Get a crawl's status and pages
 
-     Firecrawl's crawl status. `status` is `scraping` while the task
-    waits for its phone or works, and `completed`, `failed` or
-    `cancelled` once it ended; the first read that says `completed`
+     Returns the crawl's current status and pages. `status` is `scraping`
+    while the task waits for its phone or works, and `completed`, `failed`
+    or `cancelled` once it ended; the first read that says `completed`
     carries every page.
 
     While the crawl runs, `data` holds the pages stored so far. Once it
@@ -224,9 +224,9 @@ async def asyncio(
 ) -> CrawlTaskStatus | ErrorResponse | None:
     """Get a crawl's status and pages
 
-     Firecrawl's crawl status. `status` is `scraping` while the task
-    waits for its phone or works, and `completed`, `failed` or
-    `cancelled` once it ended; the first read that says `completed`
+     Returns the crawl's current status and pages. `status` is `scraping`
+    while the task waits for its phone or works, and `completed`, `failed`
+    or `cancelled` once it ended; the first read that says `completed`
     carries every page.
 
     While the crawl runs, `data` holds the pages stored so far. Once it

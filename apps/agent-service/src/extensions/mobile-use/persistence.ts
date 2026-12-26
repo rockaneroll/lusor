@@ -33,7 +33,7 @@ export function registerPersistence(mobile: MobileSession) {
   const withoutScreenshotPicture = (entry: SessionEntry): SessionEntry => {
     if (entry?.type !== "message") return entry;
     const { message } = entry;
-    if (message?.role !== "toolResult" || !String(message.toolName).startsWith("device_") || !Array.isArray(message.content)) return entry;
+    if (message?.role !== "toolResult" || !(String(message.toolName).startsWith("phone_") || String(message.toolName).startsWith("device_")) || !Array.isArray(message.content)) return entry;
     const pictures = message.content.filter((p) => p?.type === "image");
     if (!pictures.length) return entry;
     heldPictures.set(message.toolCallId, pictures);
@@ -65,7 +65,7 @@ export function registerPersistence(mobile: MobileSession) {
       const script = event.parentToolCallId === undefined ? undefined : codemodeCalls.get(event.parentToolCallId);
       const fromScript = script !== undefined;
       if (event.parentToolCallId && !fromScript) return undefined;
-      if (event.toolName === DEVICE_SNAPSHOT_TOOL || event.toolName === "get_ui_state") {
+      if (event.toolName === DEVICE_SNAPSHOT_TOOL || event.toolName === "device_snapshot" || event.toolName === "get_ui_state") {
         if (!script) repeatDetector.noteScreen(mobile.lastRepeatScreenFp ?? screenFingerprint(mobile.lastReadTree));
         else if (script.reads > 0) repeatDetector.noteScreen(script.lastFp);
         return undefined;

@@ -45,7 +45,7 @@ export const PHONE_LOCKED =
   "then continue the task. No action reaches the phone while it is locked.";
 
 export const SCREENSHOT_EXPOSURE_ERROR =
-  "screenshot_secret_exposure: screenshots are briefly unavailable while a secure entry is being requested; use device_snapshot, then retry.";
+  "screenshot_secret_exposure: screenshots are briefly unavailable while a secure entry is being requested; use phone_snapshot, then retry.";
 
 export const SYSTEM_UI = "com.android.systemui";
 

@@ -10,7 +10,7 @@ bundle_id: com.linkedin.LinkedIn
 # LinkedIn
 
 ## Opening
-- Open it with `device_openApp({app: "com.linkedin.android"})` on Android or `device_openApp({app: "com.linkedin.LinkedIn"})` on iPhone.
+- Open it with `phone_open({app: "com.linkedin.android"})` on Android or `phone_open({app: "com.linkedin.LinkedIn"})` on iPhone.
 - Signed out, the app opens on a welcome screen with two sign-in buttons, an "or" divider, a join link, a promo carousel and the legal agreement line. It has no search field and no tabs.
 
 ## The sign-in wall

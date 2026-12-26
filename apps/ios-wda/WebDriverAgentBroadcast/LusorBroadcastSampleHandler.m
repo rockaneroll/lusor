@@ -7,7 +7,7 @@
 #import <CoreMedia/CoreMedia.h>
 #import <os/log.h>
 
-#import "LusorBroadcastPipeline.h"
+#import "lusor_ios_runner.h"
 
 static NSString *const LusorBroadcastErrorDomain = @"ai.lusor.broadcast";
 

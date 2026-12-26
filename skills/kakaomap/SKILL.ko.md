@@ -10,7 +10,7 @@ bundle_id: net.daum.maps
 # 카카오맵 (KakaoMap)
 
 ## 앱 실행 및 이동
-- Android에서는 `device_openApp({app: "net.daum.android.map"})`, iPhone에서는 `device_openApp({app: "net.daum.maps"})`로 앱을 엽니다.
+- Android에서는 `phone_open({app: "net.daum.android.map"})`, iPhone에서는 `phone_open({app: "net.daum.maps"})`로 앱을 엽니다.
 - 상단 바에 검색창(장소, 버스, 지하철, 주소 검색 / Search places, buses, subways, addresses)과 길찾기 버튼이 있습니다.
 - 하단 내비게이션 바에는 홈, 대중교통, 내비/주변, 즐겨찾기, 마이 등의 탭이 표시됩니다. 위치가 아니라 라벨로 선택합니다.
 - 이전 세션에서 열려 있던 장소 시트가 남아 있다면 새 검색을 시작하기 전에 닫습니다.

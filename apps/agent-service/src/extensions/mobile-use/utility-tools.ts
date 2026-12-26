@@ -653,7 +653,7 @@ export function registerUtilityTools(mobile: MobileSession) {
       promptSnippet: TOOL_SNIPPETS.list_apps,
       description:
         "List the apps installed on this iPhone (bundle id and name). Use it to find an app that is not on the screen, then open it with " +
-        "device_openApp({app: bundle id}). Read-only: nothing on the phone changes.",
+        "phone_open({app: bundle id}). Read-only: nothing on the phone changes.",
       parameters: Type.Object({ progress: Type.Optional(ProgressField) }),
       async execute(_toolCallId, params, signal) {
         const { progress } = params as { progress?: Partial<ProgressFieldInput> };
@@ -683,7 +683,7 @@ export function registerUtilityTools(mobile: MobileSession) {
           else if (phone) result = { ok: false, reason: phone.message };
         }
         return {
-          content: [{ type: "text" as const, text: iphoneAppsText(result, "device_openApp") }],
+          content: [{ type: "text" as const, text: iphoneAppsText(result, "phone_open") }],
           details: result.ok
             ? { ok: true, count: result.apps.length, truncated: result.truncated }
             : "unavailable" in result ? { ok: false, unavailable: true } : { ok: false, error: true, reason: result.reason },
@@ -697,7 +697,7 @@ export function registerUtilityTools(mobile: MobileSession) {
       promptSnippet: TOOL_SNIPPETS.list_apps,
       description:
         "List the apps installed on this Android phone that can be opened (package id and launcher activity), read from the phone's " +
-        `package manager. Use it to find an app that is not on the screen, then open it with device_openApp({app: id}); do not search the launcher's ` +
+        `package manager. Use it to find an app that is not on the screen, then open it with phone_open({app: id}); do not search the launcher's ` +
         "app drawer for it. Read-only: nothing on the phone changes. App names are not included; tell an app by its package id.",
       parameters: Type.Object({ progress: Type.Optional(ProgressField) }),
       async execute(_toolCallId, params, signal) {
@@ -711,7 +711,7 @@ export function registerUtilityTools(mobile: MobileSession) {
           else if (phone) result = { ok: false, reason: phone.message };
         }
         return {
-          content: [{ type: "text" as const, text: launchableAppsText(result).replace("open_app({app: <package id>})", "device_openApp({app: <package id>})") }],
+          content: [{ type: "text" as const, text: launchableAppsText(result).replace("open_app({app: <package id>})", "phone_open({app: <package id>})") }],
           details: result.ok
             ? { ok: true, count: result.apps.length, truncated: result.truncated }
             : { ok: false, error: true, reason: result.reason },
@@ -783,7 +783,7 @@ export function registerUtilityTools(mobile: MobileSession) {
         "Provide the secret_id (e.g. 'instagram.password', a 'session.*' id returned by request_secret, or a '1p:…' id from a 1Password " +
         "tool's get_item; stored ids are listed in the CREDENTIALS section of your system prompt); the harness resolves the real value outside your context and types it " +
         "on-device. Only pass a secret_id that belongs to the current app, site, or account; never fall back to an unrelated vault item (call request_secret instead if none matches). " +
-        "Focus the field with device_tap first, then call this without index. " +
+        "Focus the field with phone_tap first, then call this without index. " +
         "Pass clear=true to clear the field " +
         "before typing. The result never contains the secret value. " +
         "Some credentials are restricted to specific apps: if the call returns package_mismatch you are in the " +
@@ -846,7 +846,7 @@ export function registerUtilityTools(mobile: MobileSession) {
       promptSnippet: toolSnippet("save_secret"),
       description:
         "Save a secret value to the user's Vault so they can reveal and copy it later, WITHOUT repeating it. " +
-        "Pass index (only when device_snapshot read the screen from a screenshot: the element's position in `elements`, the first being 0), from_secret_id " +
+        "Pass index (only when phone_snapshot read the screen from a screenshot: the element's position in `elements`, the first being 0), from_secret_id " +
         "(a 'session.*' id returned by request_secret) OR from_clipboard: true (what is on the phone's clipboard, e.g. after the " +
         "app's Copy on a value the screen shortens; iPhones and full-access Android phones), exactly one, and name (the Vault item name, e.g. 'Aurora token'). " +
         "field defaults to 'value'. The harness reads the value itself; you never pass it. The result names only the " +
@@ -855,7 +855,7 @@ export function registerUtilityTools(mobile: MobileSession) {
         "The value you saw on screen is already in your observation: never repeat it in narration, memory or done().",
       parameters: Type.Object({
         index: Type.Optional(Type.Number({
-          description: "On a screen device_snapshot read from a screenshot, the element's position in `elements`, from 0: the element that displays the value.",
+          description: "On a screen phone_snapshot read from a screenshot, the element's position in `elements`, from 0: the element that displays the value.",
         })),
         from_secret_id: Type.Optional(Type.String({
           description: "A 'session.<name>' secret id returned by request_secret. Use instead of index.",

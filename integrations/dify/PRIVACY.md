@@ -6,7 +6,7 @@ This Dify plugin connects your Dify workflows and agents to the Lusor API (`http
 
 When a workflow or agent runs a Lusor tool, this plugin sends the following data to the configured Lusor API endpoint over HTTPS using your `X-Api-Key` header:
 
-- App addresses (`app://...` or web URLs), search queries, task prompts, JavaScript `page.*` scripts, direct phone actions, optional JSON Schemas, and optional device IDs supplied as tool inputs.
+- App addresses (`app://...` or web URLs), search queries, task prompts, JavaScript `phone.*` scripts, direct phone actions, optional JSON Schemas, and optional device IDs supplied as tool inputs.
 - Your Lusor API key in the `X-Api-Key` request header to authenticate API requests and validate credentials against `GET /v1/devices`.
 
 ## Data Storage and Handling

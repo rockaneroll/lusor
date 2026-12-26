@@ -10,7 +10,7 @@ bundle_id: com.ubercab.UberClient
 # Uber
 
 ## Opening
-- Open it with `device_openApp({app: "com.ubercab"})` on Android or `device_openApp({app: "com.ubercab.UberClient"})` on iPhone.
+- Open it with `phone_open({app: "com.ubercab"})` on Android or `phone_open({app: "com.ubercab.UberClient"})` on iPhone.
 - On launch Uber may ask for location ("Allow Uber to access this device's location?"). Tap Don't allow unless the task needs the phone's location. If it does, ask the person first.
 
 ## Signed out

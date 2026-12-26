@@ -10,7 +10,7 @@ bundle_id: com.reddit.Reddit
 # Reddit
 
 ## 앱 실행
-- Android에서는 `device_openApp({app: "com.reddit.frontpage"})`, iPhone에서는 `device_openApp({app: "com.reddit.Reddit"})`로 앱을 엽니다.
+- Android에서는 `phone_open({app: "com.reddit.frontpage"})`, iPhone에서는 `phone_open({app: "com.reddit.Reddit"})`로 앱을 엽니다.
 
 ## 로그아웃 상태에서는 진입 불가
 로그인된 계정이 없으면 Reddit은 "The most real place on the internet" 제목과 "Get Started", "I already have an account" 두 버튼만 있는 전체 화면 환영 페이지로 열립니다. 비회원, 건너뛰기, 탐색 옵션이 없으며 Android에서 Back을 누르면 앱이 종료됩니다.

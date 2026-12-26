@@ -253,11 +253,11 @@ describe("ReadPolicy transient pictureMissed vs permanent pictureGone", () => {
   });
 });
 
-describe("explicit device_screenshot during transient stream_idle fallback", () => {
+describe("explicit phone_screenshot during transient stream_idle fallback", () => {
   test("succeeds via fresh stream frame when stream recovers and leaves pictureMissed cleared", async () => {
     const harness = await setupAndroidSession();
     const bgScreenshot = harness.tools.get("screenshot")!;
-    const deviceScreenshot = harness.tools.get("device_screenshot")!;
+    const deviceScreenshot = harness.tools.get("phone_screenshot")!;
     expect(deviceScreenshot).toBeDefined();
 
     await bgScreenshot.execute("idle-trigger", { progress: PROGRESS }, undefined, undefined, IMAGE_CTX);
@@ -295,7 +295,7 @@ describe("explicit device_screenshot during transient stream_idle fallback", () 
       }),
     });
     const bgScreenshot = harness.tools.get("screenshot")!;
-    const deviceScreenshot = harness.tools.get("device_screenshot")!;
+    const deviceScreenshot = harness.tools.get("phone_screenshot")!;
 
     await bgScreenshot.execute("idle-trigger", { progress: PROGRESS }, undefined, undefined, IMAGE_CTX);
     harness.resetCounts();
@@ -328,7 +328,7 @@ describe("explicit device_screenshot during transient stream_idle fallback", () 
   test("throws honest frame-unavailable error when stream and fallback both fail and restores pictureMissed", async () => {
     const harness = await setupAndroidSession();
     const bgScreenshot = harness.tools.get("screenshot")!;
-    const deviceScreenshot = harness.tools.get("device_screenshot")!;
+    const deviceScreenshot = harness.tools.get("phone_screenshot")!;
 
     await bgScreenshot.execute("idle-trigger", { progress: PROGRESS }, undefined, undefined, IMAGE_CTX);
     harness.resetCounts();
@@ -349,7 +349,7 @@ describe("explicit device_screenshot during transient stream_idle fallback", () 
     expect(harness.counts()).toEqual({ streamFrameCalls: 0, takeScreenshotCalls: 0, latestScreenshotCalls: 0 });
   });
 
-  test("permanent tree mode omits device_screenshot from registered tools and refuses direct screenshot with TREE_READS_NO_PICTURE and 0 driver calls", async () => {
+  test("permanent tree mode omits phone_screenshot from registered tools and refuses direct screenshot with TREE_READS_NO_PICTURE and 0 driver calls", async () => {
     const prevTransport = completionTransport();
     const transport = createInMemoryCompletionTransport();
     const sessionId = "sess-stream-idle-perm-tree";
@@ -368,7 +368,7 @@ describe("explicit device_screenshot during transient stream_idle fallback", () 
           reply: { ok: true, capture: { mime_type: "image/png", png_base64: FALLBACK_PNG_B64 } },
         }),
       });
-      expect(harness.tools.get("device_screenshot")).toBeUndefined();
+      expect(harness.tools.get("phone_screenshot")).toBeUndefined();
       expect(harness.tools.get("screenshot")).toBeUndefined();
 
       const runDirect = getDirectRunner(sessionId);
@@ -387,7 +387,7 @@ describe("explicit device_screenshot during transient stream_idle fallback", () 
     }
   });
 
-  test("post-streamPicturesGone downgrade refuses device_screenshot with TREE_READS_NO_PICTURE and 0 driver calls", async () => {
+  test("post-streamPicturesGone downgrade refuses phone_screenshot with TREE_READS_NO_PICTURE and 0 driver calls", async () => {
     const harness = await setupAndroidSession({
       streamFrame: async () => ({
         answered: false,
@@ -402,7 +402,7 @@ describe("explicit device_screenshot during transient stream_idle fallback", () 
       }),
     });
     const bgScreenshot = harness.tools.get("screenshot")!;
-    const deviceScreenshot = harness.tools.get("device_screenshot")!;
+    const deviceScreenshot = harness.tools.get("phone_screenshot")!;
 
     await bgScreenshot.execute("downgrade-trigger", { progress: PROGRESS }, undefined, undefined, IMAGE_CTX);
     expect(harness.counts().streamFrameCalls).toBe(1);

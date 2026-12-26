@@ -1,6 +1,6 @@
 ---
 name: mobile-qa-checkout
-description: "고정 순서의 page.snapshot()과 스냅샷 참조 탭, StaleRefError 복구로 Swag Labs에서 전체 결제 QA 검사를 실행하고, 예상치 못한 화면이 나오면 AI 에이전트가 대신 이어받아 처리합니다."
+description: "고정 순서의 phone.snapshot()과 스냅샷 참조 탭, StaleRefError 복구로 Swag Labs에서 전체 결제 QA 검사를 실행하고, 예상치 못한 화면이 나오면 AI 에이전트가 대신 이어받아 처리합니다."
 capabilities: [read, act]
 keywords: [qa, checkout, e2e, swag-labs, snapshot-refs, stale-ref, mobile-testing, 결제, 스냅샷 참조, 모바일 테스트]
 platform: [android, ios]
@@ -8,7 +8,7 @@ platform: [android, ios]
 
 # 모바일 QA 결제 검사
 
-로그인부터 `Checkout Overview`까지 정해진 절차대로 모바일 결제 스모크 테스트를 실행합니다. 이 Kit은 속도와 재현성을 위해 `lusor.interact()`와 `page.*` 스크립트(`page.snapshot()`, `page.tap({ ref, seq })`, `StaleRefError` 복구)를 사용하며, 예상치 못한 화면이 흐름을 막으면 같은 세션에서 AI 에이전트가 이어받아 처리합니다.
+로그인부터 `Checkout Overview`까지 정해진 절차대로 모바일 결제 스모크 테스트를 실행합니다. 이 Kit은 속도와 재현성을 위해 `lusor.interact()`와 `phone.*` 스크립트(`phone.snapshot()`, `phone.tap({ ref, seq })`, `StaleRefError` 복구)를 사용하며, 예상치 못한 화면이 흐름을 막으면 같은 세션에서 AI 에이전트가 이어받아 처리합니다.
 
 ## 권한과 멈추는 조건
 

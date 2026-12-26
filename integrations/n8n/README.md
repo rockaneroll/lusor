@@ -58,9 +58,9 @@ The Lusor action node enables `usableAsTool: true`. Add an **AI Agent** node in 
 
 All interactive targeting uses 0-based addressing:
 
-- **Snapshot refs**: Read the screen with `{ "type": "state" }` (or `page.snapshot()` in code mode), then target elements by `e0..eN` with optional `seq` continuity checks. If the screen changes before a ref tap or fill runs, Lusor returns `stale_ref` along with the fresh screen snapshot.
+- **Snapshot refs**: Read the screen with `{ "type": "state" }` (or `phone.snapshot()` in code mode), then target elements by `e0..eN` with optional `seq` continuity checks. If the screen changes before a ref tap or fill runs, Lusor returns `stale_ref` along with the fresh screen snapshot.
 - **Declarative selectors**: Target by visible `text`, accessibility label `desc`, or resource/test ID `res`, with optional 0-based `index` when multiple elements match.
-- **Visual descriptions in code mode**: Use `page.getByDescription("...")` inside `code` turns for unlabeled visual controls.
+- **Visual descriptions in code mode**: Pass `{ describe: "..." }` to `phone.tap()`, `phone.type()`, or `phone.wait()` inside `code` turns for unlabeled visual controls.
 - **Coordinates**: Target exact `{ "type": "tap", "x": 200, "y": 400 }` points in screen state units.
 
 ## Workflow templates

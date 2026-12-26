@@ -68,7 +68,7 @@ Pass `request` to start a scrape, a crawl or an `interact` run instead of an age
 
 ### Hybrid and screen reads
 
-Both modes need a model that accepts images. In `hybrid`, `device_snapshot` returns the UI tree and `device_screenshot` returns a PNG for the model to look at, with its size in tap coordinates. The model taps what it sees with `device_tap({selector: {x, y}})`. In `screen`, `device_snapshot` returns the screenshot too, the harness reads no UI tree, and each direct action returns a fresh screenshot of the screen it left. A `{describe}` selector needs the screen checker, so a `runLocal` run without it refuses one. In `screen`, the check that holds a send until its destination is confirmed reads the UI tree, so it does not run.
+Both modes need a model that accepts images. In `hybrid`, `phone_snapshot` returns the UI tree and `phone_screenshot` returns a PNG for the model to look at, with its size in tap coordinates. The model taps what it sees with `phone_tap({selector: {x, y}})`. In `screen`, `phone_snapshot` returns the screenshot too, the harness reads no UI tree, and each direct action returns a fresh screenshot of the screen it left. A `{describe}` selector needs the screen checker, so a `runLocal` run without it refuses one. In `screen`, the check that holds a send until its destination is confirmed reads the UI tree, so it does not run.
 
 ### The `lusor-local` command
 
@@ -87,6 +87,7 @@ bun run src/lusor-local.ts interact app://tiktok --direct '{"type":"state"}' --f
 - `devices` lists the Android phones adb finds, and an iPhone whose runner answers at `LUSOR_WDA_URL`, or at `http://127.0.0.1:8100` when that is unset.
 - `--device <serial>` picks the phone. `--wda-url <url>` drives the iPhone whose runner answers at that address, and `LUSOR_WDA_URL` does the same for every command unless `--device` names another phone.
 - `--read tree|hybrid|screen` sets the read mode of `run` and `scrape`. `crawl` reads the UI tree only.
+- `run --skill <path>` loads a local skill folder, or its `SKILL.md`, ahead of the built-in skills, so it replaces a built-in skill of the same name. It can be repeated. A path that is wrong, broken or has no skill for the phone is refused with exit code 2.
 - `crawl` takes `--limit` of 1 or more pages, 10 by default, and `--max-depth` from 0 to 2, 2 by default.
 - `--record` saves `recording.mp4` and `steps.json` under `<artifacts>/sessions/<session id>/`. `--artifacts <dir>` sets the directory, `./lusor-artifacts` by default.
 - `scrape --formats video` watches one video and takes `--max-seconds` from 4 to 60, 15 by default, and `--prompt <text>`.

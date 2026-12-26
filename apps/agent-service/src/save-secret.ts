@@ -36,10 +36,10 @@ const IOS_SECURE = "[secure]";
 
 const MESSAGES: Record<SaveRefusal, string> = {
   screen_changed:
-    "save_secret refused: the element at that index is no longer on the screen as you saw it. Call device_snapshot, pick the element's current 0-based index in elements, and retry.",
+    "save_secret refused: the element at that index is no longer on the screen as you saw it. Call phone_snapshot, pick the element's current 0-based index in elements, and retry.",
   empty: "save_secret refused: that element has no text to save. Pick the element that displays the value.",
   masked:
-    "save_secret refused: the app shows that value masked (dots), so there is nothing readable to save. Use the app's show/reveal control, then call device_snapshot and retry, or ask the user to type it into the Vault.",
+    "save_secret refused: the app shows that value masked (dots), so there is nothing readable to save. Use the app's show/reveal control, then call phone_snapshot and retry, or ask the user to type it into the Vault.",
   already_protected:
     "save_secret refused: that element shows a value this session already protects as a Vault secret; it is saved.",
   too_long: `save_secret refused: the value is longer than ${SAVE_VALUE_MAX} characters.`,

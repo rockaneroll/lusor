@@ -8,7 +8,7 @@ Lusor Scrape opens a real Android or iPhone app to an `app://` address (or a web
 If the screen does not match the address, the scrape fails and names the step. For work that needs judgment, such as signing in, searching or filling a form, use [Agent](/core/agent). To find the addresses an app has, use [Map](/core/map). To read many pages in one call, use [Crawl](/core/crawl). To keep working on the screen a scrape ended on, send it a turn with [Interact](/interact).
 
 <Note>
-Lusor Core is modeled on Firecrawl's API: the same call names and result shapes where they fit, with changes where phones need them. A screen is an `app://` address instead of a URL. A scrape is a task you read back by id, because reading a phone screen takes seconds. Tasks queue per phone, because a phone runs one task at a time. Map lists the screens earlier runs recorded, plus base maps Lusor ships, since an app has no sitemap. [Firecrawl's calls, for phone apps](https://lusor.ai/blog/firecrawl-calls-for-phone-apps) goes through every difference.
+A screen is addressed with `app://` instead of a web URL. A scrape is a task you read back by id, because reading a phone screen takes seconds. Tasks queue per phone, because a phone runs one task at a time. Map lists the screens earlier runs recorded, plus base maps Lusor ships, because mobile apps have no sitemap. See [Extract data from mobile-only apps](https://lusor.ai/blog/extract-data-from-mobile-only-apps) for a walkthrough.
 </Note>
 
 ## Scrape a screen
@@ -293,7 +293,7 @@ A local video scrape runs on one phone. It reads one clip of the video, with no 
 - **A step below the fold is slower.** To prove a name is unique, scrape scans the whole list before it taps a row that was not on the first screen.
 - **A page opened from the app's own search** (for example Settings, then search, then a result) can make the next scrape of that app fail, because the read can start from the wrong page.
 - **`json` over a longer page reads the text alone.** On a one-screen page, the fields are read from the text and the screenshot. When more than one screen is read, only the text is used, so a value the page shows only as a picture is not found.
-- **No `actions`, and no other formats yet.** `summary`, `links`, `images` and the other Firecrawl formats are refused with `unsupported_format`.
+- **No `actions`, and no other formats yet.** Unsupported formats such as `summary`, `links`, or `images` are refused with `unsupported_format`.
 - **Hosted `video` requires an enabled workspace and REST or MCP.** Hosted REST (`POST /v1/scrape`) and MCP (`lusor_scrape`) accept `formats: ["video"]` or `[{ "type": "video", ... }]` alone on enabled workspaces (other workspaces receive `unsupported_format`). In the CLI, `lusor scrape --cloud --formats video` still refuses `video` with `unsupported_format`, while local `npx lusor-ai scrape --formats video` watches one video on your own phone and `npx lusor-ai crawl --formats video` watches several. See [Video Scraping](/core/video-scraping).
 
 ## FAQ

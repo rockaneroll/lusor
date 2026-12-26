@@ -10,7 +10,7 @@ bundle_id: com.google.Gmail
 # Gmail
 
 ## 앱 실행
-- Android에서는 `device_openApp({app: "com.google.android.gm"})`, iPhone에서는 `device_openApp({app: "com.google.Gmail"})`로 앱을 엽니다.
+- Android에서는 `phone_open({app: "com.google.android.gm"})`, iPhone에서는 `phone_open({app: "com.google.Gmail"})`로 앱을 엽니다.
 
 ## 계정이 추가되지 않은 경우
 iPhone에서 로그인된 계정이 없으면 Gmail은 "Gmail" 제목과 "Sign In" 버튼 하나만 있는 환영 화면으로 열립니다. 비회원 옵션은 없습니다.

@@ -53,20 +53,20 @@ bundle_id: com.burbn.instagram
 - 목록 스크롤: `swipe({ startX: 540, startY: 1800, endX: 540, endY: 600, durationMs: 300 })`.
 
 ## 로그인 흐름 (`type_secret` 자격 증명 사용)
-로그인이 필요한 작업에서는 자격 증명 볼트를 사용합니다. `device_fill`로 자격 증명 값을 직접 입력하거나 사용자에게 붙여 넣어 달라고 요구하지 않습니다(에이전트 가이드라인의 Credentials 참고). 사용 가능한 시크릿 ID는 시스템 프롬프트의 CREDENTIALS 섹션에 나열되어 있습니다(예: `instagram.username`, `instagram.password`). CREDENTIALS 섹션이 없으면 볼트가 없는 세션이므로 로그인을 시도하지 말고 `request_human()`을 호출합니다.
+로그인이 필요한 작업에서는 자격 증명 볼트를 사용합니다. `phone_type`로 자격 증명 값을 직접 입력하거나 사용자에게 붙여 넣어 달라고 요구하지 않습니다(에이전트 가이드라인의 Credentials 참고). 사용 가능한 시크릿 ID는 시스템 프롬프트의 CREDENTIALS 섹션에 나열되어 있습니다(예: `instagram.username`, `instagram.password`). CREDENTIALS 섹션이 없으면 볼트가 없는 세션이므로 로그인을 시도하지 말고 `request_human()`을 호출합니다.
 
-1. `device_openApp({ app: "com.instagram.android" })`로 앱을 엽니다. "Join Instagram" 환영 화면이 나오면 "I already have a profile"을 탭해 로그인 양식(사용자명/이메일/휴대폰 번호 및 비밀번호 입력 칸과 "Log in" 버튼)을 엽니다. 바로 Home 피드가 열리면 이미 로그인된 상태입니다.
-2. `device_snapshot`으로 화면을 읽으면 각 로그인 입력 칸에 스냅샷 `ref`(예: `e4`)가 붙습니다.
-3. `device_tap({ selector: { ref: "<username-field-ref>" } })`로 사용자명 칸에 포커스한 뒤 시크릿 ID로 입력합니다.
+1. `phone_open({ app: "com.instagram.android" })`로 앱을 엽니다. "Join Instagram" 환영 화면이 나오면 "I already have a profile"을 탭해 로그인 양식(사용자명/이메일/휴대폰 번호 및 비밀번호 입력 칸과 "Log in" 버튼)을 엽니다. 바로 Home 피드가 열리면 이미 로그인된 상태입니다.
+2. `phone_snapshot`으로 화면을 읽으면 각 로그인 입력 칸에 스냅샷 `ref`(예: `e4`)가 붙습니다.
+3. `phone_tap({ selector: { ref: "<username-field-ref>" } })`로 사용자명 칸에 포커스한 뒤 시크릿 ID로 입력합니다.
    `type_secret({ secret_id: "instagram.username", clear: true })`
-4. `device_tap({ selector: { ref: "<password-field-ref>" } })`로 비밀번호 칸에 포커스한 뒤 시크릿 ID로 입력합니다.
+4. `phone_tap({ selector: { ref: "<password-field-ref>" } })`로 비밀번호 칸에 포커스한 뒤 시크릿 ID로 입력합니다.
    `type_secret({ secret_id: "instagram.password", clear: true })`
 5. **Log in** 버튼을 탭합니다.
-6. 로그인 직후 뜨는 안내 화면("Save your login info?", "Turn on notifications")은 아래 자주 겪는 문제 항목대로 "Not now" 또는 `device_back({})`으로 닫습니다.
+6. 로그인 직후 뜨는 안내 화면("Save your login info?", "Turn on notifications")은 아래 자주 겪는 문제 항목대로 "Not now" 또는 `phone_back({})`으로 닫습니다.
 
 참고:
 - 에이전트는 자격 증명 값을 볼 수 없으며, `type_secret`은 컨텍스트 밖에서 값을 해석해 포커스된 칸에 입력한 뒤 `{ ok, secret_id }`만 반환합니다. 진행 기록과 `done()` 결과 등 모든 곳에서 자격 증명은 ID로만 표기합니다.
-- 알 수 없는 `secret_id`를 전달하면 사용 가능한 ID 목록이 담긴 오류가 반환됩니다. 추측한 값으로 `device_fill`을 호출하지 말고 목록에 있는 ID로 다시 시도합니다.
+- 알 수 없는 `secret_id`를 전달하면 사용 가능한 ID 목록이 담긴 오류가 반환됩니다. 추측한 값으로 `phone_type`을 호출하지 말고 목록에 있는 ID로 다시 시도합니다.
 - 2단계 인증(2FA) 프롬프트는 볼트 흐름 범위 밖이므로 나타나면 `request_human()`을 호출합니다.
 
 ## 피드 및 게시물
@@ -106,8 +106,8 @@ bundle_id: com.burbn.instagram
 - Follow/Unfollow 버튼에는 명확한 텍스트 라벨이 있습니다.
 
 ## iPhone
-- `device_openApp({app: "com.burbn.instagram"})`로 엽니다. 탭, 검색, 프로필, 릴스 모두 위 설명대로 동작합니다.
-- 별도 뒤로가기 키가 없으므로 `device_back({})`으로 화면 왼쪽 상단의 뒤로 화살표를 탭합니다.
+- `phone_open({app: "com.burbn.instagram"})`로 엽니다. 탭, 검색, 프로필, 릴스 모두 위 설명대로 동작합니다.
+- 별도 뒤로가기 키가 없으므로 `phone_back({})`으로 화면 왼쪽 상단의 뒤로 화살표를 탭합니다.
 - 이 스킬의 라벨은 실제 화면에 표시되는 라벨입니다. `row_feed_button_like` 같은 Android 리소스 ID는 iPhone에 없으므로 화면 라벨(Like, Comment, Share, Follow)로 컨트롤을 찾습니다.
 
 ## 자주 겪는 문제

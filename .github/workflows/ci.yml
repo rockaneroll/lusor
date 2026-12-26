@@ -91,6 +91,90 @@ jobs:
           rustup target add wasm32-unknown-unknown
           cargo check -p lusor-format --target wasm32-unknown-unknown --jobs 2
 
+      - name: Build the Android engine DEX
+        working-directory: apps/android-engine
+        run: |
+          set -euo pipefail
+          test -x build.sh
+          test -x run-local-smoke.sh
+          test -s local/com/lusor/agent/LocalMain.java
+          bash -n build.sh
+          bash -n run-local-smoke.sh
+          if [ -n "${JAVA_HOME_17_X64:-}" ] && [ -x "${JAVA_HOME_17_X64}/bin/javac" ]; then
+            export JAVA_HOME="${JAVA_HOME_17_X64}"
+            JAVAC_BIN="${JAVA_HOME}/bin/javac"
+          elif [ -n "${JAVA_HOME:-}" ] && [ -x "${JAVA_HOME}/bin/javac" ]; then
+            JAVAC_BIN="${JAVA_HOME}/bin/javac"
+          else
+            JAVAC_BIN="$(command -v javac 2>/dev/null || true)"
+          fi
+          if [ -z "$JAVAC_BIN" ] || [ ! -x "$JAVAC_BIN" ]; then
+            echo "error: JDK 17 javac not found (JAVA_HOME_17_X64 and JAVA_HOME unavailable)" >&2
+            exit 1
+          fi
+          JAVAC_VER="$("$JAVAC_BIN" -version 2>&1 || true)"
+          if ! printf '%s\n' "$JAVAC_VER" | grep -Eq '^javac 17([.+-]|$)'; then
+            echo "error: JDK 17 javac required, got '${JAVAC_VER:-unknown}' ($JAVAC_BIN)" >&2
+            exit 1
+          fi
+          export JAVAC="$JAVAC_BIN"
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          [ -d "$SDK_ROOT" ] || { echo "error: Android SDK directory not found at $SDK_ROOT" >&2; exit 1; }
+          export ANDROID_HOME="$SDK_ROOT"
+          missing=()
+          [ -f "$SDK_ROOT/platforms/android-34/android.jar" ] || missing+=("platforms;android-34")
+          [ -x "$SDK_ROOT/build-tools/34.0.0/d8" ] || missing+=("build-tools;34.0.0")
+          if [ "${#missing[@]}" -gt 0 ]; then
+            SDKMANAGER="${SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
+            if [ ! -x "$SDKMANAGER" ]; then
+              SDKMANAGER="$(command -v sdkmanager 2>/dev/null || true)"
+            fi
+            if [ -z "$SDKMANAGER" ] || [ ! -x "$SDKMANAGER" ]; then
+              echo "error: sdkmanager not found under $SDK_ROOT or PATH while installing: ${missing[*]}" >&2
+              exit 1
+            fi
+            set +o pipefail
+            if yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null; then
+              lic_rc=0
+            else
+              lic_rc=$?
+            fi
+            set -o pipefail
+            if [ "$lic_rc" -ne 0 ]; then
+              echo "error: sdkmanager --licenses failed (exit $lic_rc)" >&2
+              exit "$lic_rc"
+            fi
+            if "$SDKMANAGER" --sdk_root="$SDK_ROOT" "${missing[@]}"; then
+              pkg_rc=0
+            else
+              pkg_rc=$?
+            fi
+            if [ "$pkg_rc" -ne 0 ]; then
+              echo "error: sdkmanager failed to install ${missing[*]} (exit $pkg_rc)" >&2
+              exit "$pkg_rc"
+            fi
+          fi
+          bash build.sh
+          test -s build/classes/com/lusor/agent/LocalMain.class
+          test -s out/classes.dex
+
+      - name: Build the Android app APKs
+        working-directory: apps/android-app
+        run: |
+          set -euo pipefail
+          test -x gradlew
+          test -x scripts/build-engine-dex.sh
+          bash -n scripts/build-engine-dex.sh
+          if [ -n "${JAVA_HOME_17_X64:-}" ] && [ -x "${JAVA_HOME_17_X64}/bin/javac" ]; then
+            export JAVA_HOME="${JAVA_HOME_17_X64}"
+          fi
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          [ -d "$SDK_ROOT" ] || { echo "error: Android SDK directory not found at $SDK_ROOT" >&2; exit 1; }
+          export ANDROID_HOME="$SDK_ROOT"
+          ./gradlew --no-daemon :app:assembleDebug :app:assembleRelease
+          test -s app/build/outputs/apk/debug/app-debug.apk
+          test -s app/build/outputs/apk/release/app-release-unsigned.apk
+
       - name: Check Rex phone panes
         working-directory: integrations/rex
         run: |

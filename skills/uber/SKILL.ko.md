@@ -10,7 +10,7 @@ bundle_id: com.ubercab.UberClient
 # Uber
 
 ## 앱 실행
-- Android에서는 `device_openApp({app: "com.ubercab"})`, iPhone에서는 `device_openApp({app: "com.ubercab.UberClient"})`로 앱을 엽니다.
+- Android에서는 `phone_open({app: "com.ubercab"})`, iPhone에서는 `phone_open({app: "com.ubercab.UberClient"})`로 앱을 엽니다.
 - 실행 시 Uber가 위치 권한("Allow Uber to access this device's location?")을 요청할 수 있습니다. 작업에 기기 위치가 필요하지 않다면 Don't allow를 탭합니다. 위치가 필요하면 먼저 사용자에게 묻습니다.
 
 ## 로그아웃 상태

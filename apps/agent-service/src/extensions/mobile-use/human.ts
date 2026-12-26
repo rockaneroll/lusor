@@ -168,7 +168,7 @@ export function registerHumanTools(mobile: MobileSession): void {
                   "automatically when the human replies, which may be much later. Do not call any " +
                   "more tools; this turn ends here. When the run resumes, the next message will " +
                   "contain the human's reply (or a new instruction that supersedes this question). " +
-                  "Re-observe the screen with device_snapshot before acting on it.",
+                  "Re-observe the screen with phone_snapshot before acting on it.",
               },
             ],
             details: {
@@ -311,7 +311,7 @@ export function registerHumanTools(mobile: MobileSession): void {
                 "automatically when the human provides the value, which may be much later. Do not " +
                 "call any more tools; this turn ends here. When the run resumes with a message that " +
                 `the secret was provided, it will be available to type_secret as secret_id ` +
-                `'session.${name}'. Re-observe the screen with device_snapshot before typing it.`,
+                `'session.${name}'. Re-observe the screen with phone_snapshot before typing it.`,
             }],
             details: {
               ok: true,

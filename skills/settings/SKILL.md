@@ -10,7 +10,7 @@ bundle_id: com.apple.Preferences
 # Settings
 
 ## Both platforms
-- Read a known page without changing anything with `device_scrape`, and reach a page with `device_goto`. Both name each row by the words on screen, so the route differs by platform: `device_scrape({url: "app://settings/general/about"})` on an iPhone, `device_goto({route: ["About phone"]})` on Android.
+- Read a known page without changing anything with `phone_scrape`, and reach a page with `phone_goto`. Both name each row by the words on screen, so the route differs by platform: `phone_scrape({url: "app://settings/general/about"})` on an iPhone, `phone_goto({route: ["About phone"]})` on Android.
 - Row names differ by maker and OS version. When a row is not on screen, scroll the whole list or use the Settings search before deciding it is missing.
 - A switch's state is the answer to "is X on". Read it from the switch, not from the row's subtitle, and confirm it again after you toggle it.
 - Change only the setting the task names. Leave every other switch, slider and picker as it is.

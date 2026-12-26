@@ -10,7 +10,7 @@ bundle_id: com.hammerandchisel.discord
 # Discord
 
 ## Opening
-- Open it with `device_openApp({app: "com.discord"})` on Android or `device_openApp({app: "com.hammerandchisel.discord"})` on iPhone.
+- Open it with `phone_open({app: "com.discord"})` on Android or `phone_open({app: "com.hammerandchisel.discord"})` on iPhone.
 - Signed out, the app opens on "WELCOME TO DISCORD" with two buttons, Register and Log In.
 
 ## The sign-in wall

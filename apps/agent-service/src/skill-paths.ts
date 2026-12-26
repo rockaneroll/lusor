@@ -4,6 +4,8 @@ const SKILL_SCHEME = "skill://";
 
 const NAME = /^[a-z0-9][a-z0-9-]*$/;
 
+export const isSkillName = (name: string): boolean => NAME.test(name);
+
 export type SkillLanguage = "en" | "ko";
 
 function parseSkillLanguageTag(raw: string): SkillLanguage | null {

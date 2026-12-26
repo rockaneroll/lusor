@@ -24,7 +24,7 @@ export function treeOf(tool: string, text: string): string | null {
 
 function treeOfShown(tool: string, text: string): string | null {
   if (!text) return null;
-  if ((tool === "get_ui_state" || tool === "device_snapshot") && text.startsWith("{")) {
+  if ((tool === "get_ui_state" || tool === "device_snapshot" || tool === "phone_snapshot") && text.startsWith("{")) {
     try {
       const j = JSON.parse(text) as { elements?: unknown };
       if (typeof j.elements === "string") return j.elements;
@@ -92,7 +92,7 @@ function digest(steps: readonly JudgeStep[]) {
   const seq: { l: string; c: number }[] = [];
   let last: string | null = null;
   for (const s of steps) {
-    if (s.tool === "open_app") seq.push({ l: `open_app ${String(s.args.app ?? "")}`, c: 1 });
+    if (s.tool === "open_app" || s.tool === "device_openApp" || s.tool === "phone_open") seq.push({ l: `open_app ${String(s.args.app ?? s.args.url ?? "")}`, c: 1 });
     const l = screenLabel(s.postTree);
     if (l && l !== last) {
       seq.push({ l, c: 1 });

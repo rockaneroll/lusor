@@ -222,7 +222,7 @@ function actionProblem(raw: unknown, opts?: { a11yEngine?: boolean }): string | 
       return null;
     case "openUrl": {
       const { type: _type, ...request } = raw;
-      if (typeof raw.url === "string" && /^app:/i.test(raw.url)) return "(openUrl) an app:// address opens with openApp or page.goto, not openUrl";
+      if (typeof raw.url === "string" && /^app:/i.test(raw.url)) return "(openUrl) an app:// address opens with openApp or phone.open, not openUrl";
       const checked = validateOpenIntent(request);
       return checked.ok ? null : `(openUrl) ${checked.error}`;
     }

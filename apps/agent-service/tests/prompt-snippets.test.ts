@@ -41,89 +41,105 @@ function makeMinimalHooks(overrides: Partial<DeviceHooks> = {}): DeviceHooks {
 }
 
 describe("mobile-use prompt snippets and device tool descriptions", () => {
-  test("SCREENSHOT_RULE references device_snapshot instead of get_ui_state", () => {
-    expect(SCREENSHOT_RULE).toContain("device_snapshot");
+  test("SCREENSHOT_RULE references phone_snapshot instead of get_ui_state", () => {
+    expect(SCREENSHOT_RULE).toContain("phone_snapshot");
     expect(SCREENSHOT_RULE).not.toContain("get_ui_state");
   });
 
-  test("TOOL_SNIPPETS.codemode documents all locator helper methods and ref helpers", () => {
-    for (const method of [
-      "page.tap({ref})",
-      "page.longTap({ref})",
-      "page.fill({ref}, value)",
-      "page.getByRef(ref)",
+  test("TOOL_SNIPPETS.codemode documents flat phone.* verbs and omits Playwright APIs", () => {
+    for (const token of [
+      "phone.open(",
+      "phone.tap(",
+      "phone.text(",
+      "Verbs on `phone`: snapshot, screenshot, tap, longTap, type, press, back, home, scroll, swipe, open, wait, text, visible, count, scrape and crawl.",
       "StaleRefError",
-      "first()",
-      "nth(i)",
-      "tap()",
-      "click()",
-      "longTap()",
-      "fill(value)",
-      "press(key)",
-      "textContent()",
-      "isVisible()",
-      "count()",
-      "waitFor()",
-      "scrollIntoViewIfNeeded()",
+      "{id, index?}",
+      "{res, index?}",
     ]) {
-      expect(TOOL_SNIPPETS.codemode).toContain(method);
+      expect(TOOL_SNIPPETS.codemode).toContain(token);
+    }
+    for (const forbidden of [
+      "page.",
+      "getByText",
+      "getByLabel",
+      "getByTestId",
+      "getByDescription",
+      "getByRef",
+      "scrollIntoViewIfNeeded",
+      "waitForTimeout",
+      "goBack",
+      "keyboard.press",
+    ]) {
+      expect(TOOL_SNIPPETS.codemode).not.toContain(forbidden);
     }
   });
 
-  test("snapshot, check_image, and device tool descriptions document { ref } and StaleRefError", () => {
-    expect(TOOL_SNIPPETS.device_snapshot).toContain("{seq,");
-    expect(TOOL_SNIPPETS.device_snapshot).toContain("{ref:");
-    expect(TOOL_SNIPPETS.device_snapshot_screen).toContain("seq");
-    expect(TOOL_SNIPPETS.device_snapshot_screen).toContain("{ref:");
+  test("snapshot, check_image, and phone tool descriptions document { ref } and StaleRefError", () => {
+    expect(TOOL_SNIPPETS.phone_snapshot).toContain("{seq,");
+    expect(TOOL_SNIPPETS.phone_snapshot).toContain("{ref:");
+    expect(TOOL_SNIPPETS.phone_snapshot_screen).toContain("seq");
+    expect(TOOL_SNIPPETS.phone_snapshot_screen).toContain("{ref:");
     expect(TOOL_SNIPPETS.check_image).toContain('{ref: "e2"}');
 
     const runs = createDeviceRuns(makeMinimalHooks());
-    const tapTool = runs.tools.find((t) => t.name === "device_tap");
-    const fillTool = runs.tools.find((t) => t.name === "device_fill");
+    const names = runs.tools.map((t) => t.name);
+    expect(names.every((n) => n.startsWith("phone_"))).toBe(true);
+    expect(names.some((n) => n.startsWith("device_"))).toBe(false);
+    const tapTool = runs.tools.find((t) => t.name === "phone_tap");
+    const typeTool = runs.tools.find((t) => t.name === "phone_type");
     expect(tapTool?.description).toContain("{ref:");
     expect(tapTool?.description).toContain("StaleRefError");
-    expect(fillTool?.description).toContain("{ref:");
+    expect(typeTool?.description).toContain("{ref:");
+    const typeProps = (typeTool?.parameters as { properties?: Record<string, { type?: string }> }).properties;
+    expect(typeProps?.text?.type).toBe("string");
+    expect(typeProps?.value).toBeUndefined();
+    const prepared = (typeTool as { prepareArguments?: (args: unknown) => unknown }).prepareArguments?.({
+      selector: { text: "Media" },
+      value: "30%",
+    });
+    expect(prepared).toEqual({ selector: { text: "Media" }, text: "30%" });
   });
 
-  test("device_scroll description reflects ~70-80% page scroll instead of half a screen", () => {
+  test("phone_scroll description reflects ~70-80% page scroll instead of half a screen", () => {
     const runs = createDeviceRuns(makeMinimalHooks());
-    const scrollTool = runs.tools.find((t) => t.name === "device_scroll");
+    const scrollTool = runs.tools.find((t) => t.name === "phone_scroll");
     expect(scrollTool).toBeDefined();
     expect(scrollTool?.description).toContain("70-80%");
     expect(scrollTool?.description.toLowerCase()).not.toContain("half a screen");
   });
 
-  test("device_scroll description warns against blind up-scroll pull-to-refresh loops", () => {
+  test("phone_scroll description warns against blind up-scroll pull-to-refresh loops", () => {
     const runs = createDeviceRuns(makeMinimalHooks());
-    const scrollTool = runs.tools.find((t) => t.name === "device_scroll");
+    const scrollTool = runs.tools.find((t) => t.name === "phone_scroll");
     expect(scrollTool).toBeDefined();
     expect(scrollTool?.description).toContain('blind loop of "up" scrolls');
     expect(scrollTool?.description).toContain("pull-to-refresh");
   });
 
-  test("TOOL_SNIPPETS.codemode directs page.* usage without mixing tools.device_*", () => {
-    expect(TOOL_SNIPPETS.codemode).toContain("Drive the phone through `page.*` inside codemode; do not mix `page.*` and `tools.device_*`.");
+  test("TOOL_SNIPPETS.codemode directs phone.* usage without mixing tools.phone_*", () => {
+    expect(TOOL_SNIPPETS.codemode).toContain("Drive the phone through `phone.*` inside codemode; do not mix `phone.*` and `tools.phone_*`.");
+    expect(TOOL_SNIPPETS.codemode).toContain("describeNamespace('phone')");
     expect(TOOL_SNIPPETS.codemode).not.toContain("`await tools.device_*({...})` works the same.");
     expect(TOOL_SNIPPETS.codemode).toContain("`await tools.kill({app})`");
     expect(TOOL_SNIPPETS.codemode).toContain("`await tools.key({keyCode})`");
   });
 
-  test("device_fill and BYOK device_tap lead with snapshot ref and guard point {x, y}", () => {
+  test("phone_type and BYOK phone_tap lead with snapshot ref and guard point {x, y}", () => {
     const pointGuard = "A point {x, y} is only for a spot no element covers.";
     const runs = createDeviceRuns(makeMinimalHooks());
-    const fillTool = runs.tools.find((t) => t.name === "device_fill");
-    expect(fillTool?.description).toContain('snapshot {ref: "e4"} or declarative selector ({text}, {desc}, {res}, {describe})');
-    expect(fillTool?.description).toContain(pointGuard);
+    const typeTool = runs.tools.find((t) => t.name === "phone_type");
+    expect(typeTool?.description).toContain('snapshot {ref: "e4"} or declarative selector ({text}, {desc}, {res}, {describe})');
+    expect(typeTool?.description).toContain(pointGuard);
 
     const byokRuns = createDeviceRuns(makeMinimalHooks({ readMode: "hybrid", requireChecker: false }));
-    const byokTap = byokRuns.tools.find((t) => t.name === "device_tap");
+    const byokTap = byokRuns.tools.find((t) => t.name === "phone_tap");
     expect(byokTap?.description).toContain('snapshot {ref: "e4"}');
     expect(byokTap?.description).toContain("{text}, {desc} or {res}");
     expect(byokTap?.description).toContain(pointGuard);
     expect(byokTap?.description.indexOf("{text}, {desc} or {res}")).toBeLessThan(byokTap!.description.indexOf(pointGuard));
   });
 
-  test("typing, save_secret, screen-guard, and recovery messages reference device_snapshot and snapshot refs", () => {
+  test("typing, save_secret, screen-guard, and recovery messages reference phone_snapshot and snapshot refs", () => {
     const typing = createTyping({
       egress: { scrub: (s: string) => s },
       pi: { on: () => {} },
@@ -131,7 +147,7 @@ describe("mobile-use prompt snippets and device tool descriptions", () => {
     } as unknown as MobileSession);
 
     const emptyErr = typing.indexedElementOrError(1);
-    expect("error" in emptyErr && emptyErr.error).toContain("device_snapshot");
+    expect("error" in emptyErr && emptyErr.error).toContain("phone_snapshot");
     expect("error" in emptyErr && emptyErr.error).toContain("snapshot ref");
     expect("error" in emptyErr && emptyErr.error).not.toContain("get_ui_state");
 
@@ -143,7 +159,7 @@ describe("mobile-use prompt snippets and device tool descriptions", () => {
       typing.typeMismatchMessage({ actual: "old", moved: false }),
     ];
     for (const msg of messages) {
-      expect(msg).toContain("device_snapshot");
+      expect(msg).toContain("phone_snapshot");
       expect(msg).not.toContain("get_ui_state");
       expect(msg).not.toContain("by its index");
     }
@@ -155,7 +171,7 @@ describe("mobile-use prompt snippets and device tool descriptions", () => {
     );
     expect(screenChanged.ok).toBe(false);
     if (!screenChanged.ok) {
-      expect(screenChanged.message).toContain("device_snapshot");
+      expect(screenChanged.message).toContain("phone_snapshot");
       expect(screenChanged.message).not.toContain("get_ui_state");
       expect(screenChanged.message).not.toContain("[N]");
     }
@@ -163,28 +179,44 @@ describe("mobile-use prompt snippets and device tool descriptions", () => {
     const masked = judgeValue("••••••");
     expect(masked.ok).toBe(false);
     if (!masked.ok) {
-      expect(masked.message).toContain("device_snapshot");
+      expect(masked.message).toContain("phone_snapshot");
       expect(masked.message).not.toContain("get_ui_state");
     }
 
-    expect(SCREENSHOT_EXPOSURE_ERROR).toContain("device_snapshot");
+    expect(SCREENSHOT_EXPOSURE_ERROR).toContain("phone_snapshot");
     expect(SCREENSHOT_EXPOSURE_ERROR).not.toContain("get_ui_state");
 
     const stopMsg = proseStopMessage("Check settings", null);
-    expect(stopMsg).toContain("device_snapshot");
+    expect(stopMsg).toContain("phone_snapshot");
     expect(stopMsg).not.toContain("get_ui_state");
   });
 
-  test("deviceNamespace directs page.* inside codemode without mixing tools.device_*", () => {
+  test("deviceNamespace uses phone namespace and directs phone.* inside codemode without mixing tools.phone_*", () => {
     for (const fromShot of [false, true]) {
       const ns = deviceNamespace(fromShot, false);
-      expect(ns.description).toContain("Drive the phone through `page.*` inside codemode");
+      expect(ns.name).toBe("phone");
+      expect(ns.description).toContain("Drive the phone through `phone.*` inside codemode");
       expect(ns.description).not.toContain("tools.device_*({...})");
-      expect(ns.instructions).toContain("Drive the phone through `page.*` inside codemode; do not mix `page.*` and `tools.device_*`.");
+      expect(ns.description).not.toContain("page.");
+      expect(ns.instructions).toContain("Drive the phone through `phone.*` inside codemode; do not mix `phone.*` and `tools.phone_*`.");
       expect(ns.instructions).toContain("`await tools.kill({app})`");
       expect(ns.instructions).toContain("`await tools.key({keyCode})`");
       expect(ns.instructions).toContain("outside codemode");
       expect(ns.instructions).not.toContain("works the same");
+      for (const forbidden of [
+        "page.",
+        "getByText",
+        "getByLabel",
+        "getByTestId",
+        "getByDescription",
+        "getByRef",
+        "scrollIntoViewIfNeeded",
+        "waitForTimeout",
+        "goBack",
+        "keyboard.press",
+      ]) {
+        expect(ns.instructions).not.toContain(forbidden);
+      }
     }
   });
 
@@ -202,7 +234,7 @@ describe("mobile-use prompt snippets and device tool descriptions", () => {
     );
     expect(named).toContain("\"Email\"");
     expect(named).not.toContain("[4]");
-    expect(named).toContain("device_snapshot");
+    expect(named).toContain("phone_snapshot");
 
     const unnamed = typing.coveredMessage(
       "type",
@@ -244,14 +276,14 @@ describe("mobile-use prompt snippets and device tool descriptions", () => {
     const typeSecret = registered.find((t) => t.name === "type_secret");
     const typeSecretIndexDesc = typeSecret?.parameters?.properties?.index?.description ?? "";
     expect(typeSecretIndexDesc).toContain("Legacy optional");
-    expect(typeSecretIndexDesc).toContain("device_tap");
+    expect(typeSecretIndexDesc).toContain("phone_tap");
     expect(typeSecretIndexDesc).not.toContain("[N]");
     expect(typeSecretIndexDesc).not.toContain("latest UI state");
 
     const setValue = registered.find((t) => t.name === "set_value");
     const setValueIndexDesc = setValue?.parameters?.properties?.index?.description ?? "";
     expect(setValueIndexDesc).toContain("Legacy optional");
-    expect(setValueIndexDesc).toContain("device_snapshot");
+    expect(setValueIndexDesc).toContain("phone_snapshot");
     expect(setValueIndexDesc).not.toContain("[N]");
     expect(setValueIndexDesc).not.toContain("latest UI state");
   });

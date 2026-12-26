@@ -10,7 +10,7 @@ bundle_id: com.booking.BookingApp
 # Booking.com
 
 ## 앱 실행 및 이동
-- Android에서는 `device_openApp({app: "com.booking"})`, iPhone에서는 `device_openApp({app: "com.booking.BookingApp"})`로 앱을 엽니다.
+- Android에서는 `phone_open({app: "com.booking"})`, iPhone에서는 `phone_open({app: "com.booking.BookingApp"})`로 앱을 엽니다.
 - 최초 실행 시 "Please turn on notifications" 창이 뜨면 "Not now"를 탭합니다. 이어지는 로그인 시트는 X로 닫아 비회원으로 탐색합니다.
 - 상단 탭은 Stays, Flights, Car rental이고 하단 바에는 Search, Saved, Bookings, Sign in이 있습니다. 위치가 아니라 라벨로 탭을 선택합니다.
 

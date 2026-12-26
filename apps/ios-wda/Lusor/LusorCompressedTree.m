@@ -17,6 +17,7 @@
 #import "FBXCElementSnapshot.h"
 #import "FBXCElementSnapshotWrapper.h"
 #import "XCUIElement+FBUID.h"
+#import "lusor_ios_runner.h"
 
 @interface LusorCompressedTreeResult ()
 @property (nonatomic, copy, readwrite) NSString *text;
@@ -98,11 +99,9 @@ static NSString *LusorSingleLine(id raw)
 
 const NSUInteger LusorSecretRegistryMax = 256;
 
-/// Both are guarded by LusorSecretLock(): typing spins the main run loop,
-/// so a /state can run in the middle of a secret write. Neither is ever
-/// cleared or evicted; they live as long as the runner process.
-static NSMutableSet<NSString *> *LusorSecretTargets = nil;
-static NSMutableArray<NSString *> *LusorSecretValues = nil;
+/// Mirrors tainted UIDs accepted by the Rust registry for O(1) LusorReportedValue
+/// checks while keeping secret value storage and masking exclusively in Rust.
+static NSMutableSet<NSString *> *LusorTaintedUIDs = nil;
 
 static NSObject *LusorSecretLock(void)
 {
@@ -110,45 +109,35 @@ static NSObject *LusorSecretLock(void)
   static dispatch_once_t onceToken;
   dispatch_once(&onceToken, ^{
     lock = [NSObject new];
-    LusorSecretTargets = [NSMutableSet set];
-    LusorSecretValues = [NSMutableArray array];
+    LusorTaintedUIDs = [NSMutableSet set];
   });
   return lock;
 }
 
 BOOL LusorRecordSecretWrite(NSString *uid, NSString *value)
 {
-  @synchronized (LusorSecretLock()) {
-    BOOL newTarget = ![LusorSecretTargets containsObject:uid];
-    BOOL newValue = value.length > 0 && ![LusorSecretValues containsObject:value];
-    if ((newTarget && LusorSecretTargets.count >= LusorSecretRegistryMax)
-        || (newValue && LusorSecretValues.count >= LusorSecretRegistryMax)) {
-      return NO;
-    }
-    [LusorSecretTargets addObject:[uid copy]];
-    if (newValue) {
-      [LusorSecretValues addObject:[value copy]];
-      // Longest first, so a value that contains another is masked whole.
-      [LusorSecretValues sortUsingComparator:^NSComparisonResult(NSString *a, NSString *b) {
-        return a.length == b.length ? NSOrderedSame : (a.length > b.length ? NSOrderedAscending : NSOrderedDescending);
-      }];
-    }
-    return YES;
+  if (0 == uid.length) {
+    return NO;
   }
+  if (lusor_runner_secret_record(uid.UTF8String, (value ?: @"").UTF8String) != 1) {
+    return NO;
+  }
+  @synchronized (LusorSecretLock()) {
+    [LusorTaintedUIDs addObject:[uid copy]];
+  }
+  return YES;
 }
 
 BOOL LusorHasSecretTargets(void)
 {
-  @synchronized (LusorSecretLock()) {
-    return LusorSecretTargets.count > 0;
-  }
+  return lusor_runner_secret_has_targets() == 1;
 }
 
 NSString *LusorReportedValue(NSString *uid, BOOL secureField, NSString *value, NSString *placeholder)
 {
   if (nil != uid) {
     @synchronized (LusorSecretLock()) {
-      if ([LusorSecretTargets containsObject:uid]) {
+      if ([LusorTaintedUIDs containsObject:uid]) {
         return @"[secure]";
       }
     }
@@ -162,18 +151,23 @@ id LusorMaskTypedSecrets(id raw)
   if (![raw isKindOfClass:NSString.class] || 0 == [(NSString *)raw length]) {
     return raw;
   }
-  NSArray<NSString *> *values;
-  @synchronized (LusorSecretLock()) {
-    if (0 == LusorSecretValues.count) {
-      return raw;
-    }
-    values = [LusorSecretValues copy];
+  // INVARIANT: Rust SecretRegistry always records a non-empty UID alongside any value,
+  // so zero targets guarantees zero stored values and skips FFI on hot AX walks.
+  if (lusor_runner_secret_has_targets() == 0) {
+    return raw;
   }
-  NSString *masked = raw;
-  for (NSString *value in values) {
-    masked = [masked stringByReplacingOccurrencesOfString:value withString:@"[secret]"];
+  NSData *data = [(NSString *)raw dataUsingEncoding:NSUTF8StringEncoding];
+  if (nil == data) {
+    return @"[secret]";
   }
-  return masked;
+  size_t outLen = 0;
+  uint8_t *masked = lusor_runner_secret_mask_utf8((const uint8_t *)data.bytes, data.length, &outLen);
+  if (NULL == masked) {
+    return @"[secret]";
+  }
+  NSString *result = [[NSString alloc] initWithBytes:masked length:outLen encoding:NSUTF8StringEncoding];
+  lusor_runner_free_bytes(masked, outLen);
+  return result ?: @"[secret]";
 }
 
 NSString *LusorTreeLineValue(NSString *uid, BOOL secureField, id raw, NSString *placeholder)

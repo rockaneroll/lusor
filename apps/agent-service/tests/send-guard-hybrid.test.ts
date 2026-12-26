@@ -358,11 +358,11 @@ describe("parseLocalSendCheckVerdict", () => {
 });
 
 describe("irreversible flag schema, propagation, stripping, and codemode prelude", () => {
-  test("device_tap and device_press expose optional irreversible boolean", async () => {
+  test("phone_tap and phone_press expose optional irreversible boolean", async () => {
     clearJudgeEnv();
     const h = await createExtensionHarness();
-    const tapProps = (h.tools.get("device_tap")?.parameters as { properties?: Record<string, { type?: string }> }).properties;
-    const pressProps = (h.tools.get("device_press")?.parameters as { properties?: Record<string, { type?: string }> }).properties;
+    const tapProps = (h.tools.get("phone_tap")?.parameters as { properties?: Record<string, { type?: string }> }).properties;
+    const pressProps = (h.tools.get("phone_press")?.parameters as { properties?: Record<string, { type?: string }> }).properties;
     expect(tapProps?.irreversible?.type).toBe("boolean");
     expect(pressProps?.irreversible?.type).toBe("boolean");
   });
@@ -376,31 +376,31 @@ describe("irreversible flag schema, propagation, stripping, and codemode prelude
       },
     });
 
-    await h.callTool("device_snapshot", {});
+    await h.callTool("phone_snapshot", {});
 
     // Normal tap on plain "OK" button stays at 0 model calls.
-    await h.callTool("device_tap", { selector: { ref: "e2" }, progress: { cursor: { next: "tap" } } });
+    await h.callTool("phone_tap", { selector: { ref: "e2" }, progress: { cursor: { next: "tap" } } });
     expect(h.modelCalls).toHaveLength(0);
     expect(h.dispatches).toHaveLength(1);
     expect("irreversible" in h.dispatches[0]!.params).toBe(false);
 
     // Re-read snapshot and tap with irreversible: true -> triggers check, approves, strips wire param.
-    await h.callTool("device_snapshot", {});
-    await h.callTool("device_tap", { selector: { ref: "e2" }, irreversible: true, progress: { cursor: { next: "confirm" } } });
+    await h.callTool("phone_snapshot", {});
+    await h.callTool("phone_tap", { selector: { ref: "e2" }, irreversible: true, progress: { cursor: { next: "confirm" } } });
     expect(h.modelCalls).toHaveLength(1);
     expect(h.dispatches).toHaveLength(2);
     expect("irreversible" in h.dispatches[1]!.params).toBe(false);
 
     // Non-Enter key press with irreversible: true -> triggers check, approves, strips wire param.
-    await h.callTool("device_press", { key: "Tab", irreversible: true, progress: { cursor: { next: "submit" } } });
+    await h.callTool("phone_press", { key: "Tab", irreversible: true, progress: { cursor: { next: "submit" } } });
     expect(h.modelCalls).toHaveLength(2);
     expect(h.dispatches).toHaveLength(3);
     expect(h.dispatches[2]!.verb).toBe("key");
     expect("irreversible" in h.dispatches[2]!.params).toBe(false);
 
-    // Focus tap for device_press with selector must NOT trigger send check; only the key press does.
-    await h.callTool("device_snapshot", {});
-    await h.callTool("device_press", {
+    // Focus tap for phone_press with selector must NOT trigger send check; only the key press does.
+    await h.callTool("phone_snapshot", {});
+    await h.callTool("phone_press", {
       key: "Tab",
       selector: { ref: "e1" },
       irreversible: true,
@@ -429,9 +429,9 @@ describe("irreversible flag schema, propagation, stripping, and codemode prelude
       },
     });
 
-    await h.callTool("device_snapshot", {});
+    await h.callTool("phone_snapshot", {});
     await expect(
-      h.callTool("device_press", {
+      h.callTool("phone_press", {
         key: "Enter",
         irreversible: true,
         progress: { cursor: { next: "enter" } },
@@ -441,10 +441,35 @@ describe("irreversible flag schema, propagation, stripping, and codemode prelude
     expect(h.dispatches).toHaveLength(0);
   });
 
-  test("page prelude forwards irreversible option on tap, click, press, and keyboard.press", () => {
-    const wrapped = withDeviceScriptPrelude("await page.tap({ref: 'e0'}, {irreversible: true});", 30_000);
-    expect(wrapped).toContain("irreversible");
-    expect(wrapped).toContain("keyboard: guard(\"page.keyboard\", { press: (key, o) => done(tools.device_press({ key: String(key), ...irreversible(o) })) })");
+  test("phone prelude forwards irreversible option on tap and press", async () => {
+    const calls: Array<{ tool: string; args: Record<string, unknown> }> = [];
+    const tools = {
+      phone_tap: async (args: Record<string, unknown>) => {
+        calls.push({ tool: "phone_tap", args });
+        return { ok: true };
+      },
+      phone_press: async (args: Record<string, unknown>) => {
+        calls.push({ tool: "phone_press", args });
+        return { ok: true };
+      },
+    };
+    const wrapped = withDeviceScriptPrelude(
+      `
+        await phone.tap("e0", { irreversible: true });
+        await phone.press("Enter", { irreversible: true });
+        await phone.press("Search", "e1", { timeout: 1500, irreversible: true });
+      `,
+      30_000,
+    );
+    const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor as new (
+      ...args: string[]
+    ) => (...values: unknown[]) => Promise<unknown>;
+    await new AsyncFunction("tools", wrapped)(tools);
+    expect(calls).toEqual([
+      { tool: "phone_tap", args: { selector: { ref: "e0" }, irreversible: true } },
+      { tool: "phone_press", args: { key: "Enter", irreversible: true } },
+      { tool: "phone_press", args: { key: "Search", selector: { ref: "e1" }, timeout: 1500, irreversible: true } },
+    ]);
   });
 });
 
@@ -468,9 +493,9 @@ describe("Local BYOK send_check fallback and precedence", () => {
         nodes: koreanSendNodes,
         sendCheckModel: { model: makeModel(), completeSimple: reply },
       });
-      await h.callTool("device_snapshot", {});
+      await h.callTool("phone_snapshot", {});
       await expect(
-        h.callTool("device_tap", { selector: { ref: "e2" }, progress: { cursor: { next: "send" } } }),
+        h.callTool("phone_tap", { selector: { ref: "e2" }, progress: { cursor: { next: "send" } } }),
       ).rejects.toThrow("Not sent:");
       expect(h.modelCalls).toHaveLength(1);
       expect(h.dispatches).toHaveLength(0);
@@ -486,9 +511,9 @@ describe("Local BYOK send_check fallback and precedence", () => {
       ],
       sendCheckModel: undefined,
     });
-    await h.callTool("device_snapshot", {});
+    await h.callTool("phone_snapshot", {});
     await expect(
-      h.callTool("device_tap", { selector: { ref: "e1" }, progress: { cursor: { next: "send" } } }),
+      h.callTool("phone_tap", { selector: { ref: "e1" }, progress: { cursor: { next: "send" } } }),
     ).rejects.toThrow("Not sent:");
     expect(h.dispatches).toHaveLength(0);
   });
@@ -531,9 +556,9 @@ describe("Local BYOK send_check fallback and precedence", () => {
         completeSimple: async () => assistantText('{"verdict":"yes"}'),
       },
     });
-    await hostedOnly.callTool("device_snapshot", {});
+    await hostedOnly.callTool("phone_snapshot", {});
     await expect(
-      hostedOnly.callTool("device_tap", { selector: { ref: "e1" }, progress: { cursor: { next: "send" } } }),
+      hostedOnly.callTool("phone_tap", { selector: { ref: "e1" }, progress: { cursor: { next: "send" } } }),
     ).rejects.toThrow("Not sent:");
     expect(hostedOnly.modelCalls).toHaveLength(0);
     expect(hostedOnly.dispatches).toHaveLength(0);
@@ -551,8 +576,8 @@ describe("Local BYOK send_check fallback and precedence", () => {
         completeSimple: async () => assistantText('{"verdict":"no"}'),
       },
     });
-    await h.callTool("device_snapshot", {});
-    await h.callTool("device_tap", { selector: { ref: "e1" }, progress: { cursor: { next: "send" } } });
+    await h.callTool("phone_snapshot", {});
+    await h.callTool("phone_tap", { selector: { ref: "e1" }, progress: { cursor: { next: "send" } } });
     expect(hostedClassifyCalls).toBe(1);
     expect(h.modelCalls).toHaveLength(0);
     expect(h.dispatches).toHaveLength(1);
@@ -567,9 +592,9 @@ describe("Local BYOK send_check fallback and precedence", () => {
         completeSimple: async () => assistantText('{"verdict":"yes"}'),
       },
     });
-    await envOnly.callTool("device_snapshot", {});
+    await envOnly.callTool("phone_snapshot", {});
     await expect(
-      envOnly.callTool("device_tap", { selector: { ref: "e1" }, progress: { cursor: { next: "send" } } }),
+      envOnly.callTool("phone_tap", { selector: { ref: "e1" }, progress: { cursor: { next: "send" } } }),
     ).rejects.toThrow("Not sent:");
     expect(envOnly.modelCalls).toHaveLength(0);
     expect(envOnly.dispatches).toHaveLength(0);
@@ -591,8 +616,8 @@ describe("Local BYOK send_check fallback and precedence", () => {
         completeSimple: async () => assistantText('{"verdict":"yes"}'),
       },
     });
-    await multimodal.callTool("device_snapshot", {});
-    await multimodal.callTool("device_tap", { selector: { ref: "e1" }, progress: { cursor: { next: "send" } } });
+    await multimodal.callTool("phone_snapshot", {});
+    await multimodal.callTool("phone_tap", { selector: { ref: "e1" }, progress: { cursor: { next: "send" } } });
     expect(multimodal.modelCalls).toHaveLength(1);
     const mmContent = multimodal.modelCalls[0]!.context.messages[0]!.content;
     expect(Array.isArray(mmContent)).toBe(true);
@@ -608,8 +633,8 @@ describe("Local BYOK send_check fallback and precedence", () => {
         completeSimple: async () => assistantText('{"verdict":"yes"}'),
       },
     });
-    await textOnly.callTool("device_snapshot", {});
-    await textOnly.callTool("device_tap", { selector: { ref: "e1" }, progress: { cursor: { next: "send" } } });
+    await textOnly.callTool("phone_snapshot", {});
+    await textOnly.callTool("phone_tap", { selector: { ref: "e1" }, progress: { cursor: { next: "send" } } });
     expect(textOnly.modelCalls).toHaveLength(1);
     expect(typeof textOnly.modelCalls[0]!.context.messages[0]!.content).toBe("string");
     expect(textOnly.modelCalls[0]!.options?.temperature).toBe(0);
@@ -623,8 +648,8 @@ describe("Local BYOK send_check fallback and precedence", () => {
         completeSimple: async () => assistantText('{"verdict":"yes"}'),
       },
     });
-    await treeMode.callTool("device_snapshot", {});
-    await treeMode.callTool("device_tap", { selector: { ref: "e1" }, progress: { cursor: { next: "send" } } });
+    await treeMode.callTool("phone_snapshot", {});
+    await treeMode.callTool("phone_tap", { selector: { ref: "e1" }, progress: { cursor: { next: "send" } } });
     expect(treeMode.modelCalls).toHaveLength(1);
     expect(typeof treeMode.modelCalls[0]!.context.messages[0]!.content).toBe("string");
   });
@@ -642,8 +667,8 @@ describe("Local BYOK send_check fallback and precedence", () => {
         completeSimple: async () => assistantText('{"verdict":"no"}'),
       },
     });
-    await h.callTool("device_snapshot", {});
-    await h.callTool("device_tap", { selector: { ref: "e1" }, irreversible: true, progress: { cursor: { next: "send" } } });
+    await h.callTool("phone_snapshot", {});
+    await h.callTool("phone_tap", { selector: { ref: "e1" }, irreversible: true, progress: { cursor: { next: "send" } } });
     expect(h.modelCalls).toHaveLength(0);
     expect(h.dispatches).toHaveLength(1);
     expect("irreversible" in h.dispatches[0]!.params).toBe(false);
@@ -697,9 +722,9 @@ describe("User-confirmed single-use screen-scoped send override", () => {
       message: { role: "user", content: '<user_task>\nSend "Hello" to Alex\n</user_task>\n\nProtocol reminder (' },
     });
 
-    await firstTurn.callTool("device_snapshot", {});
+    await firstTurn.callTool("phone_snapshot", {});
     await expect(
-      firstTurn.callTool("device_tap", { selector: { text: "Send" }, progress: { cursor: { next: "send" } } }),
+      firstTurn.callTool("phone_tap", { selector: { text: "Send" }, progress: { cursor: { next: "send" } } }),
     ).rejects.toThrow("Not sent:");
     expect(firstTurn.modelCalls).toHaveLength(1);
     expect(firstTurn.dispatches).toHaveLength(0);
@@ -723,22 +748,22 @@ describe("User-confirmed single-use screen-scoped send override", () => {
     expect(refusalKinds(resumedTurn.journalEntries)).toEqual(["refused", "approved"]);
 
     // Non-send tap stays at 0 model calls and does not consume the armed override.
-    await resumedTurn.callTool("device_snapshot", {});
-    await resumedTurn.callTool("device_tap", { selector: { res: "com.example.msg:id/compose_input" }, progress: { cursor: { next: "focus input" } } });
+    await resumedTurn.callTool("phone_snapshot", {});
+    await resumedTurn.callTool("phone_tap", { selector: { res: "com.example.msg:id/compose_input" }, progress: { cursor: { next: "focus input" } } });
     expect(resumedTurn.modelCalls).toHaveLength(0);
     expect(resumedTurn.dispatches).toHaveLength(1);
 
     // Confirmed send on the same screen (despite keyboard + timestamp drift) succeeds with 0 model calls.
-    await resumedTurn.callTool("device_snapshot", {});
-    await resumedTurn.callTool("device_tap", { selector: { text: "Send" }, progress: { cursor: { next: "send" } } });
+    await resumedTurn.callTool("phone_snapshot", {});
+    await resumedTurn.callTool("phone_tap", { selector: { text: "Send" }, progress: { cursor: { next: "send" } } });
     expect(resumedTurn.modelCalls).toHaveLength(0);
     expect(resumedTurn.dispatches).toHaveLength(2);
     expect(refusalKinds(resumedTurn.journalEntries)).toEqual(["refused", "approved", "consumed"]);
 
     // Single-use: a second send on the same screen is checked normally and refused.
-    await resumedTurn.callTool("device_snapshot", {});
+    await resumedTurn.callTool("phone_snapshot", {});
     await expect(
-      resumedTurn.callTool("device_tap", { selector: { text: "Send" }, progress: { cursor: { next: "send again" } } }),
+      resumedTurn.callTool("phone_tap", { selector: { text: "Send" }, progress: { cursor: { next: "send again" } } }),
     ).rejects.toThrow("Not sent:");
     expect(resumedTurn.modelCalls).toHaveLength(1);
     expect(resumedTurn.dispatches).toHaveLength(2);
@@ -760,9 +785,9 @@ describe("User-confirmed single-use screen-scoped send override", () => {
       message: { role: "user", content: '<user_task>\nSend "Hello" to Alex\n</user_task>\n\nProtocol reminder (' },
     });
 
-    await firstTurn.callTool("device_snapshot", {});
+    await firstTurn.callTool("phone_snapshot", {});
     await expect(
-      firstTurn.callTool("device_tap", { selector: { text: "Send" }, progress: { cursor: { next: "send" } } }),
+      firstTurn.callTool("phone_tap", { selector: { text: "Send" }, progress: { cursor: { next: "send" } } }),
     ).rejects.toThrow("Not sent:");
 
     const resumedTurn = await createExtensionHarness({
@@ -781,9 +806,9 @@ describe("User-confirmed single-use screen-scoped send override", () => {
       prompt: "<user_task>\nYes, send to 555-0102\n</user_task>\n\nProtocol reminder (",
     });
 
-    await resumedTurn.callTool("device_snapshot", {});
+    await resumedTurn.callTool("phone_snapshot", {});
     await expect(
-      resumedTurn.callTool("device_tap", { selector: { text: "Send" }, progress: { cursor: { next: "send" } } }),
+      resumedTurn.callTool("phone_tap", { selector: { text: "Send" }, progress: { cursor: { next: "send" } } }),
     ).rejects.toThrow("Not sent:");
     expect(resumedTurn.modelCalls).toHaveLength(1);
     expect(resumedTurn.dispatches).toHaveLength(0);
@@ -809,9 +834,9 @@ describe("User-confirmed single-use screen-scoped send override", () => {
       message: { role: "user", content: '<user_task>\nSend "Hello" to Alex\n</user_task>\n\nProtocol reminder (' },
     });
 
-    await firstTurn.callTool("device_snapshot", {});
+    await firstTurn.callTool("phone_snapshot", {});
     await expect(
-      firstTurn.callTool("device_tap", { selector: { text: "Send" }, progress: { cursor: { next: "send" } } }),
+      firstTurn.callTool("phone_tap", { selector: { text: "Send" }, progress: { cursor: { next: "send" } } }),
     ).rejects.toThrow("Not sent:");
 
     const resumedTurn = await createExtensionHarness({
@@ -830,9 +855,9 @@ describe("User-confirmed single-use screen-scoped send override", () => {
       prompt: "<user_task>\nYes, go ahead and send it.\n</user_task>\n\nProtocol reminder (",
     });
 
-    await resumedTurn.callTool("device_snapshot", {});
+    await resumedTurn.callTool("phone_snapshot", {});
     await expect(
-      resumedTurn.callTool("device_tap", { selector: { text: "Send" }, progress: { cursor: { next: "send" } } }),
+      resumedTurn.callTool("phone_tap", { selector: { text: "Send" }, progress: { cursor: { next: "send" } } }),
     ).rejects.toThrow("Not sent:");
     expect(resumedTurn.modelCalls).toHaveLength(1);
     expect(resumedTurn.dispatches).toHaveLength(0);
@@ -850,9 +875,9 @@ describe("User-confirmed single-use screen-scoped send override", () => {
       },
     });
 
-    await h.callTool("device_snapshot", {});
+    await h.callTool("phone_snapshot", {});
     await expect(
-      h.callTool("device_tap", { selector: { text: "Send" }, progress: { cursor: { next: "send" } } }),
+      h.callTool("phone_tap", { selector: { text: "Send" }, progress: { cursor: { next: "send" } } }),
     ).rejects.toThrow("Not sent:");
     expect(h.modelCalls).toHaveLength(1);
 
@@ -861,9 +886,9 @@ describe("User-confirmed single-use screen-scoped send override", () => {
       messageType: "custom",
       message: { customType: "note", content: "Yes, send it" },
     });
-    await h.callTool("device_snapshot", {});
+    await h.callTool("phone_snapshot", {});
     await expect(
-      h.callTool("device_tap", { selector: { text: "Send" }, progress: { cursor: { next: "send" } } }),
+      h.callTool("phone_tap", { selector: { text: "Send" }, progress: { cursor: { next: "send" } } }),
     ).rejects.toThrow("Not sent:");
     expect(h.modelCalls).toHaveLength(2);
 
@@ -881,9 +906,9 @@ describe("User-confirmed single-use screen-scoped send override", () => {
     });
     expect(refusalKinds(h.journalEntries)).toEqual(["refused", "refused", "cleared"]);
 
-    await h.callTool("device_snapshot", {});
+    await h.callTool("phone_snapshot", {});
     await expect(
-      h.callTool("device_tap", { selector: { text: "Send" }, progress: { cursor: { next: "send" } } }),
+      h.callTool("phone_tap", { selector: { text: "Send" }, progress: { cursor: { next: "send" } } }),
     ).rejects.toThrow("Not sent:");
     expect(h.modelCalls).toHaveLength(3);
     expect(h.dispatches).toHaveLength(0);
@@ -902,9 +927,9 @@ describe("User-confirmed single-use screen-scoped send override", () => {
       },
     });
 
-    await h.callTool("device_snapshot", {});
+    await h.callTool("phone_snapshot", {});
     await expect(
-      h.callTool("device_tap", { selector: { text: "Send" }, progress: { cursor: { next: "send" } } }),
+      h.callTool("phone_tap", { selector: { text: "Send" }, progress: { cursor: { next: "send" } } }),
     ).rejects.toThrow("Not sent:");
     expect(h.modelCalls).toHaveLength(1);
 
@@ -916,16 +941,16 @@ describe("User-confirmed single-use screen-scoped send override", () => {
     expect(refusalKinds(h.journalEntries)).toEqual(["refused", "approved"]);
 
     // Confirmed send succeeds on the same screen with 0 model calls.
-    await h.callTool("device_snapshot", {});
-    await h.callTool("device_tap", { selector: { text: "Send" }, progress: { cursor: { next: "send" } } });
+    await h.callTool("phone_snapshot", {});
+    await h.callTool("phone_tap", { selector: { text: "Send" }, progress: { cursor: { next: "send" } } });
     expect(h.modelCalls).toHaveLength(1);
     expect(h.dispatches).toHaveLength(1);
     expect(refusalKinds(h.journalEntries)).toEqual(["refused", "approved", "consumed"]);
 
     // Second refusal followed by a non-bare clarification clears override and appends User reply to judgeTask.
-    await h.callTool("device_snapshot", {});
+    await h.callTool("phone_snapshot", {});
     await expect(
-      h.callTool("device_tap", { selector: { text: "Send" }, progress: { cursor: { next: "send again" } } }),
+      h.callTool("phone_tap", { selector: { text: "Send" }, progress: { cursor: { next: "send again" } } }),
     ).rejects.toThrow("Not sent:");
     expect(h.modelCalls).toHaveLength(2);
 
@@ -938,9 +963,9 @@ describe("User-confirmed single-use screen-scoped send override", () => {
     expect(refusalKinds(h.journalEntries)).toEqual(["refused", "approved", "consumed", "refused", "cleared"]);
 
     h.setNodes(thread5550102);
-    await h.callTool("device_snapshot", {});
+    await h.callTool("phone_snapshot", {});
     await expect(
-      h.callTool("device_tap", { selector: { text: "Send" }, progress: { cursor: { next: "send to 555-0102" } } }),
+      h.callTool("phone_tap", { selector: { text: "Send" }, progress: { cursor: { next: "send to 555-0102" } } }),
     ).rejects.toThrow("Not sent:");
     expect(h.modelCalls).toHaveLength(3);
     const promptText = String(h.modelCalls[2]!.context.messages[0]!.content);
@@ -951,8 +976,8 @@ describe("User-confirmed single-use screen-scoped send override", () => {
   test("revokes armed override on navigation verbs (back and openApp) even when returning to the original screen", async () => {
     clearJudgeEnv();
     for (const nav of [
-      { tool: "device_back", args: { progress: { cursor: { next: "go back" } } } },
-      { tool: "device_openApp", args: { app: "com.example.other", progress: { cursor: { next: "switch app" } } } },
+      { tool: "phone_back", args: { progress: { cursor: { next: "go back" } } } },
+      { tool: "phone_open", args: { app: "com.example.other", progress: { cursor: { next: "switch app" } } } },
     ] as const) {
       const h = await createExtensionHarness({
         task: 'Send "Hello" to Alex',
@@ -963,9 +988,9 @@ describe("User-confirmed single-use screen-scoped send override", () => {
         },
       });
 
-      await h.callTool("device_snapshot", {});
+      await h.callTool("phone_snapshot", {});
       await expect(
-        h.callTool("device_tap", { selector: { text: "Send" }, progress: { cursor: { next: "send" } } }),
+        h.callTool("phone_tap", { selector: { text: "Send" }, progress: { cursor: { next: "send" } } }),
       ).rejects.toThrow("Not sent:");
       expect(h.modelCalls).toHaveLength(1);
 
@@ -979,9 +1004,9 @@ describe("User-confirmed single-use screen-scoped send override", () => {
       expect(refusalKinds(h.journalEntries)).toEqual(["refused", "approved", "cleared"]);
 
       h.setNodes(thread5550101);
-      await h.callTool("device_snapshot", {});
+      await h.callTool("phone_snapshot", {});
       await expect(
-        h.callTool("device_tap", { selector: { text: "Send" }, progress: { cursor: { next: "send after return" } } }),
+        h.callTool("phone_tap", { selector: { text: "Send" }, progress: { cursor: { next: "send after return" } } }),
       ).rejects.toThrow("Not sent:");
       expect(h.modelCalls).toHaveLength(2);
       expect(refusalKinds(h.journalEntries)).toEqual(["refused", "approved", "cleared", "refused"]);
@@ -999,9 +1024,9 @@ describe("User-confirmed single-use screen-scoped send override", () => {
       },
     });
 
-    await h.callTool("device_snapshot", {});
+    await h.callTool("phone_snapshot", {});
     await expect(
-      h.callTool("device_tap", { selector: { text: "Send" }, progress: { cursor: { next: "send" } } }),
+      h.callTool("phone_tap", { selector: { text: "Send" }, progress: { cursor: { next: "send" } } }),
     ).rejects.toThrow("Not sent:");
     expect(h.modelCalls).toHaveLength(1);
 
@@ -1012,13 +1037,13 @@ describe("User-confirmed single-use screen-scoped send override", () => {
     expect(refusalKinds(h.journalEntries)).toEqual(["refused", "approved"]);
 
     h.setNodes(thread5550102);
-    await h.callTool("device_snapshot", {});
+    await h.callTool("phone_snapshot", {});
     expect(refusalKinds(h.journalEntries)).toEqual(["refused", "approved", "cleared"]);
 
     h.setNodes(thread5550101);
-    await h.callTool("device_snapshot", {});
+    await h.callTool("phone_snapshot", {});
     await expect(
-      h.callTool("device_tap", { selector: { text: "Send" }, progress: { cursor: { next: "send after returning" } } }),
+      h.callTool("phone_tap", { selector: { text: "Send" }, progress: { cursor: { next: "send after returning" } } }),
     ).rejects.toThrow("Not sent:");
     expect(h.modelCalls).toHaveLength(2);
     expect(h.dispatches).toHaveLength(0);
@@ -1036,9 +1061,9 @@ describe("User-confirmed single-use screen-scoped send override", () => {
       },
     });
 
-    await h.callTool("device_snapshot", {});
+    await h.callTool("phone_snapshot", {});
     await expect(
-      h.callTool("device_tap", { selector: { text: "Send" }, progress: { cursor: { next: "send" } } }),
+      h.callTool("phone_tap", { selector: { text: "Send" }, progress: { cursor: { next: "send" } } }),
     ).rejects.toThrow("Not sent:");
     expect(h.modelCalls).toHaveLength(1);
 
@@ -1048,13 +1073,13 @@ describe("User-confirmed single-use screen-scoped send override", () => {
     });
     expect(refusalKinds(h.journalEntries)).toEqual(["refused", "approved"]);
 
-    await h.callTool("device_snapshot", {});
-    await h.callTool("device_tap", { selector: { res: "com.example.msg:id/compose_input" }, progress: { cursor: { next: "focus field" } } });
+    await h.callTool("phone_snapshot", {});
+    await h.callTool("phone_tap", { selector: { res: "com.example.msg:id/compose_input" }, progress: { cursor: { next: "focus field" } } });
     h.setNodes(thread5550101);
-    await h.callTool("device_snapshot", {});
+    await h.callTool("phone_snapshot", {});
     expect(refusalKinds(h.journalEntries)).toEqual(["refused", "approved"]);
 
-    await h.callTool("device_tap", { selector: { text: "Send" }, progress: { cursor: { next: "send" } } });
+    await h.callTool("phone_tap", { selector: { text: "Send" }, progress: { cursor: { next: "send" } } });
     expect(h.modelCalls).toHaveLength(1);
     expect(h.dispatches).toHaveLength(2);
     expect(refusalKinds(h.journalEntries)).toEqual(["refused", "approved", "consumed"]);
@@ -1079,9 +1104,9 @@ describe("User-confirmed single-use screen-scoped send override", () => {
       message: { role: "user", content: `<user_task>\n${longTask}\n</user_task>\n\nProtocol reminder (` },
     });
 
-    await firstTurn.callTool("device_snapshot", {});
+    await firstTurn.callTool("phone_snapshot", {});
     await expect(
-      firstTurn.callTool("device_tap", { selector: { text: "Send" }, progress: { cursor: { next: "send" } } }),
+      firstTurn.callTool("phone_tap", { selector: { text: "Send" }, progress: { cursor: { next: "send" } } }),
     ).rejects.toThrow("Not sent:");
 
     const resumedTurn = await createExtensionHarness({
@@ -1101,9 +1126,9 @@ describe("User-confirmed single-use screen-scoped send override", () => {
     });
     expect(refusalKinds(resumedTurn.journalEntries)).toEqual(["refused", "cleared"]);
 
-    await resumedTurn.callTool("device_snapshot", {});
+    await resumedTurn.callTool("phone_snapshot", {});
     await expect(
-      resumedTurn.callTool("device_tap", { selector: { text: "Send" }, progress: { cursor: { next: "send" } } }),
+      resumedTurn.callTool("phone_tap", { selector: { text: "Send" }, progress: { cursor: { next: "send" } } }),
     ).rejects.toThrow("Not sent:");
     expect(resumedTurn.modelCalls).toHaveLength(1);
     const promptText = String(resumedTurn.modelCalls[0]!.context.messages[0]!.content);

@@ -10,7 +10,7 @@ bundle_id: com.iwilab.KakaoTalk
 # 카카오톡 (KakaoTalk)
 
 ## 앱 실행 및 이동
-- Android에서는 `device_openApp({app: "com.kakao.talk"})`, iPhone에서는 `device_openApp({app: "com.iwilab.KakaoTalk"})`로 앱을 엽니다.
+- Android에서는 `phone_open({app: "com.kakao.talk"})`, iPhone에서는 `phone_open({app: "com.iwilab.KakaoTalk"})`로 앱을 엽니다.
 - 최초 실행 시 "Welcome to KakaoTalk" 로그인 화면에 앞서 기기 설정 선택 화면("Set as Main Device")이 나타납니다. 기기 설정, 로그인, 휴대폰 인증 화면에서는 멈추고 로그인을 사용자에게 넘깁니다. 전화번호, 비밀번호, SMS 인증 코드는 절대 입력하지 않습니다.
 - 로그인된 상태에서는 하단 탭에 친구, 채팅, 오픈채팅, 쇼핑, 더보기가 표시됩니다. 위치가 아니라 탭 라벨로 선택합니다.
 

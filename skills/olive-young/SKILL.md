@@ -10,7 +10,7 @@ bundle_id: com.cjmall.iphone-oliveyoung
 # Olive Young (올리브영)
 
 ## Opening and moving around
-- Open the app with `device_openApp({app: "com.oliveyoung"})` on Android or `device_openApp({app: "com.cjmall.iphone-oliveyoung"})` on iPhone.
+- Open the app with `phone_open({app: "com.oliveyoung"})` on Android or `phone_open({app: "com.cjmall.iphone-oliveyoung"})` on iPhone.
 - The top bar has the search field (검색 / Search) and cart icon. Main tabs include 홈 (Home), 카테고리 (Category), 랭킹 (Ranking), 세일 (Sale), 오특 (Today's Deal), and 마이페이지 (My Page). Pick tabs by label, not position.
 - Dismiss promotional popups or sale banners with 닫기 (Close) or 오늘 그만 보기 (Do not show today).
 

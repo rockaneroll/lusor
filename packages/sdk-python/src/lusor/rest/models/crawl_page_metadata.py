@@ -16,7 +16,7 @@ class CrawlPageMetadata:
     """
     Attributes:
         url (str): The page's address, which `scrape` follows.
-        source_url (str): The same address (Firecrawl's name for the page asked for).
+        source_url (str): The same requested address for the page.
         depth (int): Rows from the start page; 0 is the start page.
         screens_read (int): Screens read to reach the end of the page.
         reached_end (bool): Whether the page's end was seen.

@@ -300,11 +300,16 @@ impl VideoEncoder {
             let signal = Arc::downgrade(&core.signal);
             let waker: AttachWaker = Arc::new(move || {
                 if let Some(signal) = signal.upgrade() {
-                    let _gate = signal.gate.lock().unwrap_or_else(|error| error.into_inner());
+                    let _gate = signal
+                        .gate
+                        .lock()
+                        .unwrap_or_else(|error| error.into_inner());
                     signal.wake.notify_one();
                 }
             });
-            core.callback.stream.set_attach_waker(Some(Arc::clone(&waker)));
+            core.callback
+                .stream
+                .set_attach_waker(Some(Arc::clone(&waker)));
             waker
         });
         let flusher_core = Arc::clone(&core);
@@ -390,7 +395,13 @@ impl VideoEncoder {
         let minimum_gap_us = core.frame_interval_us - core.frame_interval_us / 10;
         if previous != 0 && elapsed_us < minimum_gap_us {
             let wait_us = core.frame_interval_us - elapsed_us;
-            core.hold(&mut gate, source, pts_us, stamp, Duration::from_micros(wait_us));
+            core.hold(
+                &mut gate,
+                source,
+                pts_us,
+                stamp,
+                Duration::from_micros(wait_us),
+            );
             return;
         }
         if !core.reserve_slot() {
@@ -429,7 +440,10 @@ impl VideoEncoder {
 
 impl EncoderCore {
     fn lock_gate(&self) -> MutexGuard<'_, Gate> {
-        self.signal.gate.lock().unwrap_or_else(|error| error.into_inner())
+        self.signal
+            .gate
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
     }
 
     fn scaler(&self) -> VTPixelTransferSessionRef {
@@ -574,11 +588,7 @@ impl EncoderCore {
     /// since; otherwise release it. The previous one goes either way.
     fn keep(&self, gate: &mut Gate, image: CVPixelBufferRef, pts_us: u64, stamp: HoldStamp) {
         self.forget_kept(gate);
-        if self
-            .hold
-            .as_ref()
-            .is_some_and(|hold| hold.may_keep(stamp))
-        {
+        if self.hold.as_ref().is_some_and(|hold| hold.may_keep(stamp)) {
             gate.kept = Some(KeptFrame {
                 image,
                 pts_us,
@@ -607,7 +617,10 @@ impl EncoderCore {
     fn repeat_kept(&self, gate: &mut Gate) -> Option<Duration> {
         let hold = self.hold.as_ref()?;
         let requested = self.callback.stream.keyframe_request_generation();
-        if requested == self.last_keyframe_request_generation.load(Ordering::Acquire)
+        if requested
+            == self
+                .last_keyframe_request_generation
+                .load(Ordering::Acquire)
             || requested == gate.repeat_generation
         {
             return None;
@@ -636,7 +649,9 @@ impl EncoderCore {
             .pts_us
             .saturating_add(elapsed_us)
             .max(gate.last_submit_us + 1);
-        let followed_us = gate.repeated.map_or(gate.last_submit_us, |(_, followed)| followed);
+        let followed_us = gate
+            .repeated
+            .map_or(gate.last_submit_us, |(_, followed)| followed);
         gate.repeated = Some((pts_us, followed_us));
         gate.last_submit_us = pts_us;
         self.encode_reserved(image, pts_us);

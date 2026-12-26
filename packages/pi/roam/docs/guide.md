@@ -31,7 +31,7 @@ When `mode` is omitted, calls run locally if `wda_url`, a `local-` id, or a URL 
 `interact` uses one 0-based addressing model across cloud and local runs:
 
 1. Read the current screen with `direct: [{ type: "state" }]`. The response carries a monotonic `seq` and snapshot refs (`e0`, `e1`, ...).
-2. Target controls by snapshot ref (`{ type: "tap", ref: "e0", seq: 1 }`, `{ type: "fill", ref: "e2", seq: 1, text: "hello" }`), 0-based declarative selectors (`{ type: "tap", text: "Search", index: 0 }`, `desc`, or `res`), visual descriptions (`{ describe }` where supported, or `page.getByDescription(...)` in `code`), or raw coordinates (`{ type: "tap", x: 200, y: 640 }`).
+2. Target controls by snapshot ref (`{ type: "tap", ref: "e0", seq: 1 }`, `{ type: "fill", ref: "e2", seq: 1, text: "hello" }`), 0-based declarative selectors (`{ type: "tap", text: "Search", index: 0 }`, `desc`, or `res`), visual descriptions (`{ describe }` where supported, such as `await phone.tap({ describe: "the search icon" })` in `code`), or raw coordinates (`{ type: "tap", x: 200, y: 640 }`).
 3. If the screen changed, a ref action stops without tapping or typing and returns `stale_ref` with a fresh screen in `output`. Retry only the refused action against the new `seq` and refs.
 
 ## Live View side pane

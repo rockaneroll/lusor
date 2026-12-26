@@ -5,7 +5,7 @@ description: Use when extracting text, structured JSON, screenshots, videos, or 
 
 # Phone app data and grounded extraction
 
-Use Lusor's app-data tools to read real iPhone and Android app screens, extract grounded Markdown or JSON, watch app videos, and run deterministic `page.*` scripts or direct turns. Screens use `app://<app>/<path>` addresses with lowercase hyphenated segments (for example `app://settings/general/about`). This skill works on its own without other Lusor skills.
+Use Lusor's app-data tools to read real iPhone and Android app screens, extract grounded Markdown or JSON, watch app videos, and run deterministic `phone.*` scripts or direct turns. Screens use `app://<app>/<path>` addresses with lowercase hyphenated segments (for example `app://settings/general/about`). This skill works on its own without other Lusor skills.
 
 ## Check availability, phone selection, and app skills
 
@@ -28,7 +28,7 @@ Use Lusor's app-data tools to read real iPhone and Android app screens, extract 
    - `lusor_crawl` opens every row unless filtered, including rows that act when tapped (Shut Down, Sign Out, Delete, dialable numbers, payment rows). Always pass explicit read-only `include_paths` (anchored patterns like `["^/general/about$", "^/general/software-update$"]` are safest across languages) or `exclude_paths`.
    - Start with `lusor_crawl({ url, limit, max_depth, include_paths, exclude_paths, formats, phone_id, fresh_launch, wait_seconds })`, then poll and paginate with `lusor_check_crawl_status({ id, cursor, limit, wait_seconds: 50, include_errors })`. Stop a crawl with `lusor_stop({ id })`.
 5. **Run multi-turn code, prompts, or direct actions (`lusor_interact` and `lusor_interact_stop`):**
-   - Start with `url` plus `prompt`, JavaScript `code` (`page.snapshot()`, `getByRef`, `getByText`, `getByLabel`, `getByTestId`, `getByDescription`, `tap`, `longTap`, `fill`, `scroll`, `goto`, `textContent`), or `direct` actions (`state`, `tap`, `fill` with `{ ref, seq }` or 0-based selectors, `swipe`, `type`, `key`, `setClipboard`, `openUrl`), or start `direct` alone on the current screen, or continue an open session by `id`.
+   - Start with `url` plus `prompt`, JavaScript `code` (`phone.snapshot()`, `phone.screenshot()`, `phone.tap(target)`, `phone.longTap(target)`, `phone.type(target, text)`, `phone.press(key)`, `phone.back()`, `phone.home()`, `phone.scroll(direction)`, `phone.swipe(...)`, `phone.open(appOrUrl)`, `phone.wait(target)`, `phone.text(target)`, `phone.visible(target)`, `phone.count(target)` with target objects `{ ref, seq? }`, `{ text | desc | res, index? }`, or `{ describe }`, plus `{ x, y }` coordinates on `phone.tap` and `phone.longTap` only), or `direct` actions (`state`, `tap`, `fill` with `{ ref, seq }` or 0-based selectors, `swipe`, `type`, `key`, `setClipboard`, `openUrl`), or start `direct` alone on the current screen, or continue an open session by `id`.
    - Never use legacy 1-based bare `index` targeting. On `stale_ref`, read the returned fresh screen (or run `state`) and retry only the refused action.
    - Poll unfinished turns with `lusor_interact({ id, wait_seconds: 50 })` alone, and close with `lusor_interact_stop({ id })` when done.
 

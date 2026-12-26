@@ -9,9 +9,14 @@ description: "일반적인 문제를 해결합니다: 휴대폰이 오프라인�
 
 <Tabs>
   <Tab title="내 iPhone">
-    iPhone이 iOS 27에서 [Lusor iPhone 앱](/ko/help/install-the-iphone-app)을 사용하는 경우 Wi-Fi에 연결된 상태를 유지하세요. 모바일 데이터는 아직 지원되지 않습니다.
+    iPhone이 iOS 27+ 또는 iOS 26(iOS 26.4+)에서 [Lusor AI](/ko/help/install-the-iphone-app)를 사용하는 경우 다음을 확인하세요.
 
-    iPhone이 Mac 앱을 통해 Lusor에 연결되는 경우 다음을 확인하세요.
+    1. iPhone을 Wi-Fi에 연결하고 **Lusor AI**를 엽니다.
+    2. Wi-Fi에서 **Workspace VPN**을 켭니다.
+    3. iOS 26에서 일회성 브라우저 페어링을 아직 완료하지 않았다면 USB로 연결해 **Chrome 또는 Edge**에서 일회성 페어링을 마치세요(Mac 불필요, 또는 선택적 대안으로 **Lusor for Mac** 사용). 웹 앱에서 **Devices**를 열고 iPhone을 선택한 뒤 **Settings**, **Enhancements**에서 **Wi-Fi pairing (iOS 26)** 상태(**Pair over USB** 버튼 또는 **Paired** 배지)를 확인할 수 있습니다.
+    4. iOS 26에서는 iPhone을 Wi-Fi에 연결해 두세요. 셀룰러 및 Wi-Fi 꺼짐 상태는 아직 지원되지 않습니다. iOS 27+에서는 **Settings**, **Enhancements**의 **Persist over mobile**에서 선택 사항인 **Lusor Link**로 모바일 데이터 지원을 추가할 수 있습니다.
+
+    iPhone이 **Lusor for Mac**(iOS 17부터 25 필수, iOS 26+ 선택적 대안)을 통해 Lusor에 연결되는 경우 다음을 확인하세요.
 
     1. Mac이 켜져 있고, 절전 상태가 아니며, 온라인 상태이고 Lusor가 열려 있어야 합니다. 메뉴 막대에서 Lusor 아이콘을 찾으세요.
     2. iPhone의 잠금이 해제되어 있어야 합니다. 잠겨 있는 동안에는 자동화가 일시 중지됩니다.
@@ -41,9 +46,11 @@ description: "일반적인 문제를 해결합니다: 휴대폰이 오프라인�
 
 ## 설정 중에 iPhone이 연결되지 않음
 
-Mac 앱의 설정 화면에 무엇이 잘못되었고 어떻게 해결하는지가 표시됩니다. 모든 메시지와 해결 방법은 [iPhone 연결: 문제 해결](/ko/help/connect-your-iphone#문제-해결)을 참고하세요.
+iOS 27+에서는 Wi-Fi에서 **Lusor AI**를 열고 **Workspace VPN**을 켜세요. iOS 26(iOS 26.4+)에서는 **Lusor AI**에서 Wi-Fi의 **Workspace VPN**을 켠 뒤 **Chrome 또는 Edge**에서 일회성 USB 페어링을 마치거나(Mac이나 Xcode 불필요) 선택적 대안으로 **Lusor for Mac**을 사용하세요. 웹 앱의 **Fix connection**(`/troubleshoot`)에서 단계별 점검을 진행할 수도 있습니다.
 
-가장 흔한 원인은 다음과 같습니다.
+**Lusor for Mac** 설정(iOS 17부터 25 필수, iOS 26+ 선택적 대안)의 경우 Mac 앱 화면에 무엇이 잘못되었고 어떻게 해결하는지가 표시됩니다. 모든 메시지와 해결 방법은 [iPhone 연결: 문제 해결](/ko/help/connect-your-iphone#문제-해결)을 참고하세요.
+
+Mac 설정(iOS 17부터 25)에서 가장 흔한 원인은 다음과 같습니다.
 
 - 전체 Xcode 대신 Command Line Tools가 설치되어 있음.
 - iPhone이 잠겨 있거나 Mac을 신뢰하지 않음.

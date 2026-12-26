@@ -1,0 +1,143 @@
+---
+title: "Callstack agent-device"
+sidebarTitle: "agent-device"
+description: "@lusor/agent-device 플러그인으로 Callstack agent-device에서 Lusor Cloud Android 및 iOS 기기와 페어링된 워크스페이스 휴대폰을 제어합니다."
+---
+
+[`@lusor/agent-device`](https://www.npmjs.com/package/@lusor/agent-device)(`0.1.0`, MIT)는 Callstack `agent-device`(`apiVersion: 3`, `provider: "lusor"`)용 Lusor 프로바이더 플러그인입니다. 모델 호출 없이 Lusor의 공개 `/v1/devices` 및 `/v1/interact` direct API를 통해 Lusor Cloud Android 및 iOS 기기와 워크스페이스에 페어링된 휴대폰을 제어합니다.
+
+## 요구 사항
+
+- Node.js 22.12 이상
+- `agent-device` 0.22.15 이상
+- [app.lusor.ai/settings/api-keys](https://app.lusor.ai/settings/api-keys)에서 발급한 Lusor API 키([인증](/ko/authentication) 참고)
+- 워크스페이스에 준비된 [Lusor Cloud Phone 또는 페어링된 개인 휴대폰](/ko/phones/personal-vs-cloud) 1대 이상
+
+## 설치
+
+npm에서 `agent-device`로 `@lusor/agent-device`를 설치하고 등록 여부를 확인합니다:
+
+```bash
+agent-device plugins add @lusor/agent-device
+agent-device plugins list
+```
+
+## 빠른 시작
+
+Lusor API 키를 내보내고 `agent-device`를 Lusor Android 휴대폰에 연결합니다:
+
+```bash
+export LUSOR_API_KEY="your-lusor-api-key"
+agent-device connect lusor --platform android --session my-phone
+```
+
+iOS를 대상으로 지정하거나 워크스페이스의 특정 휴대폰을 고정하려면 `--platform ios`와 `--device`를 전달합니다:
+
+```bash
+agent-device connect lusor --platform ios --session my-iphone --device "$LUSOR_DEVICE_ID"
+```
+
+연결되면 해당 세션에서 표준 `agent-device` 명령을 실행할 수 있습니다:
+
+```bash
+agent-device open com.android.settings --session my-phone
+agent-device snapshot --session my-phone
+agent-device click @e1 --session my-phone
+agent-device screenshot ./screen.png --session my-phone
+agent-device artifacts --session my-phone
+agent-device close --session my-phone
+```
+
+매 명령마다 `--session`을 반복하는 대신 `AGENT_DEVICE_SESSION=my-phone`을 내보낼 수도 있습니다.
+
+### 세션 수명 주기
+
+`agent-device connect lusor`는 휴대폰 세션을 시작하지 않고 `GET /v1/devices`로 API 키를 검증합니다. 플러그인은 첫 번째 기기 명령이 리스를 할당할 때 지연 방식으로 Lusor `/v1/interact` direct 세션을 시작하며, 리스가 해제되거나 종료될 때 `POST /v1/interact/<id>/stop`을 호출합니다.
+
+## 구성
+
+### 환경 변수
+
+| 변수 | 필수 여부 | 기본값 | 설명 |
+| --- | --- | --- | --- |
+| `LUSOR_API_KEY` | direct 모드에서 필수 | 없음 | Bearer 토큰으로 전송되는 Lusor 워크스페이스 API 키입니다. |
+| `LUSOR_API_URL` | 아니요 | `https://api.lusor.ai` | Lusor API 기본 URL입니다. 로컬 테스트용 루프백 HTTP URL을 제외하고 HTTPS를 사용해야 합니다. |
+| `LUSOR_DEVICE_ID` | 아니요 | 없음 | `--device`를 생략했을 때 사용할 선택적 기본 기기 ID 또는 이름입니다. |
+
+### 프로그래밍 방식 옵션
+
+JavaScript 또는 TypeScript에서 플러그인을 직접 ��베드할 때는 기본 팩토리에 옵션을 전달합니다:
+
+```ts
+import lusor from "@lusor/agent-device";
+
+const plugin = lusor({
+  apiKey: process.env.LUSOR_API_KEY,
+  apiUrl: "https://api.lusor.ai",
+  deviceId: "optional-device-id",
+});
+```
+
+팩토리 옵션으로 전달한 자격 증명은 해당하는 환경 변수를 재정의하며 데몬 자격 증명 지문에서 제외됩니다.
+
+## 지원되는 Android 및 iOS 동작
+
+플러그인은 모델 호출 없이 Lusor `/v1/interact` direct 턴으로 기기 명령을 실행합니다. 빈 입력으로 필드 지우기(`tap` 후 `clear`)와 최근 앱 전환기(`recent`)는 Android에서만 지원됩니다.
+
+| 동작 | Android | iOS | Lusor direct 동작 |
+| --- | --- | --- | --- |
+| 스냅샷 트리 | 예 | 예 | `state` |
+| PNG 스크린샷 | 예 | 예 | `screenshot` |
+| 탭 및 포커스 | 예 | 예 | `tap` |
+| 길게 누르기 | 예 | 예 | `durationMs`가 지정된 고정 위치 `swipe` |
+| 포커스된 필드에 입력 | 예 | 예 | `type` |
+| 좌표에 값 채우기 | 예 | 예 | `tap` 후 `clear: true`로 `type` |
+| 빈 입력으로 필드 지우기 | 예 | 아니요 | `tap` 후 `clear` |
+| 스크롤 및 한 손가락 스와이프 | 예 | 예 | `swipe` |
+| 뒤로 가기 | 예 | 예 | `back` |
+| 홈 화면 | 예 | 예 | `home` |
+| 최근 앱 전환기 | 예 | 아니요 | `recent` |
+| 키보드 엔터 및 키 입력 | 예 | 예 (지원되는 iOS 키) | `key` |
+| 클립보드 쓰기 | 예 | 예 | `setClipboard` |
+| 앱 열기 | 예 | 예 | `openApp` |
+| 앱 중지 | 예 | 예 | `stopApp` |
+| URL 또는 딥링크 열기 | 예 | 예 | `openUrl` |
+| 대기 | 예 | 예 | `wait` |
+
+## Live View 및 리플레이 아티팩트
+
+공개 Lusor API(`https://api.lusor.ai`)에서는 플러그인이 `agent-device`의 클라우드 아티팩트 프로바이더(`supportsArtifacts: true`)를 통해 세션의 Live View 및 리플레이 링크를 제공합니다:
+
+```text
+https://app.lusor.ai/session/<interactId>
+```
+
+이 링크는 세션이 실행 중일 때와 리스가 닫힌 뒤에도 계속 사용할 수 있습니다. `agent-device artifacts --session my-phone`으로 링크를 조회하거나 [Live View](/ko/phones/live-view)에서 세션을 확인하세요.
+
+## 호스팅 어태치먼트 모드
+
+`@lusor/agent-device`는 사전 예약된 클라우드 세션을 위한 `agent-device` 호스팅 어태치먼트 모드(`attachMode: "direct"`, `android` 및 `ios` 플랫폼)를 구현합니다.
+
+- `hostedAttachment.inspect(input)`은 네트워크 I/O 없이 동기적으로 어태치먼트를 검증합니다. 고정된 `https://api.lusor.ai` 오리진, 비어 있지 않은 `deviceId`, 유효한 범위 지정 세션 토큰, 미래 시점의 `expiresAt` 타임스탬프를 강제하고 시크릿이 포함되지 않은 안정적인 할당 식별자를 반환합니다.
+- `hostedAttachment.bind(host, input)`은 어태치먼트의 범위 지정 토큰과 사전 예약된 기기만 사용해 런타임을 구성합니다. 주변 환경 변수 자격 증명을 무시하고 기기 할당과 세션 정리를 건너뛰며, `expiresAt`가 지나는 즉시 fail-closed로 차단합니다.
+
+## 라이선스
+
+`@lusor/agent-device`는 MIT 라이선스 오픈소스입니다.
+
+## 다음 단계
+
+<CardGroup cols={2}>
+  <Card title="Direct 턴" icon="bolt" href="/ko/interact/direct">
+    기반이 되는 `/v1/interact` direct 동작과 세션 종료 동작을 확인합니다.
+  </Card>
+  <Card title="모바일 MCP 서버 비교" icon="scale-balanced" href="/ko/connect/compare-mobile-mcp">
+    Lusor MCP, Callstack agent-device, Mobile Next, Mobilerun, Appium을 비교합니다.
+  </Card>
+  <Card title="내 폰 vs Lusor Cloud 폰" icon="mobile" href="/ko/phones/personal-vs-cloud">
+    본인의 iPhone 또는 Android 휴대폰을 페어링하거나 워크스페이스에 Lusor Cloud Phone을 추가합니다.
+  </Card>
+  <Card title="빠른 시작" icon="rocket" href="/ko/quickstart">
+    API 키를 만들고 연결된 기기를 확인한 뒤 첫 Lusor 세션을 실행합니다.
+  </Card>
+</CardGroup>

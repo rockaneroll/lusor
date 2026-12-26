@@ -144,9 +144,9 @@ pub struct SecretHold {
 impl SecretHold {
     pub fn new() -> Self {
         let mut token: c_int = 0;
-        let registered = unsafe {
-            notify_register_check(SECRET_HOLD_NOTIFICATION.as_ptr().cast(), &mut token)
-        } == NOTIFY_STATUS_OK;
+        let registered =
+            unsafe { notify_register_check(SECRET_HOLD_NOTIFICATION.as_ptr().cast(), &mut token) }
+                == NOTIFY_STATUS_OK;
         if !registered {
             crate::log("secret hold: registration failed; the last frame is never repeated");
         }
@@ -324,6 +324,10 @@ impl HoldState {
 
     fn boundary_us(&self) -> Option<u64> {
         let tail = micros(SECRET_TAIL) + micros(CLOCK_MARGIN);
-        Some(self.cleared_us?.saturating_add(tail).max(self.pause_from_us?))
+        Some(
+            self.cleared_us?
+                .saturating_add(tail)
+                .max(self.pause_from_us?),
+        )
     }
 }

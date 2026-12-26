@@ -1,6 +1,6 @@
 ---
 name: mobile-qa-checkout
-description: "Run an end-to-end checkout QA check in Swag Labs using deterministic page.snapshot() and generational ref taps with StaleRefError recovery, falling back to the AI agent on unexpected screens."
+description: "Run an end-to-end checkout QA check in Swag Labs using deterministic phone.snapshot() and generational ref taps with StaleRefError recovery, falling back to the AI agent on unexpected screens."
 capabilities: [read, act]
 keywords: [qa, checkout, e2e, swag-labs, snapshot-refs, stale-ref, mobile-testing]
 platform: [android, ios]
@@ -8,7 +8,7 @@ platform: [android, ios]
 
 # Mobile QA checkout
 
-Run a deterministic mobile checkout smoke test from sign-in to Checkout Overview. The Kit uses `lusor.interact()` with a `page.*` script (`page.snapshot()`, `page.tap({ ref, seq })`, and `StaleRefError` recovery) for speed and repeatability, and falls back to an AI agent prompt turn on the same session when an unexpected screen interrupts the flow.
+Run a deterministic mobile checkout smoke test from sign-in to Checkout Overview. The Kit uses `lusor.interact()` with a `phone.*` script (`phone.snapshot()`, `phone.tap({ ref, seq })`, and `StaleRefError` recovery) for speed and repeatability, and falls back to an AI agent prompt turn on the same session when an unexpected screen interrupts the flow.
 
 ## Capabilities and pause gates
 

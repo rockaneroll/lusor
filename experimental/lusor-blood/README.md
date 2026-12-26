@@ -6,7 +6,7 @@ Experimental port of the deterministic Lusor Local core in [Blood](https://githu
 
 ## What this package implements
 
-`lusor-blood` compiles to a single 1.25 MiB native binary with zero `std.Unsafe`, zero FFI, and zero third-party dependencies.
+`lusor-blood` compiles to a single 1.25 MiB native CLI binary or a 1.26 MiB opt-in C-ABI static library with zero `std.Unsafe`, zero external C imports, and zero third-party dependencies.
 
 - **Screen formatter (`src/format.blood`, `src/filter.blood`, `src/sanitize.blood`, `src/app_names.blood`, `src/keys.blood`).** Byte-for-byte parity with `@lusor/format` (TypeScript) and `lusor-format` (Rust), verified across 269 golden test cases and 3 Android UI XML fixtures in `default` and `compact` modes. Implements exact ECMA-262 number formatting (including `1e-7`, `1e21`, `-0.0`, and fractional `visibility_pct`), UTF-16 redaction-safe 2048-unit truncation, prompt sanitization, 96 built-in app name mappings, and key normalization.
 - **Android UI XML parser (`src/uiautomator.blood`).** Pure Blood parser for `uiautomator dump` XML. Supports single-quoted and double-quoted attributes, named and numeric XML entities, UTF-8 and Korean Hangul labels, visibility clipping, password redaction, dominant package detection, display rotation, and Android 16 `drawing-order` with the parent-kept guard.
@@ -15,6 +15,7 @@ Experimental port of the deterministic Lusor Local core in [Blood](https://githu
   - **Android (`AdbTransport`).** Fixed-argv `adb` invocations via `std.sys.Process` with no shell interpolation. Works with Android phones over Wi-Fi (`adb connect` and Wireless Debugging), USB `adb`, and Android Emulators.
   - **iPhone (`WdaTransport`).** Plain HTTP/1.1 over loopback TCP (`http://127.0.0.1:8100`, `localhost`, or `[::1]`) using `std.sys.Net` and `std.sys.Poll` with bounded connect and receive timeouts. Calls Lusor's WebDriverAgent runner endpoints (`/status`, `/state`, `/vision/screenshot`, `/gestures/*`, `/inputs/*`) and rejects non-loopback or `https://` URLs. Works through an isolated local tunnel (`--wda-url`), USB `iproxy`, or iOS Simulators.
   - **Session confinement (`src/session.blood`).** Stores cross-turn session snapshots atomically with `0700` directory and `0600` file modes, holds a non-blocking exclusive per-session advisory lock across load, execute, and save for both direct turns and `--stop` (returning `busy` on contention), rejects symlink paths via `lstat`, and fails closed when `--id` is resumed with a conflicting `--device` or `--wda-url`.
+- **Opt-in C-ABI static library (`src/capi.blood`, `capi/test_harness.c`, `scripts/build-staticlib.sh`).** Exports five pure-logic C functions (`lusor_blood_version`, `lusor_blood_format_uiautomator_xml`, `lusor_blood_format_uiautomator_markdown`, `lusor_blood_sanitize_prompt_text`, and `lusor_blood_resolve_app_name`) using caller-owned output buffers with two-call size probing (`NULL, 0`), zero `std.Unsafe`, and zero Blood TLS or cryptography code.
 
 ## Build and test
 
@@ -46,6 +47,48 @@ blood build --release -o ./lusor-blood
 ```
 
 Supported `--direct` action types are `state`, `tap`, `fill`, `swipe`, `type`, `key`, `back`, `home`, `recent`, `openApp`, and `wait`.
+
+## C-ABI static library and iOS builds
+
+The static library build emits `liblusor_blood.a` and a generated C11 header `lusor_blood.h` with `blood build lusor_blood --release --emit staticlib --emit-header`. Every exported function writes length-delimited UTF-8 bytes (not NUL-terminated) into a caller-provided buffer and returns an integer status code:
+
+- `0`: success, `*out_written` holds the exact byte count written.
+- `1`: output buffer is too small, `*out_written` holds the required byte count. Call with `(NULL, 0)` first to query the exact size.
+- `2`: input bytes are not valid UTF-8.
+- `3`: invalid argument, such as zero screen dimensions or an out-of-range mode, filter, or platform value.
+- `4`: no built-in mapping or valid package identifier matched in `lusor_blood_resolve_app_name`.
+
+Buffer contract:
+
+- `out_written` must point to valid, aligned, writable `uint64_t` storage on every call, including size probes with `(NULL, 0)`.
+- Non-null input (`ptr, len`) and output (`out, out_cap`) buffers must be valid for their stated byte ranges and must not overlap.
+- Output bytes are length-delimited by `*out_written` with no trailing NUL terminator.
+
+Call `blood_thread_enter()` once per foreign host thread before calling any exported function, check `blood_last_trap_code() == 0` after calls, and call `blood_thread_leave()` before the thread exits.
+
+Build the host static library, compile and link `capi/test_harness.c` with `cc` or `clang`, and check byte-exact SHA-256 parity across all three XML fixtures:
+
+```bash
+bash scripts/build-staticlib.sh
+```
+
+Pass `--out-dir` to keep `liblusor_blood.a` and `lusor_blood.h` after verification:
+
+```bash
+bash scripts/build-staticlib.sh --out-dir ./capi/out
+```
+
+On macOS with Xcode installed, build arm64 static libraries for iOS devices and the iOS Simulator:
+
+```bash
+# iOS device (arm64); equivalent Blood target alias: ios-arm64
+bash scripts/build-staticlib.sh --target aarch64-apple-ios --out-dir ./capi/out/ios-arm64
+
+# iOS Simulator (arm64); equivalent Blood target alias: ios-sim-arm64
+bash scripts/build-staticlib.sh --target aarch64-apple-ios-simulator --out-dir ./capi/out/ios-sim-arm64
+```
+
+Blood `0.0.22` requires Apple platform SDKs to compile iOS targets. On Linux hosts without an iOS SDK, `--target aarch64-apple-ios` exits with `error: no iphoneos SDK found; install Xcode or set BLOOD_IOS_SDK` and `--target aarch64-apple-ios-simulator` exits with `error: no iphonesimulator SDK found; install Xcode or set BLOOD_IOS_SIMULATOR_SDK`. Set `BLOOD_IOS_SDK` or `BLOOD_IOS_SIMULATOR_SDK` explicitly if Xcode is installed at a non-default path.
 
 ## Benchmark highlights
 

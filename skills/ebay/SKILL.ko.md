@@ -10,7 +10,7 @@ bundle_id: com.ebay.iphone
 # eBay
 
 ## 앱 실행 및 이동
-- Android에서는 `device_openApp({app: "com.ebay.mobile"})`, iPhone에서는 `device_openApp({app: "com.ebay.iphone"})`로 앱을 엽니다.
+- Android에서는 `phone_open({app: "com.ebay.mobile"})`, iPhone에서는 `phone_open({app: "com.ebay.iphone"})`로 앱을 엽니다.
 - 비회원으로도 이용할 수 있습니다. 로그아웃 상태에서는 My eBay에 Sign in 버튼이 보입니다.
 - 하단 바에는 Home, My eBay, Search, Inbox, Selling이 있습니다. 위치가 아니라 라벨로 탭을 선택합니다.
 - 이전 세션의 상품 페이지가 그대로 열릴 수 있으므로 새 검색을 시작하기 전에 Home이나 Search로 돌아갑니다.

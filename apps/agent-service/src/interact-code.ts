@@ -17,131 +17,161 @@ const CLIPBOARD_FRAME_BYTES = (JSON_ESCAPED_BYTES_PER_BYTE + 1) * CLIPBOARD_MAX_
 const INTERACT_CODE_MAX_RUNNER_FRAME_BYTES = CLIPBOARD_FRAME_BYTES;
 
 export const INTERACT_TOOLS = [
-  "device_snapshot", "device_tap", "device_longTap", "device_fill", "device_wait", "device_swipe", "device_back",
-  "device_textContent", "device_isVisible", "device_count", "device_press", "page_goto",
-  "page_clipboard_get", "page_clipboard_set", "page_notifications_list", "page_files_push", "page_files_pull",
+  "phone_snapshot", "phone_screenshot", "phone_tap", "phone_longTap", "phone_type", "phone_wait", "phone_swipe", "phone_back",
+  "phone_home", "phone_text", "phone_visible", "phone_count", "phone_press", "phone_open",
+  "phone_clipboard_get", "phone_clipboard_set", "phone_notifications_list", "phone_files_push", "phone_files_pull",
 ] as const;
 export type InteractTool = (typeof INTERACT_TOOLS)[number];
 const INTERACT_TOOL_SET: ReadonlySet<string> = new Set(INTERACT_TOOLS);
-const ARGS_BYTES: Partial<Record<InteractTool, number>> = { page_files_push: 276 * 1024, page_clipboard_set: CLIPBOARD_SET_ARGS_BYTES };
-const RESULT_BYTES: Partial<Record<InteractTool, number>> = { page_files_pull: 276 * 1024, page_clipboard_get: CLIPBOARD_FRAME_BYTES };
+const ARGS_BYTES: Partial<Record<InteractTool, number>> = { phone_files_push: 276 * 1024, phone_clipboard_set: CLIPBOARD_SET_ARGS_BYTES };
+const RESULT_BYTES: Partial<Record<InteractTool, number>> = { phone_files_pull: 276 * 1024, phone_clipboard_get: CLIPBOARD_FRAME_BYTES };
 const isInteractTool = (name: string): name is InteractTool => INTERACT_TOOL_SET.has(name);
 const isRecord = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
 const WEB_OR_APP = /^(?:app|https?):\/\//i;
+const BARE_APP = /^[a-zA-Z0-9][a-zA-Z0-9._-]*$/;
 
-const PAGE_PRELUDE = `const page = (() => {
-  const unsupported = (name) => new Error(name + " is not supported in interact code yet");
+const PHONE_PRELUDE = `const phone = (() => {
+  const unsupported = (name) => new Error(name + " is not supported in interact code");
   const guard = (owner, target) => new Proxy(target, { get(t, p) {
     if (typeof p === "symbol" || p in t || p === "then" || p === "toJSON") return t[p];
     throw unsupported(owner + "." + String(p));
   } });
   const timeout = (o) => (o && o.timeout !== undefined ? { timeout: o.timeout } : {});
   const done = async (p) => { await p; };
-  const refTarget = (ref, seq) => {
-    if (typeof ref === "string") return seq !== undefined ? { ref, seq } : { ref };
-    if (ref && typeof ref === "object" && !Array.isArray(ref)) {
-      if ("index" in ref && ref.index !== undefined) {
-        throw new Error("snapshot ref targets do not support index; pass a single ref");
+  const asTarget = (t) => {
+    if (typeof t === "string") return { ref: t };
+    if (t && typeof t === "object" && !Array.isArray(t)) {
+      if ("id" in t && t.id !== undefined && "res" in t && t.res !== undefined) {
+        throw new Error("a target cannot specify both id and res; use id");
       }
-      if (seq !== undefined && "seq" in ref && ref.seq !== undefined && ref.seq !== seq) {
-        throw new Error("conflicting snapshot seq: target specifies " + String(ref.seq) + " but seq is " + String(seq));
+      if ("index" in t && t.index !== undefined) {
+        if ("ref" in t && t.ref !== undefined) {
+          throw new Error("snapshot ref targets do not support index; pass a single ref");
+        }
+        if ("describe" in t && t.describe !== undefined) {
+          throw new Error("describe selectors do not support index; name the specific occurrence in describe instead");
+        }
       }
-      return seq !== undefined && ref.seq === undefined ? { ...ref, seq } : ref;
-    }
-    return seq !== undefined ? { ref: String(ref), seq } : { ref: String(ref) };
-  };
-  const checkTargetIndex = (t) => {
-    if (t && typeof t === "object" && !Array.isArray(t) && "index" in t && t.index !== undefined) {
-      if ("ref" in t && t.ref !== undefined) {
-        throw new Error("snapshot ref targets do not support index; pass a single ref");
-      }
-      if ("describe" in t && t.describe !== undefined) {
-        throw new Error("describe selectors do not support index; name the specific occurrence in describe instead");
+      if ("id" in t && t.id !== undefined) {
+        const { id, ...rest } = t;
+        return { ...rest, res: id };
       }
     }
     return t;
   };
-  const asTarget = (t) => (typeof t === "string" ? { ref: t } : checkTargetIndex(t));
-  const rejectIndex = (selector, name) => {
-    if (selector && "ref" in selector && selector.ref !== undefined) {
-      throw new Error(name + " does not support index; pass a single snapshot ref");
-    }
-    if (selector && "describe" in selector && selector.describe !== undefined) {
-      throw new Error(name + " does not support index; name the specific occurrence in getByDescription instead");
-    }
+  const isPressOpts = (v) => {
+    if (!v || typeof v !== "object" || Array.isArray(v)) return false;
+    return Object.keys(v).every((k) => k === "timeout" || k === "irreversible");
   };
-  const locator = (selector, name) => guard(name, {
-    nth: (i) => {
-      rejectIndex(selector, name + ".nth(" + i + ")");
-      return locator({ ...selector, index: i }, name + ".nth(" + i + ")");
+  const swipe = async (fromOrOpts, to) => {
+    if (
+      fromOrOpts && typeof fromOrOpts === "object" && !Array.isArray(fromOrOpts) &&
+      to && typeof to === "object" && !Array.isArray(to) &&
+      fromOrOpts.x !== undefined && fromOrOpts.y !== undefined &&
+      to.x !== undefined && to.y !== undefined
+    ) {
+      await tools.phone_swipe({ startX: fromOrOpts.x, startY: fromOrOpts.y, endX: to.x, endY: to.y });
+      return;
+    }
+    if (typeof fromOrOpts === "string") {
+      await tools.phone_swipe({ direction: fromOrOpts });
+      return;
+    }
+    if (fromOrOpts && typeof fromOrOpts === "object" && !Array.isArray(fromOrOpts)) {
+      if (fromOrOpts.duration !== undefined) throw unsupported("phone.swipe's duration option");
+      if (fromOrOpts.direction !== undefined) {
+        await tools.phone_swipe({ direction: fromOrOpts.direction });
+        return;
+      }
+      if (fromOrOpts.startX !== undefined || fromOrOpts.startY !== undefined || fromOrOpts.endX !== undefined || fromOrOpts.endY !== undefined) {
+        await tools.phone_swipe({ startX: fromOrOpts.startX, startY: fromOrOpts.startY, endX: fromOrOpts.endX, endY: fromOrOpts.endY });
+        return;
+      }
+      if (fromOrOpts.from && fromOrOpts.to) {
+        await tools.phone_swipe({ startX: fromOrOpts.from.x, startY: fromOrOpts.from.y, endX: fromOrOpts.to.x, endY: fromOrOpts.to.y });
+        return;
+      }
+    }
+    throw new Error("phone.swipe: pass (from, to), {from: {x, y}, to: {x, y}}, {startX, startY, endX, endY}, or a direction");
+  };
+  return guard("phone", {
+    snapshot: (o) => tools.phone_snapshot(o || {}),
+    screenshot: () => tools.phone_screenshot({}),
+    tap: (target, o) => done(tools.phone_tap({ selector: asTarget(target), ...timeout(o) })),
+    longTap: (target, o) => done(tools.phone_longTap({ selector: asTarget(target), ...(o && o.duration !== undefined ? { duration: o.duration } : {}), ...timeout(o) })),
+    type: (target, text, o) => done(tools.phone_type({ selector: asTarget(target), text: String(text), ...timeout(o) })),
+    press: (key, targetOrOpts, o) => {
+      if (targetOrOpts === undefined) {
+        return done(tools.phone_press({ key: String(key), ...timeout(o) }));
+      }
+      if (o === undefined && isPressOpts(targetOrOpts)) {
+        return done(tools.phone_press({ key: String(key), ...timeout(targetOrOpts) }));
+      }
+      return done(tools.phone_press({ key: String(key), selector: asTarget(targetOrOpts), ...timeout(o) }));
     },
-    first: () => {
-      rejectIndex(selector, name + ".first()");
-      return locator({ ...selector, index: 0 }, name + ".first()");
+    back: () => done(tools.phone_back({})),
+    home: () => done(tools.phone_home({})),
+    scroll: (direction, o) => {
+      if (o !== undefined && (!o || typeof o !== "object" || Object.keys(o).length > 0)) {
+        if (o && typeof o === "object" && o.behavior !== undefined) throw unsupported("phone.scroll's behavior option");
+        throw unsupported("phone.scroll options");
+      }
+      return done(tools.phone_swipe({ direction }));
     },
-    tap: (o) => done(tools.device_tap({ selector, ...timeout(o) })),
-    click: (o) => done(tools.device_tap({ selector, ...timeout(o) })),
-    longTap: (o) => done(tools.device_longTap({ selector, ...(o && o.duration !== undefined ? { duration: o.duration } : {}), ...timeout(o) })),
-    fill: (value, o) => done(tools.device_fill({ selector, value: String(value), ...timeout(o) })),
-    press: (key, o) => done(tools.device_press({ key: String(key), selector, ...timeout(o) })),
-    textContent: async () => (await tools.device_textContent({ selector })).text,
-    isVisible: async () => (await tools.device_isVisible({ selector })).visible,
-    count: async () => (await tools.device_count({ selector })).count,
-    waitFor: async (o) => {
-      const wantGone = Boolean(o && (o.state === "hidden" || o.state === "detached"));
-      if (selector && typeof selector.ref === "string") {
-        const { visible } = await tools.device_isVisible({ selector });
+    swipe,
+    open: (target, o) => {
+      if (target && typeof target === "object" && !Array.isArray(target)) {
+        return done(tools.phone_open({
+          ...(target.url !== undefined ? { url: String(target.url) } : {}),
+          ...(target.app !== undefined ? { app: target.app } : {}),
+          ...(target.action !== undefined ? { action: target.action } : {}),
+          ...(target.extras !== undefined ? { extras: target.extras } : {}),
+          ...(target.freshLaunch !== undefined ? { freshLaunch: target.freshLaunch } : {}),
+        }));
+      }
+      return done(tools.phone_open({
+        ...(target !== undefined && target !== null ? { url: String(target) } : {}),
+        ...(o && o.app !== undefined ? { app: o.app } : {}),
+        ...(o && o.action !== undefined ? { action: o.action } : {}),
+        ...(o && o.extras !== undefined ? { extras: o.extras } : {}),
+        ...(o && o.freshLaunch !== undefined ? { freshLaunch: o.freshLaunch } : {}),
+      }));
+    },
+    wait: async (msOrTarget, o) => {
+      if (typeof msOrTarget === "number") {
+        await tools.phone_wait({ ms: msOrTarget });
+        return;
+      }
+      const selector = asTarget(msOrTarget);
+      const wantGone = Boolean(o && (o.state === "gone" || o.state === "hidden" || o.state === "detached"));
+      if (selector && typeof selector === "object" && typeof selector.ref === "string") {
+        const { visible } = await tools.phone_visible({ selector });
         if (visible === wantGone) {
           throw new Error("TimeoutError: wait: " + selector.ref + " is " + (visible ? "visible" : "not visible") + " (wanted " + (wantGone ? "gone" : "visible") + ")");
         }
         return;
       }
-      await tools.device_wait({ selector, state: wantGone ? "gone" : "visible", ...timeout(o) });
+      await tools.phone_wait({
+        selector,
+        state: wantGone ? "gone" : "visible",
+        ...(o && o.scroll === true ? { scroll: true } : {}),
+        ...timeout(o),
+      });
     },
-    scrollIntoViewIfNeeded: (o) => done(tools.device_wait({ selector, state: "visible", scroll: true, ...timeout(o) })),
-  });
-  const by = (kind, method) => (value) => locator({ [kind]: String(value) }, "page." + method + "(" + JSON.stringify(String(value)) + ")");
-  return guard("page", {
-    snapshot: (o) => tools.device_snapshot(o || {}),
-    getByRef: (ref, seq) => locator(refTarget(ref, seq), "page.getByRef(" + JSON.stringify(typeof ref === "string" ? ref : ref && ref.ref) + ")"),
-    getByText: by("text", "getByText"),
-    getByLabel: by("desc", "getByLabel"),
-    getByTestId: by("res", "getByTestId"),
-    getByDescription: by("describe", "getByDescription"),
-    tap: async (target, o) => {
-      await tools.device_tap({ selector: asTarget(target), ...timeout(o) });
-    },
-    longTap: async (target, o) => {
-      await tools.device_longTap({ selector: asTarget(target), ...(o && o.duration !== undefined ? { duration: o.duration } : {}), ...timeout(o) });
-    },
-    fill: async (target, value, o) => {
-      await tools.device_fill({ selector: asTarget(target), value: String(value), ...timeout(o) });
-    },
-    goto: (url, o) => done(tools.page_goto({ url: String(url), ...(o && o.app !== undefined ? { app: o.app } : {}),
-      ...(o && o.action !== undefined ? { action: o.action } : {}), ...(o && o.extras !== undefined ? { extras: o.extras } : {}),
-      ...(o && o.freshLaunch !== undefined ? { freshLaunch: o.freshLaunch } : {}) })),
-    goBack: () => done(tools.device_back({})),
-    waitForTimeout: (ms) => done(tools.device_wait({ ms })),
-    scroll: (direction, o) => {
-      if (o && o.behavior !== undefined) throw unsupported("page.scroll's behavior option");
-      return done(tools.device_swipe({ direction }));
-    },
-    swipe: (o) => {
-      if (o && o.duration !== undefined) throw unsupported("page.swipe's duration option");
-      return done(tools.device_swipe({ startX: o.from.x, startY: o.from.y, endX: o.to.x, endY: o.to.y }));
-    },
-    keyboard: guard("page.keyboard", { press: (key) => done(tools.device_press({ key: String(key) })) }),
-    clipboard: guard("page.clipboard", {
-      get: async () => (await tools.page_clipboard_get({})).text,
-      set: (text) => done(tools.page_clipboard_set({ text })),
+    text: async (target) => (await tools.phone_text({ selector: asTarget(target) })).text,
+    visible: async (target) => (await tools.phone_visible({ selector: asTarget(target) })).visible,
+    count: async (target) => (await tools.phone_count({ selector: asTarget(target) })).count,
+    clipboard: guard("phone.clipboard", {
+      get: async () => (await tools.phone_clipboard_get({})).text,
+      set: (text) => done(tools.phone_clipboard_set({ text })),
     }),
-    notifications: guard("page.notifications", {
-      list: (o) => tools.page_notifications_list({ ...(o && o.app !== undefined ? { app: o.app } : {}),
+    notifications: guard("phone.notifications", {
+      list: (o) => tools.phone_notifications_list({ ...(o && o.app !== undefined ? { app: o.app } : {}),
         ...(o && o.replyableOnly !== undefined ? { replyableOnly: o.replyableOnly } : {}) }),
     }),
-    files: guard("page.files", {
-      push: (path, contentBase64) => tools.page_files_push({ path, contentBase64 }),
-      pull: (path) => tools.page_files_pull({ path }),
+    files: guard("phone.files", {
+      push: (path, contentBase64) => tools.phone_files_push({ path, contentBase64 }),
+      pull: (path) => tools.phone_files_pull({ path }),
     }),
   });
 })();
@@ -176,11 +206,11 @@ export function wrapInteractCode(code: string, outPrefix: string): string {
     globalThis: { value: safeGlobalThis, enumerable: true },
   });
   Object.freeze(safeGlobalThis);
-  ${PAGE_PRELUDE}
+  ${PHONE_PRELUDE}
   const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
-  const run = new AsyncFunction("page", "tools", "console", "globalThis", ${JSON.stringify(code)});
+  const run = new AsyncFunction("phone", "tools", "console", "globalThis", ${JSON.stringify(code)});
   try {
-    return await run(page, tools, rawConsole, safeGlobalThis);
+    return await run(phone, tools, rawConsole, safeGlobalThis);
   } catch (err) {
     if (typeof err === "object" && err !== null) {
       const orig = toolErrors.get(err);
@@ -364,23 +394,32 @@ export async function runInteractCode(
   const outPrefix = `\0lusor_settled_${randomBytes(16).toString("hex")}:`;
   const refusals = new Set<string>();
   const run = (name: InteractTool, record: Record<string, unknown>, signal: AbortSignal) => {
-    if (name === "device_snapshot") {
+    if (name === "phone_snapshot") {
       return call(name, {
         ...(record.options !== undefined ? { options: record.options } : {}),
         ...(record.full !== undefined ? { full: record.full } : {}),
       }, signal);
     }
-    if (name !== "page_goto") return call(name, record, signal);
-    if (record.freshLaunch !== undefined && typeof record.freshLaunch !== "boolean") throw new Error("page.goto: freshLaunch must be true or false");
-    const url = String(record.url);
-    if (record.action !== undefined || record.extras !== undefined || !WEB_OR_APP.test(url.trim())) {
-      if (record.freshLaunch === true) throw new ScrapeAddressError("page.goto: freshLaunch opens an app:// or web address from scratch; a custom scheme or an intent takes none");
-      const checked = validateOpenIntent({ url, ...(record.app !== undefined ? { app: record.app } : {}),
-        ...(record.action !== undefined ? { action: record.action } : {}), ...(record.extras !== undefined ? { extras: record.extras } : {}) });
-      if (!checked.ok) throw new ScrapeAddressError(`page.goto: ${checked.error}`);
-      return call(name, { intent: checked.value }, signal);
+    if (name !== "phone_open") return call(name, record, signal);
+    if (record.freshLaunch !== undefined && typeof record.freshLaunch !== "boolean") throw new Error("phone.open: freshLaunch must be true or false");
+    const url = record.url !== undefined ? String(record.url) : undefined;
+    const trimmedUrl = url?.trim();
+    if (record.action === undefined && record.extras === undefined) {
+      if (trimmedUrl === undefined && typeof record.app === "string" && record.app.trim() !== "") {
+        return call(name, { ...parseAddress(`app://${encodeURIComponent(record.app.trim())}`), ...(record.freshLaunch === true ? { freshLaunch: true } : {}) }, signal);
+      }
+      if (trimmedUrl !== undefined && !trimmedUrl.includes(":") && BARE_APP.test(trimmedUrl)) {
+        return call(name, { ...parseAddress(`app://${encodeURIComponent(trimmedUrl)}`, record.app), ...(record.freshLaunch === true ? { freshLaunch: true } : {}) }, signal);
+      }
+      if (trimmedUrl !== undefined && WEB_OR_APP.test(trimmedUrl)) {
+        return call(name, { ...parseAddress(trimmedUrl, record.app), ...(record.freshLaunch === true ? { freshLaunch: true } : {}) }, signal);
+      }
     }
-    return call(name, { ...parseAddress(url, record.app), ...(record.freshLaunch === true ? { freshLaunch: true } : {}) }, signal);
+    if (record.freshLaunch === true) throw new ScrapeAddressError("phone.open: freshLaunch opens an app://, app name/id, or web address from scratch; a custom scheme or an intent takes none");
+    const checked = validateOpenIntent({ ...(url !== undefined ? { url } : {}), ...(record.app !== undefined ? { app: record.app } : {}),
+      ...(record.action !== undefined ? { action: record.action } : {}), ...(record.extras !== undefined ? { extras: record.extras } : {}) });
+    if (!checked.ok) throw new ScrapeAddressError(`phone.open: ${checked.error}`);
+    return call(name, { intent: checked.value }, signal);
   };
   const tools: CodemodeTool[] = INTERACT_TOOLS.map((name) => ({
     name,

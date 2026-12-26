@@ -10,7 +10,7 @@ bundle_id: com.expedia.bookings
 # Expedia
 
 ## 앱 실행 및 이동
-- `device_openApp({app: "com.expedia.bookings"})`로 앱을 엽니다. Android와 iPhone의 앱 ID가 동일합니다.
+- `phone_open({app: "com.expedia.bookings"})`로 앱을 엽니다. Android와 iPhone의 앱 ID가 동일합니다.
 - 로그인하지 않아도 검색할 수 있습니다.
 - 하단 바에는 Home, Search, Trips, Inbox, Account가 있고 Home 상단에 Stays, Flights, Cars, Packages 카테고리가 있습니다. 위치가 아니라 라벨로 선택합니다.
 

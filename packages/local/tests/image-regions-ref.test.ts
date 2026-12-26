@@ -53,6 +53,7 @@ describe("parseImageCheck { ref } support", () => {
     if ("error" in parsed) return;
     expect(parsed.images.good).toEqual({ ref: "e1" });
     expect(parsed.badImages.badRef).toContain("not a valid snapshot ref");
+    expect(parsed.badImages.badRef).toContain("phone_snapshot");
     expect(parsed.badImages.badSeq).toContain("invalid snapshot seq");
     expect(parsed.badImages.conflict).toContain("conflicting snapshot seq");
     expect(parsed.badImages.extra).toContain('{ref: "e0"}');

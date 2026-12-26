@@ -29,7 +29,7 @@ Dify Cloud 또는 자체 호스팅 Dify에서 [Dify Marketplace의 Lusor 플러�
 | `search` | `POST /v1/search`, `GET /v1/search/{id}` | 자격이 있는 워크스페이스에서 TikTok, Instagram 또는 YouTube 내부의 비디오를 검색합니다. |
 | `crawl` | `POST /v1/crawl`, `GET /v1/crawl/{id}` | 시작 `app://` 주소에서 모바일 앱 내부의 여러 페이지를 순회합니다. |
 | `map` | `POST /v1/map` | 휴대폰을 건드리지 않고 Lusor 앱 인덱스에서 알려진 `app://` 화면 주소를 나열합니다. |
-| `interact` | `POST /v1/interact`, `POST /v1/interact/{id}`, `GET /v1/interact/{id}`, `POST /v1/interact/{id}/stop` | `prompt`, JavaScript `page.*` `code`, 또는 0 기반 `direct` 액션(`ref` + `seq`, 0 기반 `text`/`desc`/`res` 선택자, 또는 `x`/`y` 좌표)으로 멀티턴 상호작용을 실행합니다. |
+| `interact` | `POST /v1/interact`, `POST /v1/interact/{id}`, `GET /v1/interact/{id}`, `POST /v1/interact/{id}/stop` | `prompt`, 플랫 JavaScript `phone.*` `code`, 또는 0 기반 `direct` 액션(`ref` + `seq`, 0 기반 `text`/`desc`/`res` 선택자, 또는 `x`/`y` 좌표)으로 멀티턴 상호작용을 실행합니다. |
 | `agent` | `POST /v1/agent`, `GET /v1/agent/{id}` | 선택적 JSON Schema 출력과 함께 자율 모바일 에이전트 작업을 실행합니다. |
 
 플러그인 소스 코드는 [github.com/lusor-ai/lusor/tree/main/integrations/dify](https://github.com/lusor-ai/lusor/tree/main/integrations/dify)에 있습니다.

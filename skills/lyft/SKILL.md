@@ -10,7 +10,7 @@ bundle_id: com.zimride.instant
 # Lyft
 
 ## Opening
-- Open it with `device_openApp({app: "me.lyft.android"})` on Android or `device_openApp({app: "com.zimride.instant"})` on iPhone.
+- Open it with `phone_open({app: "me.lyft.android"})` on Android or `phone_open({app: "com.zimride.instant"})` on iPhone.
 - A welcome screen reads "Let's get you there" with a Get started button. Get started leads to "Welcome to Lyft", a phone number screen for signing up or logging in.
 
 ## The sign-in wall

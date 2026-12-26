@@ -450,17 +450,17 @@ export function registerIos(mobile: MobileSession): void {
 
     async function captureIosUiState(signal?: AbortSignal, full = false, requireTree = false, trees = false, ocrFallback = true): Promise<IosStateResult> {
       if (signal?.aborted) {
-        return { ok: false, text: "device_snapshot failed: aborted", details: { error: true, error_message: "aborted" } };
+        return { ok: false, text: "phone_snapshot failed: aborted", details: { error: true, error_message: "aborted" } };
       }
       mobile.iosNativeRoute = undefined;
       iosOcrFallbackEls = [];
       await awaitWithAbort(deviceClock.ready(), signal);
       if (signal?.aborted) {
-        return { ok: false, text: "device_snapshot failed: aborted", details: { error: true, error_message: "aborted" } };
+        return { ok: false, text: "phone_snapshot failed: aborted", details: { error: true, error_message: "aborted" } };
       }
       const scrubHoldError = await ensureScrubRegistryComplete();
       if (signal?.aborted) {
-        return { ok: false, text: "device_snapshot failed: aborted", details: { error: true, error_message: "aborted" } };
+        return { ok: false, text: "phone_snapshot failed: aborted", details: { error: true, error_message: "aborted" } };
       }
       if (scrubHoldError) {
         iosIndexedTargets = new Map();
@@ -481,7 +481,7 @@ export function registerIos(mobile: MobileSession): void {
             timeoutMs: 21_000,
           });
       if (signal?.aborted) {
-        return { ok: false, text: "device_snapshot failed: aborted", details: { error: true, error_message: "aborted" } };
+        return { ok: false, text: "phone_snapshot failed: aborted", details: { error: true, error_message: "aborted" } };
       }
       const rawTree = dispatched.ok ? (findIosState(dispatched.capture)?.a11y_tree ?? "") : "";
       const result: ShellCommandResult = dispatched.ok
@@ -495,7 +495,7 @@ export function registerIos(mobile: MobileSession): void {
         const message = disconnect?.message ?? result.error_message;
         return {
           ok: false,
-          text: `device_snapshot failed: ${message}`,
+          text: `phone_snapshot failed: ${message}`,
           details: { error: true, error_message: message, status: result.status, ...(disconnect ? { code: disconnect.code } : {}) },
         };
       }
@@ -636,8 +636,8 @@ export function registerIos(mobile: MobileSession): void {
       const valid = [...iosIndexedTargets.keys()];
       return iosRefusal(
         valid.length > 0
-          ? `${name}: index ${index} is not in the latest device_snapshot. Call device_snapshot and target the element by its snapshot ref.`
-          : `${name}: no iOS state is cached. Call device_snapshot first and target the element by its snapshot ref.`,
+          ? `${name}: index ${index} is not in the latest phone_snapshot. Call phone_snapshot and target the element by its snapshot ref.`
+          : `${name}: no iOS state is cached. Call phone_snapshot first and target the element by its snapshot ref.`,
         { error: true, index, valid_indices: valid },
       );
     };
@@ -712,10 +712,10 @@ export function registerIos(mobile: MobileSession): void {
     registerToolMU({
       name: DEVICE_SNAPSHOT_TOOL,
       label: "Get iOS UI State",
-      promptSnippet: byokScreen ? BYOK_SNAPSHOT_SCREEN_SNIPPET : screenSession ? TOOL_SNIPPETS.device_snapshot_screen : TOOL_SNIPPETS.device_snapshot,
+      promptSnippet: byokScreen ? BYOK_SNAPSHOT_SCREEN_SNIPPET : screenSession ? TOOL_SNIPPETS.phone_snapshot_screen : TOOL_SNIPPETS.phone_snapshot,
       description: byokScreen ? BYOK_SNAPSHOT_SCREEN_DESCRIPTION : screenSession
-        ? "Read the current iPhone screen from a screenshot: returns it as JSON {source, seq, app, title, elements: [{ref, type, text, desc, res, box}], icons_pending}, one element per thing it reads, box [left, top, right, bottom] in points. Use {ref: \"e0\"} on current-screen device_* calls or {describe: \"the copy icon\"} for unlisted icons. No action is performed."
-        : "Read the current iPhone screen from its accessibility tree: returns it as JSON {seq, app, title, elements: [{ref, type, text, desc, res, box}]}, box [left, top, right, bottom] in points. Pass {ref: \"e0\"} from this snapshot into current-screen device_* actions, or copy text, desc or res for declarative selectors. No action is performed.",
+        ? "Read the current iPhone screen from a screenshot: returns it as JSON {source, seq, app, title, elements: [{ref, type, text, desc, res, box}], icons_pending}, one element per thing it reads, box [left, top, right, bottom] in points. Use {ref: \"e0\"} on current-screen phone_* calls or {describe: \"the copy icon\"} for unlisted icons. No action is performed."
+        : "Read the current iPhone screen from its accessibility tree: returns it as JSON {seq, app, title, elements: [{ref, type, text, desc, res, box}]}, box [left, top, right, bottom] in points. Pass {ref: \"e0\"} from this snapshot into current-screen phone_* actions, or copy text, desc or res for declarative selectors. No action is performed.",
       ...deviceReadFields(),
       parameters: Type.Object({
         options: Type.Optional(CaptureOptionsSchema),
@@ -1163,7 +1163,7 @@ export function registerIos(mobile: MobileSession): void {
           "Provide the secret_id (stored ids are listed in the CREDENTIALS section of your system prompt; a 'session.*' " +
           "id comes from request_secret, a '1p:…' id from a 1Password tool's get_item); the harness resolves the real value outside your context and types it " +
           "on-device. Only pass a secret_id that belongs to the current app, site, or account; never fall back to an unrelated vault item (call request_secret instead if none matches). " +
-          "Focus the field with device_tap first, then call this without index. " +
+          "Focus the field with phone_tap first, then call this without index. " +
           "Pass clear=true to clear the field before typing. The result " +
           "never contains the secret value, and the field reads [secure] in later UI states. Some credentials are " +
           "restricted to specific apps: if the call returns package_mismatch you are in the wrong app: open the app " +
@@ -1173,7 +1173,7 @@ export function registerIos(mobile: MobileSession): void {
             description: "Vault secret id in slug.field form (e.g. 'instagram.password'), or a '1p:…' id from 1Password get_item. See CREDENTIALS in the system prompt.",
           }),
           index: Type.Optional(Type.Number({
-            description: "Legacy optional element index. Omit after focusing the field with device_tap to type into the currently focused field.",
+            description: "Legacy optional element index. Omit after focusing the field with phone_tap to type into the currently focused field.",
           })),
           clear: Type.Optional(Type.Boolean({ description: "Clear the field before typing (default false)." })),
           progress: ProgressField,
@@ -1211,16 +1211,16 @@ export function registerIos(mobile: MobileSession): void {
       promptSnippet: toolSnippet("set_value"),
       description:
         "Set a picker wheel (a PickerWheel node in the screen read: alarm and timer times, dates, quantities) to an exact row. " +
-        "Pass x and y inside the wheel's box from device_snapshot and value in the wheel's own format as the snapshot shows it, " +
+        "Pass x and y inside the wheel's box from phone_snapshot and value in the wheel's own format as the snapshot shows it, " +
         "e.g. \"5 o'clock\", \"30 minutes\", \"PM\"; a bare number such as \"5\" also works. Set each wheel with its own call. Fails when no wheel is there " +
         "or the wheel has no such row; the error names the value the wheel shows, so read the format from it and retry. " +
         "While set_value works, never swipe or drag a PickerWheel to change it. If it reports it isn't available on this iPhone, " +
         "tap the wheel at its centre x and centre y ± one ninth of its height instead (+ moves one row down the list, the value increases; " +
         "− one row up), reading the value after each tap.",
       parameters: Type.Object({
-        index: Type.Optional(Type.Number({ description: "Legacy optional picker-wheel index. Prefer passing x and y inside the wheel's box from device_snapshot." })),
-        x: Type.Optional(Type.Number({ description: "Screen x inside the wheel's box from device_snapshot, in iOS points." })),
-        y: Type.Optional(Type.Number({ description: "Screen y inside the wheel's box from device_snapshot, in iOS points." })),
+        index: Type.Optional(Type.Number({ description: "Legacy optional picker-wheel index. Prefer passing x and y inside the wheel's box from phone_snapshot." })),
+        x: Type.Optional(Type.Number({ description: "Screen x inside the wheel's box from phone_snapshot, in iOS points." })),
+        y: Type.Optional(Type.Number({ description: "Screen y inside the wheel's box from phone_snapshot, in iOS points." })),
         value: Type.String({ description: "The row to select, in the wheel's own format, e.g. \"5 o'clock\", \"30 minutes\", \"PM\"." }),
         capture: CaptureField,
         progress: ProgressField,

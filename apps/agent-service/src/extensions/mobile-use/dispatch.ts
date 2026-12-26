@@ -348,7 +348,7 @@ export function createDispatch(mobile: MobileSession) {
             `stopped at chunk ${i + 1} of ${chunks.length} (${res.error_message}). ${typed} of ${text.length} characters were ` +
             `typed by the ${i} completed chunk(s); chunk ${i + 1} (${chunk.length} characters) may have typed none, part or all of them` +
             (timedOut ? ", and may still be typing: the phone runs your next action only after it ends" : "") +
-            ". Nothing more was sent. Read the field with device_snapshot and type only what is missing; do not retype the whole value.",
+            ". Nothing more was sent. Read the field with phone_snapshot and type only what is missing; do not retype the whole value.",
         };
       }
       typed += chunk.length;

@@ -10,7 +10,7 @@ bundle_id: com.jawebs.baedal
 # Baemin (배달의민족)
 
 ## Opening and moving around
-- Open the app with `device_openApp({app: "com.sampleapp"})` on Android or `device_openApp({app: "com.jawebs.baedal"})` on iPhone.
+- Open the app with `phone_open({app: "com.sampleapp"})` on Android or `phone_open({app: "com.jawebs.baedal"})` on iPhone.
 - First-run onboarding prompts for notification permission, required Location-Based Service terms, sign-up dismissal, and nationality plus Korean mobile number (guests without one select "I don't have one" then Confirm).
 - Onboarding reaches a blocking "Search Address" gate ("Search by road or building name" or "Find by current location") with no skip control; stop and ask the user before entering an address.
 - After an address is set, the top bar shows 배달 주소 (delivery address) and 검색 (search), and tabs include 배달 (Delivery), 배민1/알뜰배달 (Baemin1/Saver), 포장 (Pickup), 장보기/쇼핑 (Grocery), 찜 (Favorites), and 주문내역 (Orders). Pick controls by label.

@@ -86,8 +86,8 @@ def sync_detailed(
 ) -> Response[CrawlErrors | ErrorResponse]:
     """Get the pages a crawl did not return
 
-     Firecrawl's crawl errors. `errors` lists each page the crawl could
-    not read or store, and, for a crawl that failed, why it stopped.
+     Returns the crawl's per-page errors. `errors` lists each page the crawl
+    could not read or store, and, for a crawl that failed, why it stopped.
     `robotsBlocked` is always empty: an app has no robots.txt, and the
     rows `includePaths` and `excludePaths` leave out are not listed.
 
@@ -123,8 +123,8 @@ def sync(
 ) -> CrawlErrors | ErrorResponse | None:
     """Get the pages a crawl did not return
 
-     Firecrawl's crawl errors. `errors` lists each page the crawl could
-    not read or store, and, for a crawl that failed, why it stopped.
+     Returns the crawl's per-page errors. `errors` lists each page the crawl
+    could not read or store, and, for a crawl that failed, why it stopped.
     `robotsBlocked` is always empty: an app has no robots.txt, and the
     rows `includePaths` and `excludePaths` leave out are not listed.
 
@@ -155,8 +155,8 @@ async def asyncio_detailed(
 ) -> Response[CrawlErrors | ErrorResponse]:
     """Get the pages a crawl did not return
 
-     Firecrawl's crawl errors. `errors` lists each page the crawl could
-    not read or store, and, for a crawl that failed, why it stopped.
+     Returns the crawl's per-page errors. `errors` lists each page the crawl
+    could not read or store, and, for a crawl that failed, why it stopped.
     `robotsBlocked` is always empty: an app has no robots.txt, and the
     rows `includePaths` and `excludePaths` leave out are not listed.
 
@@ -190,8 +190,8 @@ async def asyncio(
 ) -> CrawlErrors | ErrorResponse | None:
     """Get the pages a crawl did not return
 
-     Firecrawl's crawl errors. `errors` lists each page the crawl could
-    not read or store, and, for a crawl that failed, why it stopped.
+     Returns the crawl's per-page errors. `errors` lists each page the crawl
+    could not read or store, and, for a crawl that failed, why it stopped.
     `robotsBlocked` is always empty: an app has no robots.txt, and the
     rows `includePaths` and `excludePaths` leave out are not listed.
 

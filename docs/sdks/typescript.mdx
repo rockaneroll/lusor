@@ -33,7 +33,7 @@ Each [Lusor Core](/core/overview) call is one method. `interact`, `scrape`, `cra
 
 ```ts Interact
 const turn = await lusor.interact("app://settings", {
-  code: 'await page.getByText("General").tap();',
+  code: 'await phone.tap({ text: "General" });',
   formats: ["markdown"],
 });
 const next = await lusor.interact(turn.id, { prompt: "Open About and read the model name." });

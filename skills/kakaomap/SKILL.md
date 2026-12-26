@@ -10,7 +10,7 @@ bundle_id: net.daum.maps
 # KakaoMap (카카오맵)
 
 ## Opening and moving around
-- Open the app with `device_openApp({app: "net.daum.android.map"})` on Android or `device_openApp({app: "net.daum.maps"})` on iPhone.
+- Open the app with `phone_open({app: "net.daum.android.map"})` on Android or `phone_open({app: "net.daum.maps"})` on iPhone.
 - The top bar has the search field (장소, 버스, 지하철, 주소 검색 / Search places, buses, subways, addresses) and a directions button (길찾기).
 - The bottom navigation bar holds visible tabs such as 홈 (Home), 대중교통 (Transit), 내비/주변 (Navigation/Nearby), 즐겨찾기 (Favorites), and 마이 (My). Pick controls by label, not position.
 - Close any place sheet left open from an earlier session before starting a new search.

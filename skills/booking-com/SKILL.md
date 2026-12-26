@@ -10,7 +10,7 @@ bundle_id: com.booking.BookingApp
 # Booking.com
 
 ## Opening and moving around
-- Open it with `device_openApp({app: "com.booking"})` on Android or `device_openApp({app: "com.booking.BookingApp"})` on iPhone.
+- Open it with `phone_open({app: "com.booking"})` on Android or `phone_open({app: "com.booking.BookingApp"})` on iPhone.
 - On first launch, "Please turn on notifications" comes up: tap "Not now". A sign-in sheet follows: close it with the X to browse as a guest.
 - The top tabs are Stays, Flights and Car rental. The bottom bar holds Search, Saved, Bookings and Sign in. Pick tabs by label, not position.
 

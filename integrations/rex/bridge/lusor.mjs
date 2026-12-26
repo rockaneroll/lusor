@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -10,6 +10,7 @@ export const API_KEYS_URL = `https://app.lusor.ai/settings/api-keys?${UTM}`;
 export const PRODUCTION_API = "https://api.lusor.ai";
 
 const CALL_MS = 20_000;
+const TYPE_CALL_MS = 35_000;
 const TURN_MS = 55_000;
 const POLL_MS = 800;
 const MAX_ENV_FILE_BYTES = 64 * 1024;
@@ -36,7 +37,23 @@ const DIRECT_KEYS = new Set([
   "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Search",
 ]);
 
-export class LusorRefusal extends Error {}
+export const CLOUD_KEY_CODES = Object.freeze({
+  Enter: 66,
+  Backspace: 67,
+  Tab: 61,
+  Escape: 111,
+  ArrowUp: 19,
+  ArrowDown: 20,
+  ArrowLeft: 21,
+  ArrowRight: 22,
+});
+
+export class LusorRefusal extends Error {
+  constructor(message, options) {
+    super(message, options);
+    this.name = "LusorRefusal";
+  }
+}
 
 function nonEmpty(value) {
   return typeof value === "string" && value.trim() ? value.trim() : null;
@@ -378,11 +395,111 @@ export function resolveApiOrigin(raw = process.env.LUSOR_API_URL) {
   return url.origin;
 }
 
-export async function apiRequest(method, path, body, options = {}) {
-  const { apiKey, apiUrl } = resolveCredentialBundle(options);
+export function sanitizeCloudText(text, secrets = []) {
+  let clean = String(text ?? "");
+  for (const secret of secrets) {
+    if (typeof secret !== "string") continue;
+    const trimmed = secret.trim();
+    if (trimmed.length < 4) continue;
+    clean = clean.split(trimmed).join("[REDACTED]");
+    try {
+      const encoded = encodeURIComponent(trimmed);
+      if (encoded !== trimmed) {
+        clean = clean.split(encoded).join("[REDACTED]");
+      }
+    } catch {}
+  }
+  clean = clean.replace(/Bearer\s+\S+/gi, "Bearer [REDACTED]");
+  clean = clean.replace(/lus_[A-Za-z0-9_-]+/g, "[REDACTED]");
+  clean = clean.replace(/eyJ[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]{16,}/g, "[REDACTED]");
+  return clean;
+}
+
+export function credentialIdentityKey(credentials) {
+  const apiKey = nonEmpty(credentials?.apiKey) ?? "";
+  let apiUrl = PRODUCTION_API;
+  try {
+    apiUrl = credentials?.apiUrl ? resolveApiOrigin(credentials.apiUrl) : PRODUCTION_API;
+  } catch {
+    apiUrl = String(credentials?.apiUrl ?? "");
+  }
+  return createHash("sha256").update(`${apiUrl}\0${apiKey}`).digest("hex");
+}
+
+function isLoopbackHost(hostname) {
+  const host = String(hostname ?? "").toLowerCase();
+  return host === "127.0.0.1" || host === "localhost" || host === "[::1]" || host === "::1";
+}
+
+function isIpLiteralHost(hostname) {
+  if (hostname.includes(":") || hostname.startsWith("[") || hostname.endsWith("]")) return true;
+  if (/^\d+(?:\.\d+)*$/.test(hostname)) return true;
+  if (/^0x[0-9a-f]+$/i.test(hostname)) return true;
+  return false;
+}
+
+function isValidDnsHost(hostname) {
+  if (!hostname || hostname.startsWith(".") || hostname.endsWith(".") || hostname.includes("..") || isIpLiteralHost(hostname)) {
+    return false;
+  }
+  const labels = hostname.split(".");
+  return labels.length >= 2 && labels.every((label) => label.length > 0);
+}
+
+function isFirstPartyLusorHost(hostname) {
+  return hostname === "lusor.ai" || hostname.endsWith(".lusor.ai");
+}
+
+export function validateCloudStreamWsUrl(raw, apiBaseUrl = PRODUCTION_API) {
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 2048 || /[\x00-\x1f\x7f\s]/.test(trimmed)) return null;
+  let parsed;
+  let apiParsed;
+  try {
+    parsed = new URL(trimmed);
+    apiParsed = new URL(String(apiBaseUrl ?? PRODUCTION_API).trim());
+  } catch {
+    return null;
+  }
+  if (parsed.username || parsed.password || parsed.search || trimmed.includes("?") || parsed.hash || trimmed.includes("#")) {
+    return null;
+  }
+  const wsHost = parsed.hostname.toLowerCase();
+  const apiHost = apiParsed.hostname.toLowerCase();
+  if (apiParsed.protocol === "http:") {
+    if (!isLoopbackHost(apiHost)) return null;
+    if ((parsed.protocol !== "ws:" && parsed.protocol !== "wss:") || !isLoopbackHost(wsHost)) return null;
+    return `${parsed.origin}${parsed.pathname.replace(/\/+$/, "")}`;
+  }
+  if (apiParsed.protocol !== "https:" || parsed.protocol !== "wss:") return null;
+  if (!isValidDnsHost(apiHost) || !isValidDnsHost(wsHost)) return null;
+  const hostAllowed = isFirstPartyLusorHost(apiHost) ? isFirstPartyLusorHost(wsHost) : wsHost === apiHost;
+  if (!hostAllowed) return null;
+  return `${parsed.origin}${parsed.pathname.replace(/\/+$/, "")}`;
+}
+
+export function requireAtomicCredentials(options) {
+  if (!options || typeof options !== "object") {
+    throw new LusorRefusal("Set LUSOR_API_KEY in your shell to reach Lusor Cloud");
+  }
+  const apiKey = sanitizeCredentialValue(options.apiKey, "apiKey");
   if (!apiKey) {
     throw new LusorRefusal("Set LUSOR_API_KEY in your shell to reach Lusor Cloud");
   }
+  const rawUrl = sanitizeCredentialValue(options.apiUrl, "apiUrl");
+  const apiUrl = rawUrl ? resolveApiOrigin(rawUrl) : PRODUCTION_API;
+  return { apiKey, apiUrl };
+}
+
+export async function apiRequest(method, reqPath, body, options = {}) {
+  const { apiKey, apiUrl } = options.strictCredentials
+    ? requireAtomicCredentials(options)
+    : resolveCredentialBundle(options);
+  if (!apiKey) {
+    throw new LusorRefusal("Set LUSOR_API_KEY in your shell to reach Lusor Cloud");
+  }
+  const fetchImpl = options.fetchImpl ?? fetch;
   const headers = {
     "X-Api-Key": apiKey,
     "User-Agent": USER_AGENT,
@@ -390,16 +507,37 @@ export async function apiRequest(method, path, body, options = {}) {
   };
   if (body !== undefined) {
     headers["Content-Type"] = "application/json";
-    headers["Idempotency-Key"] = randomUUID();
+    if (options.idempotencyKey !== false) {
+      headers["Idempotency-Key"] = typeof options.idempotencyKey === "string"
+        ? options.idempotencyKey
+        : randomUUID();
+    }
   }
-  const response = await fetch(`${apiUrl}${path}`, {
-    method,
-    headers,
-    body: body === undefined ? undefined : JSON.stringify(body),
-    redirect: "error",
-    signal: AbortSignal.timeout(options.timeoutMs ?? CALL_MS),
-  });
-  const raw = await response.text();
+  const timeoutSignal = AbortSignal.timeout(options.timeoutMs ?? CALL_MS);
+  const signal = options.signal ? AbortSignal.any([options.signal, timeoutSignal]) : timeoutSignal;
+  let response;
+  let raw;
+  try {
+    response = await fetchImpl(`${apiUrl}${reqPath}`, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+      redirect: "error",
+      signal,
+    });
+    raw = await response.text();
+  } catch (error) {
+    if (error?.name === "TimeoutError" || timeoutSignal.aborted) {
+      throw Object.assign(new Error("Lusor API timed out."), { name: "TimeoutError" });
+    }
+    if (options.signal?.aborted) {
+      throw Object.assign(new Error("Lusor API request was canceled."), { name: "AbortError" });
+    }
+    const detail = sanitizeCloudText(error?.message ?? String(error), [apiKey]);
+    const cause = error?.cause?.code ?? error?.cause?.message;
+    const cleanCause = cause ? sanitizeCloudText(String(cause), [apiKey]) : null;
+    throw Object.assign(new Error(detail), cleanCause ? { cause: { message: cleanCause } } : {});
+  }
   let json;
   try {
     json = raw ? JSON.parse(raw) : {};
@@ -409,12 +547,273 @@ export async function apiRequest(method, path, body, options = {}) {
   if (!response.ok) {
     const code = nonEmpty(json?.error) ?? `http_${response.status}`;
     const detail = nonEmpty(json?.message);
-    throw Object.assign(new Error(detail ? `${code}: ${detail.slice(0, 300)}` : code), { status: response.status });
+    const msg = sanitizeCloudText(detail ? `${code}: ${detail.slice(0, 300)}` : code, [apiKey]);
+    throw Object.assign(new Error(msg), { status: response.status, code });
   }
-  if (!json || typeof json !== "object") {
-    throw new Error(`unexpected_response: ${method} ${path} did not return a JSON object`);
+  if (!json || typeof json !== "object" || Array.isArray(json)) {
+    throw new Error(`unexpected_response: ${method} ${reqPath} did not return a JSON object`);
   }
   return json;
+}
+
+export async function mintCloudStreamTicket({
+  deviceId,
+  viewerId,
+  apiKey,
+  apiUrl,
+  signal,
+  timeoutMs,
+  fetchImpl,
+} = {}) {
+  if (!ID_RE.test(deviceId ?? "")) throw new LusorRefusal("invalid Lusor device id");
+  const creds = requireAtomicCredentials({ apiKey, apiUrl });
+  const rawViewerId = nonEmpty(viewerId) ?? `rexphone-${randomUUID()}`;
+  if (/[\r\n\0]/.test(rawViewerId) || /^\s*$/.test(rawViewerId)) {
+    throw new LusorRefusal("invalid stream viewer id");
+  }
+  let ticket = "";
+  try {
+    const response = await apiRequest(
+      "POST",
+      `/v1/devices/${encodeURIComponent(deviceId)}/stream/ticket`,
+      { viewer_id: rawViewerId, mode: "watch" },
+      {
+        apiKey: creds.apiKey,
+        apiUrl: creds.apiUrl,
+        strictCredentials: true,
+        idempotencyKey: false,
+        signal,
+        timeoutMs,
+        fetchImpl,
+      },
+    );
+    const data = response.data && typeof response.data === "object" && !Array.isArray(response.data)
+      ? response.data
+      : null;
+    ticket = nonEmpty(data?.ticket) ?? "";
+    if (!ticket || /[\x00-\x1f\x7f\s]/.test(ticket)) {
+      throw new Error("stream ticket response was missing a valid ticket");
+    }
+    const wsUrl = validateCloudStreamWsUrl(data?.wsUrl, creds.apiUrl);
+    if (!wsUrl) {
+      throw new Error("stream ticket returned an invalid WebSocket URL");
+    }
+    let workspaceId = nonEmpty(data?.workspaceId);
+    if (!workspaceId) {
+      const me = await apiRequest("GET", "/v1/me", undefined, {
+        apiKey: creds.apiKey,
+        apiUrl: creds.apiUrl,
+        strictCredentials: true,
+        signal,
+        timeoutMs,
+        fetchImpl,
+      });
+      workspaceId = nonEmpty(me?.data?.workspaceId);
+    }
+    if (!workspaceId || !ID_RE.test(workspaceId)) {
+      throw new Error("stream ticket response was missing a workspace id");
+    }
+    return {
+      ticket,
+      wsUrl,
+      workspaceId,
+      watchOnly: data?.watchOnly === true,
+      viewerId: rawViewerId,
+    };
+  } catch (error) {
+    if (error instanceof LusorRefusal) throw error;
+    const clean = sanitizeCloudText(error?.message ?? String(error), [creds.apiKey, ticket]);
+    throw Object.assign(new Error(clean), {
+      ...(error?.status !== undefined ? { status: error.status } : {}),
+      ...(error?.code !== undefined ? { code: error.code } : {}),
+      ...(error?.name === "TimeoutError" || error?.name === "AbortError" ? { name: error.name } : {}),
+    });
+  }
+}
+
+export async function postCloudControlVerb({
+  workspaceId,
+  deviceId,
+  verbPath,
+  body = {},
+  apiKey,
+  apiUrl,
+  signal,
+  timeoutMs,
+  fetchImpl,
+} = {}) {
+  if (!ID_RE.test(workspaceId ?? "")) throw new LusorRefusal("invalid Lusor workspace id");
+  if (!ID_RE.test(deviceId ?? "")) throw new LusorRefusal("invalid Lusor device id");
+  const creds = requireAtomicCredentials({ apiKey, apiUrl });
+  const json = await apiRequest(
+    "POST",
+    `/v1/workspaces/${encodeURIComponent(workspaceId)}/devices/${encodeURIComponent(deviceId)}/${verbPath}`,
+    body,
+    {
+      apiKey: creds.apiKey,
+      apiUrl: creds.apiUrl,
+      strictCredentials: true,
+      signal,
+      timeoutMs,
+      fetchImpl,
+    },
+  );
+  const bodyError = nonEmpty(json.error);
+  if (json.ok !== true || bodyError) {
+    const detail = nonEmpty(json.message) ?? bodyError ?? `Cloud phone ${verbPath} action failed.`;
+    throw Object.assign(new Error(sanitizeCloudText(detail.slice(0, 300), [creds.apiKey])), {
+      status: 200,
+      code: bodyError ?? "action_failed",
+    });
+  }
+  return { ok: true, result: json };
+}
+
+export function tapCloudDevice({
+  workspaceId,
+  deviceId,
+  x,
+  y,
+  longPress = false,
+  apiKey,
+  apiUrl,
+  signal,
+  timeoutMs,
+  fetchImpl,
+} = {}) {
+  if (!Number.isFinite(x) || x < 0 || !Number.isFinite(y) || y < 0) {
+    throw new LusorRefusal("tap coordinates must be non-negative finite numbers");
+  }
+  const px = Math.round(x);
+  const py = Math.round(y);
+  if (longPress) {
+    return postCloudControlVerb({
+      workspaceId,
+      deviceId,
+      verbPath: "swipe",
+      body: { startX: px, startY: py, endX: px, endY: py, durationMs: 600 },
+      apiKey,
+      apiUrl,
+      signal,
+      timeoutMs,
+      fetchImpl,
+    });
+  }
+  return postCloudControlVerb({
+    workspaceId,
+    deviceId,
+    verbPath: "tap",
+    body: { x: px, y: py },
+    apiKey,
+    apiUrl,
+    signal,
+    timeoutMs,
+    fetchImpl,
+  });
+}
+
+export function swipeCloudDevice({
+  workspaceId,
+  deviceId,
+  startX,
+  startY,
+  endX,
+  endY,
+  durationMs = 300,
+  apiKey,
+  apiUrl,
+  signal,
+  timeoutMs,
+  fetchImpl,
+} = {}) {
+  const coords = [startX, startY, endX, endY];
+  if (coords.some((n) => !Number.isFinite(n) || n < 0)) {
+    throw new LusorRefusal("swipe coordinates must be non-negative finite numbers");
+  }
+  const ms = Math.max(120, Math.min(60_000, Math.round(Number(durationMs) || 300)));
+  return postCloudControlVerb({
+    workspaceId,
+    deviceId,
+    verbPath: "swipe",
+    body: {
+      startX: Math.round(startX),
+      startY: Math.round(startY),
+      endX: Math.round(endX),
+      endY: Math.round(endY),
+      durationMs: ms,
+    },
+    apiKey,
+    apiUrl,
+    signal,
+    timeoutMs: timeoutMs ?? Math.max(CALL_MS, ms + 10_000),
+    fetchImpl,
+  });
+}
+
+export function typeCloudDevice({
+  workspaceId,
+  deviceId,
+  text,
+  apiKey,
+  apiUrl,
+  signal,
+  timeoutMs,
+  fetchImpl,
+} = {}) {
+  if (typeof text !== "string" || text.length < 1 || text.length > 8192) {
+    throw new LusorRefusal("type text must be between 1 and 8192 characters");
+  }
+  return postCloudControlVerb({
+    workspaceId,
+    deviceId,
+    verbPath: "type",
+    body: { text },
+    apiKey,
+    apiUrl,
+    signal,
+    timeoutMs: timeoutMs ?? TYPE_CALL_MS,
+    fetchImpl,
+  });
+}
+
+export function pressCloudDeviceKey({
+  workspaceId,
+  deviceId,
+  key,
+  apiKey,
+  apiUrl,
+  signal,
+  timeoutMs,
+  fetchImpl,
+} = {}) {
+  if (key === "back" || key === "home" || key === "recent") {
+    return postCloudControlVerb({
+      workspaceId,
+      deviceId,
+      verbPath: key,
+      body: {},
+      apiKey,
+      apiUrl,
+      signal,
+      timeoutMs,
+      fetchImpl,
+    });
+  }
+  const keyCode = CLOUD_KEY_CODES[key];
+  if (!Number.isInteger(keyCode)) {
+    throw new LusorRefusal(`unsupported Cloud key ${JSON.stringify(key)}`);
+  }
+  return postCloudControlVerb({
+    workspaceId,
+    deviceId,
+    verbPath: "key",
+    body: { keyCode },
+    apiKey,
+    apiUrl,
+    signal,
+    timeoutMs,
+    fetchImpl,
+  });
 }
 
 export function normalizeCloudDevice(d) {
@@ -454,29 +853,6 @@ export async function listCloudDevices(options = {}) {
   } catch (error) {
     return { status: "error", devices: [], error: formatLusorError(error) };
   }
-}
-
-export function validateDirectActions(list) {
-  if (!Array.isArray(list) || list.length < 1 || list.length > 20) {
-    throw new LusorRefusal("send between 1 and 20 actions");
-  }
-  return list.map((action) => {
-    const fields = DIRECT_FIELDS[action?.type];
-    if (!fields) throw new LusorRefusal(`unknown action ${JSON.stringify(action?.type)}`);
-    const out = { type: action.type };
-    for (const [name, kind] of Object.entries(fields)) {
-      const v = action[name];
-      if (v === undefined && kind === "duration") continue;
-      const valid = kind === "text" ? typeof v === "string" && v.length >= 1 && v.length <= 8192
-        : kind === "key" ? DIRECT_KEYS.has(v)
-        : kind === "coord" ? Number.isFinite(v) && v >= 0
-        : kind === "wait" ? Number.isInteger(v) && v >= 1 && v <= 30_000
-        : Number.isInteger(v) && v >= 1 && v <= 60_000;
-      if (!valid) throw new LusorRefusal(`${action.type}.${name} is out of range`);
-      out[name] = kind === "coord" ? Math.round(v) : v;
-    }
-    return out;
-  });
 }
 
 function pngDimensions(bytes) {
@@ -562,6 +938,29 @@ export async function fetchPngBuffer(link, { maxBytes = PNG_MAX_BYTES, fetchImpl
   return { png: bytes, image: size };
 }
 
+export function validateDirectActions(list) {
+  if (!Array.isArray(list) || list.length < 1 || list.length > 20) {
+    throw new LusorRefusal("send between 1 and 20 actions");
+  }
+  return list.map((action) => {
+    const fields = DIRECT_FIELDS[action?.type];
+    if (!fields) throw new LusorRefusal(`unknown action ${JSON.stringify(action?.type)}`);
+    const out = { type: action.type };
+    for (const [name, kind] of Object.entries(fields)) {
+      const v = action[name];
+      if (v === undefined && kind === "duration") continue;
+      const valid = kind === "text" ? typeof v === "string" && v.length >= 1 && v.length <= 8192
+        : kind === "key" ? DIRECT_KEYS.has(v)
+        : kind === "coord" ? Number.isFinite(v) && v >= 0
+        : kind === "wait" ? Number.isInteger(v) && v >= 1 && v <= 30_000
+        : Number.isInteger(v) && v >= 1 && v <= 60_000;
+      if (!valid) throw new LusorRefusal(`${action.type}.${name} is out of range`);
+      out[name] = kind === "coord" ? Math.round(v) : v;
+    }
+    return out;
+  });
+}
+
 function parseOutput(output) {
   try {
     const parsed = JSON.parse(output ?? "null");
@@ -575,22 +974,46 @@ function validDims(width, height) {
   return Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > 0 ? { width, height } : null;
 }
 
+function sleepAbortable(ms, signal) {
+  if (ms <= 0 || signal?.aborted) return Promise.resolve();
+  return new Promise((resolve) => {
+    const done = () => {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", done);
+      resolve();
+    };
+    const timer = setTimeout(done, ms);
+    timer.unref?.();
+    signal?.addEventListener("abort", done, { once: true });
+  });
+}
+
 async function waitForTurn(id, options) {
   const deadline = Date.now() + TURN_MS;
   for (;;) {
     const status = await apiRequest("GET", `/v1/interact/${encodeURIComponent(id)}`, undefined, options);
-    if (status.status !== "processing" || Date.now() > deadline) return status;
-    await new Promise((resolve) => setTimeout(resolve, POLL_MS));
+    if (status.status !== "processing" || Date.now() > deadline || options.signal?.aborted) return status;
+    await sleepAbortable(POLL_MS, options.signal);
+    if (options.signal?.aborted) {
+      throw Object.assign(new Error("Lusor API request was canceled."), { name: "AbortError" });
+    }
   }
 }
 
-export async function runCloudTurn({ deviceId, taskId = null, actions, apiKey, apiUrl }) {
+export async function runCloudTurn({ deviceId, taskId = null, actions, apiKey, apiUrl, signal, fetchImpl } = {}) {
   if (!ID_RE.test(deviceId ?? "")) throw new LusorRefusal("invalid Lusor device id");
   if (taskId !== null && !ID_RE.test(taskId)) throw new LusorRefusal("invalid Lusor task id");
   const direct = validateDirectActions(actions);
-  const options = apiKey !== undefined || apiUrl !== undefined
-    ? resolveCredentialBundle({ apiKey, apiUrl })
-    : {};
+  const creds = apiKey !== undefined || apiUrl !== undefined
+    ? requireAtomicCredentials({ apiKey, apiUrl })
+    : resolveCredentialBundle({});
+  const options = {
+    apiKey: creds.apiKey,
+    apiUrl: creds.apiUrl,
+    strictCredentials: true,
+    ...(signal ? { signal } : {}),
+    ...(fetchImpl ? { fetchImpl } : {}),
+  };
 
   let id = taskId;
   let liveViewUrl = null;
@@ -614,13 +1037,23 @@ export async function runCloudTurn({ deviceId, taskId = null, actions, apiKey, a
     return { ok: false, taskId: id, liveViewUrl, screen: null, png: null, image: null, error: "Phone is still busy. Refresh in a moment." };
   }
   if (status.status !== "completed") {
-    return { ok: false, taskId: id, liveViewUrl, screen: null, png: null, image: null, error: nonEmpty(status.error) ?? `Turn ended as ${status.status}.` };
+    return {
+      ok: false,
+      taskId: id,
+      liveViewUrl,
+      screen: null,
+      png: null,
+      image: null,
+      error: sanitizeCloudText(nonEmpty(status.error) ?? `Turn ended as ${status.status}.`, [creds.apiKey]),
+    };
   }
 
   const results = parseOutput(status.output);
   const state = results.findLast((r) => r?.type === "state");
   const shot = results.findLast((r) => r?.type === "screenshot");
-  const captured = nonEmpty(shot?.screenshot) ? await fetchPngBuffer(shot.screenshot) : null;
+  const captured = nonEmpty(shot?.screenshot)
+    ? await fetchPngBuffer(shot.screenshot, fetchImpl ? { fetchImpl } : {})
+    : null;
   return {
     ok: true,
     taskId: id,
@@ -632,10 +1065,26 @@ export async function runCloudTurn({ deviceId, taskId = null, actions, apiKey, a
   };
 }
 
-export function formatLusorError(error) {
-  if (error instanceof LusorRefusal) return error.message;
+export function formatLusorError(error, secrets = []) {
+  if (error instanceof LusorRefusal) return sanitizeCloudText(error.message, secrets);
   if (error?.name === "TimeoutError") return "Lusor API timed out.";
   if (error?.status === 401) return "Lusor rejected LUSOR_API_KEY. Create a new key in the Lusor app and export it in your shell.";
+  if (error?.status === 402 || error?.code === "credits_exhausted") {
+    const raw = nonEmpty(error?.message);
+    if (raw && !/^(?:credits_exhausted|http_402)$/i.test(raw)) {
+      const stripped = raw.replace(/^credits_exhausted:\s*/i, "").trim();
+      if (stripped) return sanitizeCloudText(stripped, secrets);
+    }
+    return "Lusor Cloud credits exhausted. Add credits or enable overages in the Lusor app.";
+  }
+  if (error?.status === 409) {
+    const raw = nonEmpty(error?.message);
+    if (raw && !/^http_409$/i.test(raw)) {
+      const stripped = raw.replace(/^[a-z0-9_]+:\s*/i, "").trim();
+      if (stripped) return sanitizeCloudText(stripped, secrets);
+    }
+    return "Cloud phone is busy or paused.";
+  }
   const cause = error?.cause?.code ?? error?.cause?.message;
-  return `${error?.message ?? error}${cause ? ` (${cause})` : ""}`;
+  return sanitizeCloudText(`${error?.message ?? error}${cause ? ` (${cause})` : ""}`, secrets);
 }

@@ -1,16 +1,15 @@
 ---
-title: "Playwright on real phones"
+title: "Playwright on Android Chrome"
 sidebarTitle: "Playwright"
-description: "Run Playwright against Chrome on a real Android phone over CDP, and use Playwright-style locators on native iOS and Android apps."
+description: "Connect Playwright or Puppeteer to Chrome on a real Android phone over the Chrome DevTools Protocol (CDP)."
 ---
 
-Lusor connects to Playwright two ways. Run Playwright itself against Chrome on a real Android phone over the Chrome DevTools Protocol (CDP). Or script native iPhone and Android apps with a `page` handle that uses Playwright-style locators.
+Connect Playwright or Puppeteer to Chrome on a real Android phone over the Chrome DevTools Protocol (CDP). Your script uses the phone's own Chrome profile, cookies, sign-ins, and open tabs.
 
-| Use | Runs on | Controls |
+| Client | Runs on | Controls |
 | --- | --- | --- |
-| Playwright over CDP | Chrome on an Android phone | The phone's own Chrome profile, cookies, logins and tabs |
+| Playwright over CDP | Chrome on an Android phone | The phone's own Chrome profile, cookies, logins, and tabs |
 | Puppeteer over CDP | Chrome on an Android phone | The same Chrome DevTools endpoint |
-| Playwright-style code turns | Native iPhone and Android apps | The accessibility tree and screen, with no DOM |
 
 ## Run Playwright against Chrome on an Android phone
 
@@ -72,54 +71,24 @@ await browser.close();
 
 `browser.close()` disconnects from the phone without stopping Chrome.
 
-## Use Playwright-style locators on native apps
-
-Native iPhone and Android apps have no DOM. A `code` turn in [Interact](/interact/code) gives your script a `page` handle with Playwright-style locators that find elements by text, label, test id or plain description, then tap, fill or read them. The script runs with no agent model.
-
-```ts
-import { LusorClient } from "@lusor/sdk";
-
-const lusor = new LusorClient({ apiKey: process.env.LUSOR_API_KEY! });
-
-const turn = await lusor.interact("app://settings", {
-  code: `
-    await page.getByTestId("com.android.settings:id/search_action_bar").tap();
-    await page.getByText("Search settings").fill("battery");
-    await page.keyboard.press("Enter");
-    await page.getByText("Battery").first().tap();
-    return await page.getByDescription("the battery percentage at the top").textContent();
-  `,
-});
-console.log(turn.output);
-```
-
-| Locator | Finds |
-| --- | --- |
-| `page.getByText(text)` | The words drawn on the screen. |
-| `page.getByLabel(label)` | An accessibility label. |
-| `page.getByTestId(id)` | An Android resource id or an iPhone accessibility identifier. |
-| `page.getByDescription(words)` | An element described in plain words, such as the search field at the top. |
-| `page.getByRef(ref, seq?)` | An element by its generational snapshot ref from `page.snapshot()`. |
-
-The locator and `page` methods follow Playwright's names: `tap()`, `click()`, `fill()`, `press()`, `textContent()`, `isVisible()`, `count()`, `waitFor()`, `scrollIntoViewIfNeeded()`, `first()`, `nth(i)`, `page.goto()`, `page.goBack()`, `page.keyboard.press()` and `page.scroll()`. These locators run on Lusor's native drivers, not the Playwright runtime. See [Code turns](/interact/code) for every method, option, scrolling behavior and `StaleRefError` recovery.
-
-## Which phones support each path
+## Supported phones
 
 | Path | Android | iPhone |
 | --- | --- | --- |
 | Playwright over CDP | Chrome on a Lusor Phone or your own Android phone | No |
-| Playwright-style code turns | Native apps | Native apps |
 | Puppeteer over CDP | Chrome on a Lusor Phone or your own Android phone | No |
+
+To script native iPhone and Android apps with flat `phone.*` verbs instead of driving Chrome over CDP, use [Code turns](/interact/code).
 
 <CardGroup cols={2}>
   <Card title="Chrome over CDP" icon="chrome" href="/phones/browser-cdp">
-    Connect Playwright or Puppeteer to Chrome on an Android phone.
+    Full authorization, error codes, and client examples for Android Chrome over CDP.
   </Card>
   <Card title="Code turns" icon="code" href="/interact/code">
-    Use Playwright-style locators on native iPhone and Android apps.
+    Script native iPhone and Android apps with flat phone.* verbs.
   </Card>
   <Card title="Local CLI" icon="terminal" href="/core/local-cli">
-    Run npx lusor-ai browser and the other commands locally.
+    Run npx lusor-ai browser and other local commands on your own phone.
   </Card>
   <Card title="TypeScript SDK" icon="code" href="/sdks/typescript">
     Install @lusor/sdk and call lusor.device(id).browser().

@@ -10,7 +10,7 @@ bundle_id: doordash.DoorDashConsumer
 # DoorDash
 
 ## Opening
-- Open it with `device_openApp({app: "com.dd.doordash"})` on Android or `device_openApp({app: "doordash.DoorDashConsumer"})` on iPhone.
+- Open it with `phone_open({app: "com.dd.doordash"})` on Android or `phone_open({app: "doordash.DoorDashConsumer"})` on iPhone.
 
 ## Signed out
 When no one is signed in, DoorDash opens straight on a sign-in screen. It shows:

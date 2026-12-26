@@ -15,7 +15,7 @@ Lusor는 현재 Gumloop에 Custom MCP 서버로 연결되며, Gumloop의 사전 
 
 - **Gumloop 워크스페이스.** Gumloop의 **Customize**, **Connectors**, **Add Custom MCP**에 접근할 수 있거나, Gumloop Enterprise의 **Connectors & MCP** 아래 **Proxied MCPs**에 접근할 수 있어야 합니다.
 - **Lusor 워크스페이스 API 키.** [Lusor 앱](https://app.lusor.ai)의 **API keys**에서 키를 생성합니다. 키는 Gumloop의 개인 또는 팀 자격 증명 저장소에만 보관하고, 프롬프트, 워크플로 입력, 버전 관리되는 설정에는 절대 넣지 마세요. API 키는 27개 도구를 노출합니다. 즉 20개 도구에 Cloud Phone 수명 주기, 카탈로그 앱 설치, `/v1` API 접근을 위한 7개 도구가 추가됩니다.
-- **연결된 휴대폰(첫 확인 시에는 선택 사항).** 휴대폰이 하나도 페어링되지 않은 상태에서도 도구 검색을 확인하고 `lusor_list_phones`를 호출할 수 있으며, Lusor 크레딧 비용은 0입니다(Gumloop 플랫폼 또는 모델 사용량과는 별도). 앱 작업을 실행할 준비가 되면 [Lusor Launcher](/ko/help/connect-your-android)로 Android 12 이상 휴대폰을 페어링하거나, [Lusor iPhone 앱](/ko/help/install-the-iphone-app)으로 iOS 27 iPhone을 Wi-Fi로 페어링하거나, [Lusor for Mac](/ko/help/connect-your-iphone)으로 iOS 17~26 iPhone을 페어링하거나, 호스팅 [Lusor Cloud Phone](/ko/phones/personal-vs-cloud)(Cloud Android 또는 Cloud iPhone)을 추가하세요.
+- **연결된 휴대폰(첫 확인 시에는 선택 사항).** 휴대폰이 하나도 페어링되지 않은 상태에서도 도구 검색을 확인하고 `lusor_list_phones`를 호출할 수 있으며, Lusor 크레딧 비용은 0입니다(Gumloop 플랫폼 또는 모델 사용량과는 별도). 앱 작업을 실행할 준비가 되면 [Lusor Launcher](/ko/help/connect-your-android)로 Android 12 이상 휴대폰을 페어링하거나, [Lusor AI](/ko/help/install-the-iphone-app)로 iOS 27+ iPhone을 Wi-Fi로 페어링하거나(컴퓨터 불필요), **Lusor AI**와 Chrome 또는 Edge의 일회성 USB 페어링으로 iOS 26(iOS 26.4+) iPhone을 Wi-Fi로 페어링하거나(Mac 및 Xcode 불필요), [Lusor for Mac](/ko/help/connect-your-iphone)으로 iOS 17부터 25 iPhone을 페어링하거나, 호스팅 [Lusor Cloud Phone](/ko/phones/personal-vs-cloud)(Cloud Android 또는 Cloud iPhone)을 추가하세요.
 
 ## Lusor를 Custom MCP 서버로 추가
 
@@ -121,7 +121,7 @@ API 키는 27개 도구를 노출합니다. 즉 20개 도구에 Cloud Android �
 
 ### Gumloop 에이전트가 제어할 수 있는 휴대폰은 무엇인가요?
 
-API 키에 연결된 워크스페이스의 모든 휴대폰입니다. [Lusor Launcher](/ko/help/connect-your-android)로 페어링한 본인의 Android 12 이상 휴대폰, [Lusor iPhone 앱](/ko/help/install-the-iphone-app)으로 Wi-Fi를 통해 페어링한 본인의 iOS 27 iPhone, [Lusor for Mac](/ko/help/connect-your-iphone)을 통해 페어링한 iOS 17~26 iPhone, 또는 호스팅 [Lusor Cloud Phone](/ko/phones/personal-vs-cloud)(Cloud Android 또는 Cloud iPhone)이 해당합니다.
+API 키에 연결된 워크스페이스의 모든 휴대폰입니다. [Lusor Launcher](/ko/help/connect-your-android)로 페어링한 본인의 Android 12 이상 휴대폰, [Lusor AI](/ko/help/install-the-iphone-app)로 Wi-Fi를 통해 페어링한 본인의 iOS 27+ iPhone, **Lusor AI**와 Chrome 또는 Edge의 일회성 USB 페어링으로 Wi-Fi 페어링한 본인의 iOS 26(iOS 26.4+) iPhone(Mac 불필요), [Lusor for Mac](/ko/help/connect-your-iphone)을 통해 페어링한 iOS 17부터 25 iPhone, 또는 호스팅 [Lusor Cloud Phone](/ko/phones/personal-vs-cloud)(Cloud Android 또는 Cloud iPhone)이 해당합니다.
 
 ## 다음 단계
 

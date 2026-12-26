@@ -10,7 +10,7 @@ bundle_id: com.etsy.etsyforios
 # Etsy
 
 ## 앱 실행 및 이동
-- Android에서는 `device_openApp({app: "com.etsy.android"})`, iPhone에서는 `device_openApp({app: "com.etsy.etsyforios"})`로 앱을 엽니다.
+- Android에서는 `phone_open({app: "com.etsy.android"})`, iPhone에서는 `phone_open({app: "com.etsy.etsyforios"})`로 앱을 엽니다.
 - 로그인하지 않아도 검색과 매물 조회가 가능합니다.
 - 하단 바에는 Home, Shop, Favorites, You, Cart가 있습니다. 위치가 아니라 라벨로 탭을 선택합니다.
 

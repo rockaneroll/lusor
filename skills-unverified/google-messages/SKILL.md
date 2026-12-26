@@ -12,7 +12,7 @@ author: dprolificanthropos
 This skill covers reading and drafting. It does not cover sending or deleting.
 
 ## Opening
-- Open it with `device_openApp({app: "com.google.android.apps.messaging"})`.
+- Open it with `phone_open({app: "com.google.android.apps.messaging"})`.
 - The first start may show a `Sign In` screen. Tap `Use Messages without an account`. Never sign in or accept terms for the person.
 
 ## Read messages

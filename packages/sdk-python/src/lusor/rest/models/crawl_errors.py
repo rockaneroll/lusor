@@ -18,7 +18,7 @@ class CrawlErrors:
     """
     Attributes:
         errors (list[CrawlErrorsErrorsItem]):
-        robots_blocked (list[str]): Always empty. Firecrawl's field; an app has no robots.txt.
+        robots_blocked (list[str]): Always empty; mobile apps have no robots.txt.
     """
 
     errors: list[CrawlErrorsErrorsItem]

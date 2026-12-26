@@ -10,7 +10,7 @@ iOS 27.0.1 및 Airbnb 26.48 환경의 iPhone에서 확인한 안내입니다. �
 
 ## 이메일 인증 코드
 
-- 6자리 코드 입력 칸은 정적 텍스트인 "Verification code, six digits"로 표시됩니다. 텍스트 선택자로 `device_fill`을 호출하면 입력되지 않으므로 대신 설명(`desc`) 선택자로 입력합니다.
+- 6자리 코드 입력 칸은 정적 텍스트인 "Verification code, six digits"로 표시됩니다. 텍스트 선택자로 `phone_type`을 호출하면 입력되지 않으므로 대신 설명(`desc`) 선택자로 입력합니다.
 - 입력 칸에 값이 들어가야 Continue 버튼이 나타납니다.
 - 사용자가 제공한 코드만 사용합니다.
 

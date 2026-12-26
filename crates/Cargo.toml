@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["lusor-format", "lusor-drivers", "lusor-cli"]
+members = ["lusor-format", "lusor-drivers", "lusor-cli", "lusor-ios-runner", "lusor-ios-native", "phone-cli"]
 
 [workspace.package]
 edition = "2021"
@@ -34,3 +34,6 @@ opt-level = "s"
 lto = "thin"
 codegen-units = 1
 strip = "symbols"
+
+[patch.crates-io]
+jktcp = { path = "lusor-ios-native/vendor/jktcp" }

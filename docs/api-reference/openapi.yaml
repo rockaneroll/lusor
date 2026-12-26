@@ -2491,8 +2491,8 @@ paths:
       operationId: createPaygDevice
       summary: Create a pay-as-you-go cloud Android phone
       description: |
-        Creates and starts provisioning a pay-as-you-go cloud Android 17 phone
-        in the workspace.
+        Creates and starts provisioning a pay-as-you-go cloud Android phone in
+        the workspace.
 
         Pay-as-you-go requires a one-time top up minimum $5 on Free (2,500
         credits at $2.00 per 1,000, about 2 hours powered on, $0.04/min
@@ -2505,8 +2505,12 @@ paths:
         require at least 20 credits to start or resume (auto-pausing below 20
         credits). Paused phones are free for 7 days, receive a warning from day
         5, and are automatically deleted after 7 days paused. Pay-as-you-go
-        phones use managed US rotating Internet routing and US location
-        defaults (US-only, no bring-your-own-proxy).
+        phones use managed rotating Internet routing in the selected `country`
+        (default `us`, from `cloudAndroidRegions` on
+        `GET /v1/workspaces/{workspaceId}/internet/locations`; no
+        bring-your-own-proxy). Custom `gps` and `timezone` overrides are
+        supported only when `country` is `us`; omit them for non-US regions to
+        use regional defaults.
 
         Send an `Idempotency-Key` header so network retries return the same
         `deviceId` without creating a second phone.
@@ -2541,7 +2545,9 @@ paths:
             request body is not valid JSON. `invalid_idempotency_key`,
             returned as `{ error, message }` when `Idempotency-Key` is not 1
             to 255 visible ASCII characters. `bad_request`, returned as
-            `{ error, message }` when request parameters are invalid.
+            `{ error, message }` when request parameters are invalid (including
+            supplying custom `gps` or `timezone` overrides for a non-US
+            `country`).
           content:
             application/json:
               schema:
@@ -2569,10 +2575,11 @@ paths:
         "409":
           description: |
             `idempotency_conflict` when the `Idempotency-Key` was already used
-            in a different workspace, or `timed_android_us_only` when `gps`
-            does not match a verified US exit-city coordinate within `0.0001`
-            degrees in latitude and longitude or `timezone` is not a supported
-            US IANA timezone.
+            for a different workspace or region, or `timed_android_us_only`
+            when the requested region is not an approved Cloud Android region
+            or when `country` is `us` and `gps` does not match a verified US
+            exit-city coordinate within `0.0001` degrees in latitude and
+            longitude or `timezone` is not a supported US IANA timezone.
           content:
             application/json:
               schema:
@@ -5078,13 +5085,11 @@ paths:
       description: |
         `status` is `processing` while the task waits for its phone or
         works, `awaiting_human` when it stopped to ask a question, and
-        `completed`, `failed` or `cancelled` once it ended. The words are
-        Firecrawl's; `awaiting_human` and `cancelled` are a phone task's own.
+        `completed`, `failed` or `cancelled` once it ended.
 
-        The result reads like Firecrawl's agent status: `success`, `status`,
-        `data` and `expiresAt`. `data` is the task's final answer: the object
-        its `schema` describes when it was started with one, otherwise the
-        answer as text.
+        The result returns `success`, `status`, `data`, and `expiresAt`.
+        `data` is the task's final answer: the object its `schema` describes
+        when it was started with one, otherwise the answer as text.
 
         `recordingUrl` is the run's recording. Fetch it with the same API
         key to get signed video segments. It is an absolute URL.
@@ -5264,7 +5269,7 @@ paths:
         `status` is `processing` while the task waits for its phone or
         works, and `completed`, `failed` or `cancelled` once it ended.
 
-        A completed task answers Firecrawl's document: `markdown`, `json`
+        A completed task returns a document with `markdown`, `json`
         (only when the task asked for `{type: "json", schema}`), `screenshot`
         (a link to the screen's own picture, valid up to 24 hours, or the
         picture itself as a data URL), and `metadata`.
@@ -5312,9 +5317,16 @@ paths:
         and no script runner. `state` returns snapshot `seq` and element
         `ref`s (`e0..eN`), `tap` and `fill` accept `{ ref, seq? }` or
         declarative selectors (failing with `stale_ref` and a fresh `screen`
-        when a ref is stale), and `code` scripts have `page.snapshot()`,
-        `page.getByRef(ref, seq?)`, `page.tap({ ref })`, `page.longTap`, and
-        `page.fill` alongside `page.getBy*` locators.
+        when a ref is stale), and `code` scripts use the flat `phone` handle
+        (`phone.snapshot()`, `phone.screenshot()`, `phone.tap(target)`,
+        `phone.longTap(target)`, `phone.type(target, text)`,
+        `phone.press(key, target?)`, `phone.back()`, `phone.home()`,
+        `phone.scroll(direction)`, `phone.swipe(from, to)`,
+        `phone.open(target, opts?)`, `phone.wait(msOrTarget, opts?)`,
+        `phone.text(target)`, `phone.visible(target)`, `phone.count(target)`,
+        plus `phone.clipboard`, `phone.notifications`, and `phone.files`),
+        passing targets directly (`"e4"`, `{ ref, seq? }`,
+        `{ text | desc | id | res, index? }`, `{ describe }`, or `{ x, y }`).
 
         Opening the address is not charged. The turn is charged as a turn:
         a script by its runner minutes, a prompt by the AI it uses, and
@@ -5544,8 +5556,7 @@ paths:
       description: |
         Stops the turn running on the task's phone. A task with nothing
         running answers the same `200` with `status: "noop"`, so a repeat is
-        safe. Like Firecrawl's `stopInteraction`, it answers `success` and
-        `sessionDurationMs`.
+        safe. It returns `success` and `sessionDurationMs`.
       tags:
         - Interact
       parameters:
@@ -5573,11 +5584,10 @@ paths:
       summary: List an app's known screens
       description: |
         Lists the screens of an app that are already known, as `app://`
-        addresses `scrape` can follow, the way Firecrawl's `map` lists a
-        site's pages. It answers at once: it reads what this workspace's
-        runs recorded (every scrape and agent run records the screens it
-        passes through) plus the base map Lusor ships, and it never opens
-        the app or walks a phone.
+        addresses `scrape` can follow. It answers at once: it reads what this
+        workspace's runs recorded (every scrape and agent run records the
+        screens it passes through) plus the base map Lusor ships, and it never
+        opens the app or walks a phone.
 
         A recorded map is per platform, because the names on screen are:
         the named `device`'s platform, otherwise the platform every phone
@@ -5711,7 +5721,7 @@ paths:
 
         `maxDiscoveryDepth` is 0 to 2: 1 opens the start page's rows and
         its tabs, 2 also each tab's rows. `limit` has no maximum. Pages are returned as `markdown`
-        only. Any other format, and any Firecrawl option crawl does not run
+        only. Any other format, and any unsupported crawl option
         (`webhook` and the rest), is refused with a `400` that names it,
         before a phone is chosen, as is a path pattern that is not a
         regular expression.
@@ -5796,9 +5806,9 @@ paths:
       operationId: getCrawl
       summary: Get a crawl's status and pages
       description: |
-        Firecrawl's crawl status. `status` is `scraping` while the task
-        waits for its phone or works, and `completed`, `failed` or
-        `cancelled` once it ended; the first read that says `completed`
+        Returns the crawl's current status and pages. `status` is `scraping`
+        while the task waits for its phone or works, and `completed`, `failed`
+        or `cancelled` once it ended; the first read that says `completed`
         carries every page.
 
         While the crawl runs, `data` holds the pages stored so far. Once it
@@ -5843,8 +5853,8 @@ paths:
       operationId: getCrawlErrors
       summary: Get the pages a crawl did not return
       description: |
-        Firecrawl's crawl errors. `errors` lists each page the crawl could
-        not read or store, and, for a crawl that failed, why it stopped.
+        Returns the crawl's per-page errors. `errors` lists each page the crawl
+        could not read or store, and, for a crawl that failed, why it stopped.
         `robotsBlocked` is always empty: an app has no robots.txt, and the
         rows `includePaths` and `excludePaths` leave out are not listed.
       tags:
@@ -9438,23 +9448,24 @@ components:
         * The key is stored on the created phone record while that phone
           exists, not in a 24-hour response cache.
         * Request validation, covering `400` header, JSON, and field checks
-          plus `409 timed_android_us_only` for `gps` and `timezone`, runs
-          before the same-key lookup, so a retry that fails validation returns
-          `400` or `409` instead of replaying the existing phone.
+          plus `400 bad_request` and `409 timed_android_us_only` for `country`,
+          `gps`, and `timezone`, runs before the same-key lookup, so a retry
+          that fails validation returns `400` or `409` instead of replaying the
+          existing phone.
         * Once a request passes validation, a repeat with the same key in the
-          same workspace returns `202` with `Idempotent-Replayed: true`, the
-          existing `deviceId`, `status: "provisioning"`, and `created: false`
-          without creating a second phone. Valid request body fields are not
-          compared against the original request, so a valid changed body in
-          the same workspace reuses the existing phone rather than returning
-          `422`.
+          same workspace and region returns `202` with `Idempotent-Replayed:
+          true`, the existing `deviceId`, `status: "provisioning"`, and
+          `created: false` without creating a second phone. Other valid request
+          body fields (such as `name`) are not compared against the original
+          request, so a valid changed body in the same workspace and region
+          reuses the existing phone rather than returning `422`.
         * If the phone record was created before provisioning was dispatched,
           such as after `503 dispatch_outcome_unknown` or `503
           upstream_error`, a same-workspace retry re-checks unlock and the
           20-credit minimum and retries provisioning dispatch for that existing
           phone.
-        * Reusing the same key in a different workspace of the same account
-          returns `409 idempotency_conflict`.
+        * Reusing the same key for a different workspace or `country` region of
+          the same account returns `409 idempotency_conflict`.
         * A key that is not 1 to 255 visible ASCII characters returns `400
           invalid_idempotency_key`. Without the header, or with a blank
           header, the server generates a fresh key and nothing is
@@ -10967,10 +10978,17 @@ components:
           minLength: 1
           maxLength: 20000
           description: |
-            JavaScript for the screen the task left open, with access to `page`
-            (`page.snapshot()`, `page.getByRef(ref, seq?)`, `page.tap(target)`,
-            `page.longTap(target)`, `page.fill(target, value)`, and declarative
-            `page.getBy*` locators).
+            JavaScript for the screen the task left open, with access to the
+            flat `phone` handle (`phone.snapshot()`, `phone.screenshot()`,
+            `phone.tap(target)`, `phone.longTap(target)`,
+            `phone.type(target, text)`, `phone.press(key, target?)`,
+            `phone.back()`, `phone.home()`, `phone.scroll(direction)`,
+            `phone.swipe(from, to)`, `phone.open(target, opts?)`,
+            `phone.wait(msOrTarget, opts?)`, `phone.text(target)`,
+            `phone.visible(target)`, `phone.count(target)`, plus
+            `phone.clipboard`, `phone.notifications`, and `phone.files`).
+            Targets pass directly as `"e4"`, `{ ref, seq? }`,
+            `{ text | desc | id | res, index? }`, `{ describe }`, or `{ x, y }`.
         direct:
           $ref: "#/components/schemas/InteractDirect"
         formats:
@@ -11080,10 +11098,17 @@ components:
           minLength: 1
           maxLength: 20000
           description: |
-            JavaScript for the screen the address reaches, with access to `page`
-            (`page.snapshot()`, `page.getByRef(ref, seq?)`, `page.tap(target)`,
-            `page.longTap(target)`, `page.fill(target, value)`, and declarative
-            `page.getBy*` locators).
+            JavaScript for the screen the address reaches, with access to the
+            flat `phone` handle (`phone.snapshot()`, `phone.screenshot()`,
+            `phone.tap(target)`, `phone.longTap(target)`,
+            `phone.type(target, text)`, `phone.press(key, target?)`,
+            `phone.back()`, `phone.home()`, `phone.scroll(direction)`,
+            `phone.swipe(from, to)`, `phone.open(target, opts?)`,
+            `phone.wait(msOrTarget, opts?)`, `phone.text(target)`,
+            `phone.visible(target)`, `phone.count(target)`, plus
+            `phone.clipboard`, `phone.notifications`, and `phone.files`).
+            Targets pass directly as `"e4"`, `{ ref, seq? }`,
+            `{ text | desc | id | res, index? }`, `{ describe }`, or `{ x, y }`.
         direct:
           $ref: "#/components/schemas/InteractDirect"
         read:
@@ -12131,7 +12156,7 @@ components:
           description: |
             Regular expressions matched against the path of the address a
             row or tab would have (`/general/about` of
-            `app://settings/general/about`), as Firecrawl's `includePaths`.
+            `app://settings/general/about`).
             When given, only a row or tab whose path matches one is opened.
             The start page is always read.
         excludePaths:
@@ -12142,7 +12167,7 @@ components:
             maxLength: 512
           description: |
             Regular expressions matched against the path of the address a
-            row or tab would have, as Firecrawl's `excludePaths`. A row or
+            row or tab would have. A row or
             tab whose path matches one is not opened and not returned:
             `["shut-down", "transfer-or-reset.*"]` keeps a Settings crawl
             off those rows.
@@ -12342,7 +12367,7 @@ components:
               description: The page's address, which `scrape` follows.
             sourceURL:
               type: string
-              description: The same address (Firecrawl's name for the page asked for).
+              description: The same requested address for the page.
             title:
               type: string
             depth:
@@ -12392,7 +12417,7 @@ components:
           type: array
           items:
             type: string
-          description: Always empty. Firecrawl's field; an app has no robots.txt.
+          description: Always empty; mobile apps have no robots.txt.
     DataReadSource:
       type: string
       enum:
@@ -15166,16 +15191,31 @@ components:
               minimum: -180
               maximum: 180
           description: |
-            Optional GPS override matching a verified Lusor US exit-city
-            coordinate within `0.0001` degrees in latitude and longitude.
-            Arbitrary US coordinates outside the verified US exit-city list
-            are rejected with `409 timed_android_us_only`. Defaults to New
-            York when omitted.
+            Optional US GPS override matching a verified Lusor US exit-city
+            coordinate within `0.0001` degrees in latitude and longitude
+            (supported when `country` is `us`; omit for non-US regions to use
+            regional defaults). Non-matching US coordinates are rejected with
+            `409 timed_android_us_only`, and passing `gps` with a non-US
+            `country` returns `400 bad_request`. Defaults to New York when
+            `country` is `us` and omitted.
         timezone:
           type: string
           minLength: 1
           maxLength: 64
-          description: Optional supported US IANA timezone (for example, `America/New_York`). Other values return `409 timed_android_us_only`.
+          description: |
+            Optional US IANA timezone (for example, `America/New_York`;
+            supported when `country` is `us`; omit for non-US regions to use
+            regional defaults). Non-US timezones with `country` `us` return
+            `409 timed_android_us_only`, and passing `timezone` with a non-US
+            `country` returns `400 bad_request`.
+        country:
+          type: string
+          pattern: "^[A-Za-z]{2}$"
+          default: us
+          description: |
+            Optional ISO 3166-1 alpha-2 Cloud Android region (case-insensitive,
+            default `us`). Must be one of `cloudAndroidRegions` from
+            `GET /v1/workspaces/{workspaceId}/internet/locations`.
     PaygDeviceCreateResponse:
       type: object
       required:

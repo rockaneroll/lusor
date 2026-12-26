@@ -4,6 +4,32 @@ Full release notes are on [GitHub Releases](https://github.com/lusor-ai/lusor/re
 The SDK keeps its own changelog in [`packages/sdk/CHANGELOG.md`](packages/sdk/CHANGELOG.md),
 with the same versions as [`@lusor/sdk`](https://www.npmjs.com/package/@lusor/sdk) on npm.
 
+## 0.7.10 (2026-12-26)
+
+### Breaking Changes
+
+- **Flat `phone.*` code mode and `phone_*` agent tools (`packages/local`, `packages/cli`, `apps/agent-service`, `lusor-ai@0.2.10`).** Replaced `page.*` with flat `phone.*` methods in `lusor interact --code` and renamed internal mobile-agent tools from `device_*` to `phone_*`. Update `lusor interact --code` scripts from `page.*` to `phone.*` and rename custom `device_*` tool calls to `phone_*`.
+
+### Added
+
+- **Local app skill testing via `lusor run --skill <path>` (`packages/cli`, `apps/agent-service`, `lusor-ai@0.2.10`).** Added `--skill <path>` on `lusor run` to load and test a local app skill directly on a connected device. [#108](https://github.com/lusor-ai/lusor/pull/108) by [@chiragdhunna](https://github.com/chiragdhunna).
+- **Open-source mobile agent runtime guidelines (`apps/agent-service/skills/`).** Published the mobile agent runtime guidelines and platform addenda (`agent-guidelines.md`, `platform/android.md`, and `platform/ios.md`).
+- **Unified `lusor-ios-runner` Rust static library and experimental Blood C-ABI target (`crates/lusor-ios-runner`, `apps/ios-wda`, `experimental/lusor-blood/`).** Linked `liblusor_ios_runner.a` into `apps/ios-wda` for native screen-tree formatting, denylist checks, ReplayKit broadcast pipeline, and secret masking, and added an experimental C-ABI static library target in `experimental/lusor-blood/`.
+- **Documentation and pairing guides (`docs/`).** Added standalone `phone-cli` documentation, reorganized `docs.lusor.ai` navigation, added the `@lusor/agent-device` provider guide, and updated iOS Wi-Fi pairing guides in English and Korean.
+- **RexPhone and Raycast updates (`integrations/rex/`, `integrations/raycast/`).** Added real-time Cloud video streaming and target-bound pane reuse in RexPhone, plus Raycast AI Chat `view-screen` screenshot and task-link responses.
+- **Verified Google Maps wheelchair-access guide (`skills/google-maps/`).** Added a verified wheelchair-access guide for Google Maps. [#118](https://github.com/lusor-ai/lusor/pull/118) by [@AsadullahMansoor](https://github.com/AsadullahMansoor).
+- **Community app skills (`skills-unverified/`).** Added community-contributed skills for Google Play Store ([#81](https://github.com/lusor-ai/lusor/pull/81) by [@MichaelTeele](https://github.com/MichaelTeele)), Grab ([#91](https://github.com/lusor-ai/lusor/pull/91) by [@saurabh](https://github.com/saurabh)), Google Messages ([#98](https://github.com/lusor-ai/lusor/pull/98) by [@dprolificanthropos](https://github.com/dprolificanthropos)), Pinterest ([#104](https://github.com/lusor-ai/lusor/pull/104) by [@Vivekagent47](https://github.com/Vivekagent47)), talabat ([#106](https://github.com/lusor-ai/lusor/pull/106) by [@ahmednfwela](https://github.com/ahmednfwela)), IMDb ([#110](https://github.com/lusor-ai/lusor/pull/110) by [@StarGaze870](https://github.com/StarGaze870)), Todoist ([#111](https://github.com/lusor-ai/lusor/pull/111) by [@Nodenovax](https://github.com/Nodenovax)), Zillow ([#113](https://github.com/lusor-ai/lusor/pull/113) by [@Rakesh9818](https://github.com/Rakesh9818)), Shazam ([#114](https://github.com/lusor-ai/lusor/pull/114) by [@AsadullahMansoor](https://github.com/AsadullahMansoor)), Termux ([#115](https://github.com/lusor-ai/lusor/pull/115) by [@juanjosezap](https://github.com/juanjosezap)), and Android Files ([#117](https://github.com/lusor-ai/lusor/pull/117) by [@syedmustafan](https://github.com/syedmustafan)).
+
+### Security
+
+- **Hardened iOS secret masking (`apps/ios-wda`, `crates/lusor-ios-runner`).** Added canonical Unicode (NFC/NFD) secret matching, combining-mark boundary preservation, and NUL-safe byte-length FFI across `ios-wda` and `lusor-ios-runner`.
+
+### Fixed
+
+- **Android Unicode paste in Flutter apps (`packages/local`, `crates/lusor-drivers`, `lusor-ai@0.2.10`).** Pasted non-ASCII text on Android using Ctrl+V with `KEYCODE_PASTE` fallback so Unicode input lands reliably in Flutter apps across both `@lusor/local` ([#105](https://github.com/lusor-ai/lusor/pull/105) by [@ahmednfwela](https://github.com/ahmednfwela)) and the Rust `adb` driver ([#107](https://github.com/lusor-ai/lusor/pull/107) by [@ahmednfwela](https://github.com/ahmednfwela)).
+- **Shared Android `no permissions` parsing (`packages/local`, `packages/cli`, `lusor-ai@0.2.10`).** Shared `adb` `no permissions` state parsing across `lusor devices`, `lusor run`, `lusor doctor`, and `lusor browser`. [#102](https://github.com/lusor-ai/lusor/pull/102) by [@rockaneroll](https://github.com/rockaneroll).
+- **Local agent runtime reliability (`apps/agent-service`, `lusor-ai@0.2.10`).** Hardened local `stale_ref` retry matching, top-level `phone_type` text payloads, Android prefilled placeholder clearing, and trailing iOS stream-miss handling.
+
 ## 0.7.9 (2026-12-25)
 
 ### Added

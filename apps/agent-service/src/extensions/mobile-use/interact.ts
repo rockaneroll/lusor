@@ -1146,7 +1146,7 @@ export function createInteract(mobile: MobileSession) {
         result = await runInteractCode(code, async (name, args, sig) => {
           staleRecovery.current = null;
           runs.clearStaleRecovery?.(callId);
-          if (name === "page_goto" && args.intent !== undefined) {
+          if (name === "phone_open" && args.intent !== undefined) {
             try {
               await openIntentTyped(args.intent as OpenIntentRequest, sig);
             } finally {
@@ -1155,18 +1155,18 @@ export function createInteract(mobile: MobileSession) {
             }
             return null;
           }
-          if (name === "page_clipboard_get") return { text: await clipboardText(sig) };
-          if (name === "page_clipboard_set") {
+          if (name === "phone_clipboard_get") return { text: await clipboardText(sig) };
+          if (name === "phone_clipboard_set") {
             await setClipboardText(args.text, sig);
             return { ok: true };
           }
-          if (name === "page_notifications_list") {
+          if (name === "phone_notifications_list") {
             const list = await listNotifications({ app: args.app, replyableOnly: args.replyableOnly }, sig);
             return { notifications: list.notifications, ...(list.truncated ? { truncated: true } : {}) };
           }
-          if (name === "page_files_push" || name === "page_files_pull") return pageFiles(name, args, sig);
-          if (name === "page_goto") {
-            if (!mobile.pictureReader && !mobile.opensOnTree) throw new Error(`page.goto: ${mobile.NO_SCREEN_READER}`);
+          if (name === "phone_files_push" || name === "phone_files_pull") return phoneFiles(name, args, sig);
+          if (name === "phone_open") {
+            if (!mobile.pictureReader && !mobile.opensOnTree) throw new Error(`phone.open: ${mobile.NO_SCREEN_READER}`);
             const address: PageAddress = typeof args.web === "string"
               ? { web: args.web, app: String(args.app) }
               : { app: String(args.app), path: args.path as string[] };
@@ -1178,14 +1178,22 @@ export function createInteract(mobile: MobileSession) {
                 { freshLaunch: args.freshLaunch === true, fastTop: true });
             } catch (error) {
               const text = egressText(error instanceof Error ? error.message : String(error)) ?? "the address was not reached";
-              throw new Error(toolRefusal(error, text) ?? `page.goto: ${text}`);
+              throw new Error(toolRefusal(error, text) ?? `phone.open: ${text}`);
             } finally {
               mobile.interactEngine.concealRefs();
               runs.invalidateRead?.(callId);
             }
             return null;
           }
-          if (name !== "device_snapshot") {
+          if (name === "phone_screenshot") {
+            if (readMode === "tree" || mobile.picturesDisabled()) {
+              throw new Error(`screenshot: ${TREE_READS_NO_PICTURE}`);
+            }
+            if (screenshotsBlocked()) {
+              throw new Error(screenshotExposureError);
+            }
+          }
+          if (name !== "phone_snapshot" && name !== "phone_screenshot") {
             const refArg = extractCodeRefArg(args);
             if (refArg) {
               const continuity = await verifyRestoredSnapshotForRef(refArg.ref, refArg.seq, sig);
@@ -1200,11 +1208,11 @@ export function createInteract(mobile: MobileSession) {
                 }
                 throw new Error(errMessage);
               }
-            } else if (name.startsWith("device_")) {
+            } else if (name.startsWith("phone_")) {
               invalidateUnverifiedRestoredSnapshot();
             }
           }
-          const toolArgs = name === "device_snapshot"
+          const toolArgs = name === "phone_snapshot"
             ? {
                 ...(args.options !== undefined ? { options: args.options } : {}),
                 ...(args.full !== undefined ? { full: args.full } : {}),
@@ -1252,11 +1260,11 @@ export function createInteract(mobile: MobileSession) {
             }
             throw new Error(errMessage);
           }
-          if (name === "device_snapshot" && restoredUnverifiedSeq !== null && mobile.interactEngine.currentRead?.seq !== restoredUnverifiedSeq) {
+          if (name === "phone_snapshot" && restoredUnverifiedSeq !== null && mobile.interactEngine.currentRead?.seq !== restoredUnverifiedSeq) {
             restoredUnverifiedSeq = null;
           }
           if (r.result.structuredContent !== undefined) return r.result.structuredContent;
-          if (name === "device_snapshot") {
+          if (name === "phone_snapshot") {
             try {
               const parsed = JSON.parse(text);
               if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return parsed;
@@ -1322,13 +1330,13 @@ export function createInteract(mobile: MobileSession) {
   }
   if (interactCodeRun && config.session_id) interactRunners.set(config.session_id, runInteract);
 
-  async function pageFiles(name: "page_files_push" | "page_files_pull", args: Record<string, unknown>, signal: AbortSignal): Promise<unknown> {
-    const call = name === "page_files_push" ? "page.files.push" : "page.files.pull";
+  async function phoneFiles(name: "phone_files_push" | "phone_files_pull", args: Record<string, unknown>, signal: AbortSignal): Promise<unknown> {
+    const call = name === "phone_files_push" ? "phone.files.push" : "phone.files.pull";
     if (config.platform !== "android") throw new Error(`not_supported: ${call} is Android only`);
     const path = validateDeviceFilePath(args.path);
     if (!path.ok) throw new Error(`${call}: ${path.error}`);
     const larger = "; a larger file goes through lusor.device(id).files";
-    if (name === "page_files_push") {
+    if (name === "phone_files_push") {
       const content = decodeFileBase64(args.contentBase64, INTERACT_FILE_MAX_BYTES);
       if (!content.ok) throw new Error(`${call}: ${content.error}${"tooLarge" in content ? larger : ""}`);
       if (!driver.hasPushFile) throw new Error(`not_supported: ${call}: this phone's driver cannot write files`);

@@ -10,7 +10,7 @@ bundle_id: com.google.ios.youtube
 # YouTube
 
 ## 앱 실행 및 이동
-- Android에서는 `device_openApp({app: "com.google.android.youtube"})`, iPhone에서는 `device_openApp({app: "com.google.ios.youtube"})`로 앱을 엽니다.
+- Android에서는 `phone_open({app: "com.google.android.youtube"})`, iPhone에서는 `phone_open({app: "com.google.ios.youtube"})`로 앱을 엽니다.
 - 하단 바에는 Home, Shorts, Create 버튼(+), Subscriptions, You가 있습니다. 위치가 아니라 라벨로 탭을 선택합니다.
 - 검색은 오른쪽 상단의 돋보기 아이콘입니다. 검색어를 입력하고 Enter를 누릅니다. 결과 페이지 필터로 유형(Videos, Channels, Playlists), 업로드 날짜, 길이를 좁힐 수 있습니다.
 - You 탭에는 시청 기록, 재생목록, Watch later, 계정 전환기가 있습니다.

@@ -1,18 +1,23 @@
 ---
 title: "Install the Lusor iPhone app (beta)"
-description: "Join the Lusor iPhone app beta on TestFlight, sign in, and on iOS 27 let agents use your iPhone with no computer."
+description: "Join the Lusor AI iPhone app beta on TestFlight, sign in, and let agents use your iPhone over Wi-Fi on iOS 27+ (no computer) or iOS 26.4+ (no Mac or Xcode); use Lusor for Mac + Xcode on iOS 17 to 26.3."
 ---
 
 The Lusor iPhone app is in public beta on TestFlight. In TestFlight it is called **Lusor AI**. Join with the public link. You don't need an invite.
 
-With the app, you chat with your workspace's agents and manage them from your iPhone. On iOS 27, the app can also let agents use the iPhone itself, with no computer.
+With the app, you chat with your workspace's agents and manage them from your iPhone. On iOS 27+, the app lets agents use your iPhone over Wi-Fi with no cable or computer needed. On iOS 26.4+, you can pair over Wi-Fi using **Lusor AI**, **Workspace VPN**, and a one-time wired USB pair in **Chrome or Edge** (browser WebUSB) with **Lusor Link**, with no Mac or Xcode required. On iOS 17 to 26.3 (including iOS 26.0 to 26.3), pair through **Lusor for Mac** with full Xcode.
+
+<Note>
+Earlier guidance requiring Lusor for Mac and full Xcode across all of iOS 26 is outdated for iOS 26.4+, which now supports browser WebUSB Wi-Fi pairing in Chrome or Edge without a Mac. iOS 26.0 to 26.3 still uses Lusor for Mac with full Xcode.
+</Note>
 
 ## Requirements
 
-- **An iPhone running iOS 17 or later.**
+- **An iPhone running iOS 17 or later.** Chatting with workspace agents works on iOS 17+. Letting agents control the iPhone through **Lusor AI** without a Mac requires iOS 26.4+ (browser WebUSB Wi-Fi pairing) or iOS 27+ (computer-free Wi-Fi pairing). On iOS 17 to 26.3 (including iOS 26.0 to 26.3), use **Lusor for Mac** with full Xcode.
 - **Apple's TestFlight app** on the iPhone.
 - **A Lusor account.**
-- **Wi-Fi**, to let agents use the iPhone on iOS 27. Mobile data isn't supported yet.
+- **Wi-Fi**, to let agents use the iPhone on iOS 26.4+ and iOS 27+. On iOS 27+, optional **Lusor Link** adds mobile data support (**Settings**, **Enhancements**, **Persist over mobile**). On iOS 26.4+, cellular and Wi-Fi-off are not supported yet (Wi-Fi only for now).
+- **Chrome or Edge and a USB data cable (iOS 26.4+ browser WebUSB path)** for the one-time browser WebUSB pairing step. No Mac or Xcode is needed on iOS 26.4+, though **Lusor for Mac** remains available as an optional fallback.
 - **A free phone slot on your plan**, to let agents use the iPhone. Chatting with your agents doesn't need one. See [Plans and credits](/help/plans-and-credits).
 
 ## Install and sign in
@@ -26,14 +31,28 @@ You can now chat with your workspace's agents and manage them from the iPhone.
 
 ## Let agents use this iPhone
 
-This works on iOS 27, over Wi-Fi for now.
+### On iOS 27+ (Wi-Fi, no computer)
 
 1. Connect the iPhone to Wi-Fi.
-2. In Lusor AI, open the **Devices** tab and turn on **Workspace VPN**.
+2. In **Lusor AI**, open the **Devices** tab and turn on **Workspace VPN**.
 3. Tap **Start setup** and pair the iPhone in Settings when the app asks.
 
-After setup, the iPhone shows on the **Phones** page in the [Lusor app](https://app.lusor.ai) as your own phone.
+After setup, the iPhone shows on the **Phones** page in the [Lusor app](https://app.lusor.ai) as your own phone. To keep the phone reachable on mobile data, open **Devices** in the web app, select your iPhone, go to **Settings** and **Enhancements**, and set up **Persist over mobile** (**Lusor Link** with Apple ID sign-in). **Lusor for Mac** also works on iOS 27+ without Xcode.
 
-## On iOS 17–26
+### On iOS 26.4+ (one-time Chrome or Edge USB pair, no Mac)
 
-The app lets you chat with and manage your agents. To let agents use the iPhone, connect it through the Lusor Mac app. See [Connect your iPhone](/help/connect-your-iphone).
+No Mac or Xcode is required on iOS 26.4+. Cellular and Wi-Fi-off are not supported yet on iOS 26.4+ (Wi-Fi only for now).
+
+1. Connect the iPhone to Wi-Fi.
+2. In **Lusor AI**, sign in and turn on **Workspace VPN**.
+3. On your computer in **Chrome or Edge**, open the [Lusor app](https://app.lusor.ai) and plug in your iPhone over USB for the one-time pairing step using one of these flows:
+   - **Onboarding (Add phone, then iPhone):** On the first screen, select the **TestFlight App** option (`Recommended` and `iOS 26+` badges). Selecting it opens the next **TestFlight App** screen with **TestFlight**, **QR Code**, and **Pair iOS 26 over USB**; choose **Pair iOS 26 over USB**.
+   - **Connect iPhone (`/devices/connect-iphone`):** Open the **Pair iOS 26 for Wi-Fi** (`One-time USB`) card and choose **Pair iPhone for Wi-Fi**. If you see the unsupported-version prompt, choose **Pair for iOS 26 Wi-Fi** (or **Download Lusor for Mac** as an optional fallback).
+   - **Existing phone settings:** Open **Devices**, select your iPhone, open **Settings** and **Enhancements**, and under **Wi-Fi pairing (iOS 26)** choose **Pair over USB** (this switches to a **Paired** badge once complete, alongside **Persist over mobile** for **Lusor Link** and Apple ID sign-in).
+4. Keep the iPhone unlocked and finish the one-time browser WebUSB pairing with **Lusor Link**. After it completes, unplug the cable and leave the iPhone on Wi-Fi with **Workspace VPN** on.
+
+If you prefer not to use Chrome or Edge WebUSB, you can still use **Lusor for Mac** as an optional fallback. See [Connect your iPhone](/help/connect-your-iphone).
+
+## On iOS 17 to 26.3
+
+**Lusor AI** still installs on iOS 17+ so you can chat with and manage workspace agents from the iPhone. To let agents control an iPhone on iOS 17 to 26.3 (including iOS 26.0 to 26.3), pair it through the **Lusor Mac app** (**Lusor for Mac**) on an Apple silicon Mac with full Xcode (USB cable for initial setup, then Wi-Fi). See [Connect your iPhone](/help/connect-your-iphone).

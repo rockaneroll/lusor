@@ -7,6 +7,7 @@ import {
   dispatchLocal,
   getScreenSize,
   imageSize,
+  mapCloudPoint,
   orientedSize,
   toCloudDirectActions,
   unsupportedReason,
@@ -16,12 +17,17 @@ import {
 import {
   PHONES_URL,
   PRODUCTION_API,
+  credentialIdentityKey,
   formatLusorError,
+  pressCloudDeviceKey,
   resolveCredentialBundle,
   runCloudTurn,
+  swipeCloudDevice,
+  tapCloudDevice,
+  typeCloudDevice,
 } from "./lusor.mjs";
-import { discoverAll, formatPhoneLabel, matchPhone, normalizeWdaUrl, probeWda } from "./phones.mjs";
-import { FrameProducer } from "./stream.mjs";
+import { discoverAll, discoverWda, formatPhoneLabel, isValidWdaUdid, matchPhone, normalizeWdaUrl, probeWda } from "./phones.mjs";
+import { CloudFrameStream, FrameProducer, resolveFfmpegPath } from "./stream.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const VIEWER_HTML = readFileSync(join(HERE, "viewer.html"), "utf8");
@@ -206,12 +212,35 @@ export async function createBridgeServer({
   autoStart = true,
   maxControlBacklog = MAX_WS_CONTROL_BACKLOG,
   credentials = null,
+  CloudFrameStreamImpl = CloudFrameStream,
+  resolveFfmpegPathImpl = null,
+  runCloudTurnImpl = runCloudTurn,
+  cloudControlImpl = null,
 }) {
   if (!validateTarget(target)) {
     throw new Error("invalid phone target");
   }
 
+  const isPairedTarget = target.route === "cloud" && (target.tier === "paired" || target.link === "paired");
+  const hasLiveDecoder = () => {
+    if (typeof resolveFfmpegPathImpl === "function") return Boolean(resolveFfmpegPathImpl());
+    if (CloudFrameStreamImpl !== CloudFrameStream) return true;
+    return Boolean(resolveFfmpegPath());
+  };
+
+  const resolvedCredentials = credentials !== null && credentials !== undefined
+    ? resolveCredentialBundle(credentials)
+    : resolveCredentialBundle({}, process.env);
+  const cloudCredIdentity = resolvedCredentials.apiKey ? credentialIdentityKey(resolvedCredentials) : null;
+  const cloudControls = {
+    tapCloudDevice: cloudControlImpl?.tapCloudDevice ?? tapCloudDevice,
+    swipeCloudDevice: cloudControlImpl?.swipeCloudDevice ?? swipeCloudDevice,
+    typeCloudDevice: cloudControlImpl?.typeCloudDevice ?? typeCloudDevice,
+    pressCloudDeviceKey: cloudControlImpl?.pressCloudDeviceKey ?? pressCloudDeviceKey,
+  };
+
   const sockets = new Set();
+  let closed = false;
   let latestFrame = null;
   let frameDims = null;
   let screenDims = null;
@@ -219,14 +248,39 @@ export async function createBridgeServer({
   let status = target.ready === false ? "waiting" : "connecting";
   let statusMessage = target.ready === false
     ? `${target.name}: ${target.state ?? "not ready"}`
-    : target.route === "cloud" ? `Taking a screenshot of ${target.name}...` : `Connecting to ${target.name}...`;
-  let cloudTaskId = null;
+    : `Connecting to ${target.name}...`;
   let liveViewUrl = target.route === "cloud" ? PHONES_URL : null;
+  let cloudFallbackMode = false;
+  let cloudTaskId = null;
+  let geoSeqCounter = 0;
+  let fallbackGeoSeq = null;
+  let fallbackGeoKey = null;
+  let fallbackFrameSeq = 0;
+  let fallbackAbort = null;
+  let cloudWorkspaceId = null;
+  let cloudGeometry = null;
+  let cloudGeometrySeq = null;
+  let cloudStreamGeoSeq = null;
+  let geometryFirstFrameSeq = null;
+  let paintedFrame = null;
+  let lastBroadcastGeoSeq = null;
+  let lastBroadcastGeoReady = false;
   let refreshPending = false;
   const workQueue = [];
   let draining = false;
   let producer = null;
+  let cloudStream = null;
+  let pendingCloudStop = null;
+  let cancelCloudStartup = null;
   let boundPort = port;
+
+  const isCloudGeometryReady = () => Boolean(
+    cloudGeometry
+    && cloudGeometrySeq !== null
+    && paintedFrame
+    && paintedFrame.geometry
+    && paintedFrame.geometrySeq === cloudGeometrySeq
+  );
 
   const metaPayload = () => JSON.stringify({
     type: "meta",
@@ -239,6 +293,19 @@ export async function createBridgeServer({
     message: statusMessage,
     liveViewUrl,
     phonesUrl: PHONES_URL,
+    ...(target.route === "cloud"
+      ? cloudFallbackMode
+        ? {
+            geometrySeq: fallbackGeoSeq,
+            frameSeq: fallbackFrameSeq > 0 ? fallbackFrameSeq : null,
+            geometryReady: Boolean(latestFrame && fallbackGeoSeq !== null && fallbackFrameSeq > 0),
+          }
+        : {
+            geometrySeq: cloudGeometrySeq,
+            frameSeq: paintedFrame?.frameSeq ?? null,
+            geometryReady: isCloudGeometryReady(),
+          }
+      : {}),
   });
 
   const flushPendingMeta = (sock) => {
@@ -294,6 +361,75 @@ export async function createBridgeServer({
     }
   };
 
+  const broadcastFallbackFrame = (frameBytes) => {
+    latestFrame = frameBytes;
+    const dims = imageSize(frameBytes);
+    if (dims) frameDims = dims;
+    status = "live";
+    statusMessage = "";
+    const geo = orientedSize(screenDims ?? frameDims, frameDims);
+    const geoKey = `${dims?.width ?? 0}x${dims?.height ?? 0}|${geo?.width ?? 0}x${geo?.height ?? 0}`;
+    if (geoKey !== fallbackGeoKey || fallbackGeoSeq === null) {
+      geoSeqCounter += 1;
+      fallbackGeoSeq = geoSeqCounter;
+      fallbackGeoKey = geoKey;
+    }
+    fallbackFrameSeq += 1;
+    broadcastText(metaPayload());
+    const frame = encodeWsFrame(0x02, frameBytes);
+    for (const sock of sockets) {
+      if (!sock.destroyed && sock.writableLength < MAX_WS_BACKLOG) sock.write(frame);
+    }
+  };
+
+  const broadcastCloudFrame = (cloudFrame) => {
+    const frameBytes = cloudFrame?.bytes;
+    const dims = cloudFrame?.dims ?? imageSize(frameBytes);
+    if (!frameBytes || !dims) return;
+    latestFrame = frameBytes;
+    frameDims = dims;
+    if (cloudFrame.geometry) {
+      screenDims = { width: cloudFrame.geometry.displayWidth, height: cloudFrame.geometry.displayHeight };
+    }
+    if (
+      cloudFrame.geometry
+      && typeof cloudFrame.geometrySeq === "number"
+      && cloudFrame.geometrySeq === cloudStreamGeoSeq
+      && cloudGeometrySeq !== null
+      && typeof cloudFrame.frameSeq === "number"
+    ) {
+      if (geometryFirstFrameSeq === null) {
+        geometryFirstFrameSeq = cloudFrame.frameSeq;
+      }
+      paintedFrame = {
+        frameSeq: cloudFrame.frameSeq,
+        geometry: cloudFrame.geometry,
+        geometrySeq: cloudGeometrySeq,
+        dims,
+      };
+    } else {
+      paintedFrame = null;
+    }
+    const nextReady = isCloudGeometryReady();
+    const shouldSendMeta =
+      status !== "live"
+      || lastBroadcastGeoSeq !== cloudGeometrySeq
+      || lastBroadcastGeoReady !== nextReady;
+    if (status !== "live") {
+      status = "live";
+      statusMessage = "";
+    }
+    if (shouldSendMeta) {
+      lastBroadcastGeoSeq = cloudGeometrySeq;
+      lastBroadcastGeoReady = nextReady;
+      broadcastText(metaPayload());
+    }
+    const frame = encodeWsFrame(0x02, frameBytes);
+    for (const sock of sockets) {
+      if (!sock.destroyed && sock.writableLength < MAX_WS_BACKLOG) sock.write(frame);
+    }
+  };
+
   const ensureScreenDims = () => {
     if (screenDims) return Promise.resolve(screenDims);
     if (!screenDimsPromise) {
@@ -312,17 +448,72 @@ export async function createBridgeServer({
   const setStatus = (nextStatus, message) => {
     status = nextStatus;
     statusMessage = message ?? "";
+    if (target.route === "cloud" && nextStatus !== "live") {
+      latestFrame = null;
+      frameDims = null;
+      cloudGeometry = null;
+      cloudGeometrySeq = null;
+      cloudStreamGeoSeq = null;
+      geometryFirstFrameSeq = null;
+      paintedFrame = null;
+      lastBroadcastGeoSeq = null;
+      lastBroadcastGeoReady = false;
+    }
     broadcastText(metaPayload());
   };
 
+  async function stopCloudStream() {
+    const cancel = cancelCloudStartup;
+    cancelCloudStartup = null;
+    if (cancel) cancel();
+    const active = cloudStream;
+    cloudStream = null;
+    cloudWorkspaceId = null;
+    cloudGeometry = null;
+    cloudGeometrySeq = null;
+    cloudStreamGeoSeq = null;
+    geometryFirstFrameSeq = null;
+    paintedFrame = null;
+    lastBroadcastGeoSeq = null;
+    lastBroadcastGeoReady = false;
+    if (active) {
+      const stopPromise = active.stop().catch(() => {});
+      const prev = pendingCloudStop;
+      const combined = prev ? Promise.all([prev, stopPromise]).then(() => {}) : stopPromise;
+      pendingCloudStop = combined;
+      try {
+        await combined;
+      } finally {
+        if (pendingCloudStop === combined) pendingCloudStop = null;
+      }
+    } else if (pendingCloudStop) {
+      await pendingCloudStop;
+    }
+  }
+
   async function executeCloudTurn(directActions) {
+    if (closed) {
+      throw Object.assign(new Error("Bridge server closed."), { statusCode: 409 });
+    }
+    if (!resolvedCredentials.apiKey) {
+      const msg = "Set LUSOR_API_KEY in your shell to reach Lusor Cloud";
+      setStatus("error", msg);
+      throw Object.assign(new Error(msg), { statusCode: 401 });
+    }
+    const controller = new AbortController();
+    fallbackAbort = controller;
     try {
-      const reply = await runCloudTurn({
+      const reply = await runCloudTurnImpl({
         deviceId: target.id,
         taskId: cloudTaskId,
         actions: directActions,
-        ...(credentials ? { apiKey: credentials.apiKey, apiUrl: credentials.apiUrl } : {}),
+        apiKey: resolvedCredentials.apiKey,
+        apiUrl: resolvedCredentials.apiUrl,
+        signal: controller.signal,
       });
+      if (closed) {
+        throw Object.assign(new Error("Bridge server closed."), { statusCode: 409 });
+      }
       if (reply.taskId) cloudTaskId = reply.taskId;
       if (reply.liveViewUrl) liveViewUrl = reply.liveViewUrl;
       if (reply.screen) screenDims = reply.screen;
@@ -332,27 +523,208 @@ export async function createBridgeServer({
         throw new Error(reply.error);
       }
       if (reply.png) {
-        broadcastFrame(reply.png);
+        broadcastFallbackFrame(reply.png);
+      } else {
+        broadcastText(metaPayload());
       }
-      broadcastText(metaPayload());
       return { ok: true, liveViewUrl };
     } catch (error) {
-      const msg = formatLusorError(error);
+      if (closed) {
+        throw Object.assign(new Error("Bridge server closed."), { statusCode: 409 });
+      }
+      const msg = formatLusorError(error, [resolvedCredentials.apiKey]);
       if (!latestFrame) setStatus("error", msg);
-      throw new Error(msg);
+      const statusCode = error?.status === 402 || error?.status === 409 || error?.status === 401
+        ? error.status
+        : error?.statusCode ?? 502;
+      throw Object.assign(new Error(msg), { statusCode });
+    } finally {
+      if (fallbackAbort === controller) fallbackAbort = null;
     }
   }
 
-  async function runActionNow(action) {
+  async function startCloudStream() {
+    if (closed) {
+      throw Object.assign(new Error("Bridge server closed."), { statusCode: 409 });
+    }
+    await stopCloudStream();
+    if (closed) {
+      throw Object.assign(new Error("Bridge server closed."), { statusCode: 409 });
+    }
+    if (!resolvedCredentials.apiKey) {
+      const msg = "Set LUSOR_API_KEY in your shell to reach Lusor Cloud";
+      setStatus("error", msg);
+      throw Object.assign(new Error(msg), { statusCode: 401 });
+    }
+    if (cloudFallbackMode || (isPairedTarget && !hasLiveDecoder())) {
+      cloudFallbackMode = true;
+      if (!latestFrame) {
+        setStatus("connecting", `Taking a screenshot of ${target.name}...`);
+      }
+      return executeCloudTurn([{ type: "state" }, { type: "screenshot" }]);
+    }
+    setStatus("connecting", `Connecting to ${target.name}...`);
+    return new Promise((resolve, reject) => {
+      if (closed) {
+        reject(Object.assign(new Error("Bridge server closed."), { statusCode: 409 }));
+        return;
+      }
+      let startupSettled = false;
+      const settleOk = (result = { ok: true, liveViewUrl }) => {
+        if (startupSettled) return;
+        startupSettled = true;
+        if (cancelCloudStartup === onCancel) cancelCloudStartup = null;
+        resolve(result);
+      };
+      const settleErr = (msg, statusCode = 502) => {
+        if (startupSettled) return;
+        startupSettled = true;
+        if (cancelCloudStartup === onCancel) cancelCloudStartup = null;
+        reject(Object.assign(new Error(msg || "Cloud live video failed."), { statusCode }));
+      };
+      const onCancel = () => settleErr("Cloud stream stopped.", 409);
+      cancelCloudStartup = onCancel;
+
+      const stream = new CloudFrameStreamImpl(target, {
+        credentials: resolvedCredentials,
+        preferPng: false,
+        onDecoderUnavailable: isPairedTarget
+          ? () => {
+              if (cloudStream !== stream || closed) return;
+              cloudStream = null;
+              cloudFallbackMode = true;
+              executeCloudTurn([{ type: "state" }, { type: "screenshot" }])
+                .then((result) => settleOk(result))
+                .catch((err) => settleErr(err?.message ?? String(err), err?.statusCode ?? 502));
+            }
+          : undefined,
+        onMeta: (meta) => {
+          if (cloudStream !== stream || closed) return;
+          cloudWorkspaceId = typeof meta?.workspaceId === "string" && meta.workspaceId ? meta.workspaceId : null;
+          settleOk();
+        },
+        onGeometry: ({ geometry, geometrySeq }) => {
+          if (cloudStream !== stream || closed) return;
+          cloudGeometry = geometry ?? null;
+          if (typeof geometrySeq === "number") {
+            cloudStreamGeoSeq = geometrySeq;
+            geoSeqCounter += 1;
+            cloudGeometrySeq = geoSeqCounter;
+          } else {
+            cloudStreamGeoSeq = null;
+            cloudGeometrySeq = null;
+          }
+          geometryFirstFrameSeq = null;
+          paintedFrame = null;
+          if (!geometry) {
+            latestFrame = null;
+            frameDims = null;
+          }
+          screenDims = geometry ? { width: geometry.displayWidth, height: geometry.displayHeight } : null;
+          lastBroadcastGeoSeq = cloudGeometrySeq;
+          lastBroadcastGeoReady = false;
+          broadcastText(metaPayload());
+        },
+        onFrame: (cloudFrame) => {
+          if (cloudStream !== stream || closed) return;
+          broadcastCloudFrame(cloudFrame);
+          settleOk();
+        },
+        onStatus: (nextStatus, message) => {
+          if (cloudStream !== stream || closed) return;
+          setStatus(nextStatus, message);
+          if (nextStatus === "error") {
+            settleErr(message);
+          }
+        },
+      });
+      if (closed) {
+        stream.stop?.().catch?.(() => {});
+        settleErr("Bridge server closed.", 409);
+        return;
+      }
+      cloudStream = stream;
+      stream.start();
+    });
+  }
+
+  async function executeCloudAction(action) {
+    if (!resolvedCredentials.apiKey || !cloudCredIdentity || credentialIdentityKey(resolvedCredentials) !== cloudCredIdentity) {
+      throw Object.assign(new Error("Set LUSOR_API_KEY in your shell to reach Lusor Cloud"), { statusCode: 401 });
+    }
+    if (!cloudWorkspaceId) {
+      throw Object.assign(new Error("Cloud phone stream is not connected yet."), { statusCode: 409 });
+    }
+    if (!isCloudGeometryReady()) {
+      throw Object.assign(
+        new Error("Phone screen geometry is not ready yet. Wait for the next live frame."),
+        { statusCode: 409 },
+      );
+    }
+    if (action.geometrySeq !== undefined && action.geometrySeq !== cloudGeometrySeq) {
+      throw Object.assign(new Error("Screen geometry changed before action ran."), { statusCode: 409 });
+    }
+    if (
+      action.frameSeq !== undefined
+      && (geometryFirstFrameSeq === null
+        || action.frameSeq < geometryFirstFrameSeq
+        || action.frameSeq > paintedFrame.frameSeq)
+    ) {
+      throw Object.assign(new Error("Painted frame is stale; wait for the next live frame."), { statusCode: 409 });
+    }
+
+    const common = {
+      workspaceId: cloudWorkspaceId,
+      deviceId: target.id,
+      apiKey: resolvedCredentials.apiKey,
+      apiUrl: resolvedCredentials.apiUrl,
+    };
+    try {
+      if (action.type === "tap") {
+        const pt = mapCloudPoint(action.x, action.y, paintedFrame.geometry, paintedFrame.dims);
+        if (!pt) throw Object.assign(new Error("Phone screen geometry is not ready yet."), { statusCode: 409 });
+        await cloudControls.tapCloudDevice({ ...common, x: pt.x, y: pt.y, longPress: action.longPress });
+      } else if (action.type === "swipe") {
+        const start = mapCloudPoint(action.startX, action.startY, paintedFrame.geometry, paintedFrame.dims);
+        const end = mapCloudPoint(action.endX, action.endY, paintedFrame.geometry, paintedFrame.dims);
+        if (!start || !end) throw Object.assign(new Error("Phone screen geometry is not ready yet."), { statusCode: 409 });
+        await cloudControls.swipeCloudDevice({
+          ...common,
+          startX: start.x,
+          startY: start.y,
+          endX: end.x,
+          endY: end.y,
+          durationMs: action.durationMs,
+        });
+      } else if (action.type === "type") {
+        await cloudControls.typeCloudDevice({ ...common, text: action.text });
+      } else if (action.type === "key") {
+        await cloudControls.pressCloudDeviceKey({ ...common, key: action.key });
+      }
+      return { ok: true, liveViewUrl };
+    } catch (error) {
+      const msg = formatLusorError(error, [resolvedCredentials.apiKey]);
+      const statusCode = error?.status === 402 || error?.status === 409 || error?.status === 401
+        ? error.status
+        : error?.statusCode ?? 502;
+      throw Object.assign(new Error(msg), { statusCode });
+    }
+  }
+
+  async function runActionNow(action, expectedGeoSeq) {
     const reason = unsupportedReason(target, action);
     if (reason) throw new Error(reason);
     if (target.route === "cloud") {
-      const geometry = orientedSize(screenDims ?? frameDims, frameDims);
-      if (!geometry && (action.type === "tap" || action.type === "swipe")) {
-        throw new Error("Phone screen size is not available yet.");
+      if (cloudFallbackMode) {
+        if ((action.type === "tap" || action.type === "swipe") && expectedGeoSeq !== undefined && expectedGeoSeq !== fallbackGeoSeq) throw Object.assign(new Error("Screen orientation changed; retry on the updated frame."), { statusCode: 409 });
+        const geometry = orientedSize(screenDims ?? frameDims, frameDims);
+        if (!geometry && (action.type === "tap" || action.type === "swipe")) {
+          throw Object.assign(new Error("Phone screen size is not available yet."), { statusCode: 409 });
+        }
+        const direct = toCloudDirectActions(action, geometry ?? { width: 1080, height: 2400 });
+        return executeCloudTurn(direct);
       }
-      const direct = toCloudDirectActions(action, geometry ?? { width: 1080, height: 2400 });
-      return executeCloudTurn(direct);
+      return executeCloudAction(action);
     }
     if (!screenDims) {
       await ensureScreenDims();
@@ -378,6 +750,10 @@ export async function createBridgeServer({
 
   function enqueueWork(run) {
     return new Promise((resolve, reject) => {
+      if (closed) {
+        reject(Object.assign(new Error("Bridge server closed."), { statusCode: 409 }));
+        return;
+      }
       if (workQueue.length >= MAX_ACTION_QUEUE) {
         reject(Object.assign(new Error("Phone is still catching up."), { statusCode: 429 }));
         return;
@@ -388,6 +764,10 @@ export async function createBridgeServer({
       (async () => {
         while (workQueue.length) {
           const item = workQueue.shift();
+          if (closed) {
+            item.reject(Object.assign(new Error("Bridge server closed."), { statusCode: 409 }));
+            continue;
+          }
           try {
             const result = await item.run();
             item.resolve(result);
@@ -401,15 +781,20 @@ export async function createBridgeServer({
   }
 
   function enqueueAction(action) {
-    return enqueueWork(() => runActionNow(action));
+    const activeGeoSeq = cloudFallbackMode ? fallbackGeoSeq : cloudGeometrySeq;
+    const expectedGeoSeq = action.geometrySeq ?? activeGeoSeq ?? (geoSeqCounter > 0 ? geoSeqCounter : undefined);
+    return enqueueWork(() => runActionNow(action, expectedGeoSeq));
   }
 
   function enqueueCloudRefresh() {
+    if (closed) {
+      return Promise.reject(Object.assign(new Error("Bridge server closed."), { statusCode: 409 }));
+    }
     if (refreshPending) {
       return Promise.reject(Object.assign(new Error("Refresh already in progress."), { statusCode: 429 }));
     }
     refreshPending = true;
-    return enqueueWork(() => executeCloudTurn([{ type: "state" }, { type: "screenshot" }]))
+    return enqueueWork(() => startCloudStream())
       .finally(() => {
         refreshPending = false;
       });
@@ -568,7 +953,17 @@ export async function createBridgeServer({
       broadcastFrame(frame);
     },
     async close() {
+      closed = true;
+      if (fallbackAbort) {
+        fallbackAbort.abort();
+        fallbackAbort = null;
+      }
+      const closedErr = Object.assign(new Error("Bridge server closed."), { statusCode: 409 });
+      while (workQueue.length) {
+        workQueue.shift().reject(closedErr);
+      }
       if (producer) await producer.stop();
+      await stopCloudStream();
       for (const sock of sockets) sock.destroy();
       sockets.clear();
       await new Promise((resolve) => server.close(resolve));
@@ -593,6 +988,10 @@ export async function resolveCliTarget(args, { credentials = null, adbPath } = {
     else if (a === "--credentials-stdin") continue;
   }
 
+  if (wdaUrl && deviceSelector) {
+    throw new Error("cannot combine --device with --wda-url");
+  }
+
   if (wdaUrl) {
     const normalized = normalizeWdaUrl(wdaUrl);
     if (!normalized) throw new Error(`invalid --wda-url: ${wdaUrl}`);
@@ -607,6 +1006,21 @@ export async function resolveCliTarget(args, { credentials = null, adbPath } = {
     const probed = await probeWda(normalized);
     if (!probed) throw new Error(`no iPhone runner responded at ${normalized}/status`);
     return { target: probed, port };
+  }
+
+  if (deviceSelector.startsWith("wda-udid:")) {
+    const expectedUdid = deviceSelector.slice("wda-udid:".length);
+    if (!isValidWdaUdid(expectedUdid)) {
+      throw new Error(`invalid iPhone UDID key: ${deviceSelector}`);
+    }
+    const wda = await discoverWda();
+    const matched = wda.phones.find((p) => p.udid === expectedUdid);
+    if (matched) return { target: matched, port };
+    if (wda.phones.length > 0) {
+      const reported = wda.phones.map((p) => p.udid ?? "none").join(", ");
+      throw new Error(`iPhone runner UDID mismatch: expected "${expectedUdid}", reported ${reported}`);
+    }
+    throw new Error(`no iPhone runner matched UDID "${expectedUdid}"`);
   }
 
   const found = await discoverAll({

@@ -9,7 +9,7 @@ CrewAI `BaseTool` wrappers for controlling real iPhone and Android apps and extr
 | `LusorScrapeTool` | `POST /v1/scrape`, `GET /v1/scrape/{id}` | Open an `app://` address or web URL on a phone and extract Markdown, structured JSON, screenshots, or video data. |
 | `LusorSearchTool` | `POST /v1/search`, `GET /v1/search/{id}` | Search TikTok, Instagram, or YouTube videos on a phone and extract captions, transcripts, metadata, and answers. |
 | `LusorAgentTool` | `POST /v1/agent`, `GET /v1/agent/{id}` | Run an autonomous natural-language task on a phone with optional JSON Schema output. |
-| `LusorInteractTool` | `POST /v1/interact`, `POST /v1/interact/{id}`, `GET /v1/interact/{id}`, `POST /v1/interact/{id}/stop` | Start, continue, check, and stop multi-turn interactions using `prompt`, JavaScript `page.*` `code`, or 0-based `direct` actions. |
+| `LusorInteractTool` | `POST /v1/interact`, `POST /v1/interact/{id}`, `GET /v1/interact/{id}`, `POST /v1/interact/{id}/stop` | Start, continue, check, and stop multi-turn interactions using `prompt`, JavaScript `phone.*` `code`, or 0-based `direct` actions. |
 
 ## Install
 
@@ -59,7 +59,7 @@ print(crew.kickoff())
 
 - Snapshot refs from `state`: `{"type": "tap", "ref": "e0", "seq": 1}` and `{"type": "fill", "ref": "e0", "seq": 1, "text": "Wi-Fi"}`.
 - 0-based declarative selectors: `{"type": "tap", "text": "Search", "index": 0}` and `{"type": "fill", "selector": {"desc": "Search", "index": 0}, "text": "Wi-Fi"}`.
-- Visual grounding in `code` turns: `await page.getByDescription("the search icon").tap()`.
+- Visual grounding in `code` turns: `await phone.tap({ describe: "the search icon" })`.
 - Raw coordinates: `{"type": "tap", "x": 540, "y": 240}`.
 
 Legacy 1-based bare `index` targeting is rejected locally before any network call.

@@ -23,6 +23,7 @@ If Lusor MCP tools are missing, absent, or denied in this session, tell the user
 Load the matching companion skill when installed, or follow the table and rules below directly:
 
 - `phone-setup`: First-time pairing and read-only connection diagnosis.
+- `phone-account`: Entitlements, plan limits, extra credits, Ambassadors, Affiliates, and billing boundaries.
 - `phone-fleet`: Multi-phone selection, busy queues, entitled start or stop, and free app catalogs.
 - `phone-app-data`: `app://` mapping, scraping, video search, filtered crawls, and grounded extraction.
 - `phone-tasks`: Autonomous `lusor_agent` runs, polling, recovery, and human approval.

@@ -10,7 +10,7 @@ bundle_id: com.nhncorp.NaverMap
 # Naver Map (네이버 지도)
 
 ## Opening and moving around
-- Open the app with `device_openApp({app: "com.nhn.android.nmap"})` on Android or `device_openApp({app: "com.nhncorp.NaverMap"})` on iPhone.
+- Open the app with `phone_open({app: "com.nhn.android.nmap"})` on Android or `phone_open({app: "com.nhncorp.NaverMap"})` on iPhone.
 - The top bar has the search field (장소, 버스, 지하철, 주소 검색 / Search places, buses, subways, addresses) with category chips underneath (음식점 Restaurants, 카페 Cafes, 편의점 Convenience stores).
 - The bottom navigation bar holds visible tabs such as 지도 (Map), 주변 (Nearby), 저장 (Saved), 대중교통 (Transit), 내비게이션 (Navigation), and MY. Pick controls by label, not position.
 - Close any open place card left from a prior session before starting a new search.

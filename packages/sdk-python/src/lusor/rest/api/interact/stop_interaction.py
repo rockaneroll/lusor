@@ -83,8 +83,7 @@ def sync_detailed(
 
      Stops the turn running on the task's phone. A task with nothing
     running answers the same `200` with `status: "noop"`, so a repeat is
-    safe. Like Firecrawl's `stopInteraction`, it answers `success` and
-    `sessionDurationMs`.
+    safe. It returns `success` and `sessionDurationMs`.
 
     Args:
         id (str):
@@ -120,8 +119,7 @@ def sync(
 
      Stops the turn running on the task's phone. A task with nothing
     running answers the same `200` with `status: "noop"`, so a repeat is
-    safe. Like Firecrawl's `stopInteraction`, it answers `success` and
-    `sessionDurationMs`.
+    safe. It returns `success` and `sessionDurationMs`.
 
     Args:
         id (str):
@@ -152,8 +150,7 @@ async def asyncio_detailed(
 
      Stops the turn running on the task's phone. A task with nothing
     running answers the same `200` with `status: "noop"`, so a repeat is
-    safe. Like Firecrawl's `stopInteraction`, it answers `success` and
-    `sessionDurationMs`.
+    safe. It returns `success` and `sessionDurationMs`.
 
     Args:
         id (str):
@@ -187,8 +184,7 @@ async def asyncio(
 
      Stops the turn running on the task's phone. A task with nothing
     running answers the same `200` with `status: "noop"`, so a repeat is
-    safe. Like Firecrawl's `stopInteraction`, it answers `success` and
-    `sessionDurationMs`.
+    safe. It returns `success` and `sessionDurationMs`.
 
     Args:
         id (str):

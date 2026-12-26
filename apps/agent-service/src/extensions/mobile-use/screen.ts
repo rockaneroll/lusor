@@ -197,9 +197,9 @@ export function createScreenReads(mobile: MobileSession): ScreenReads {
       "Capture a fresh device screenshot and return a native image block for your own model to inspect. " +
       SCREENSHOT_RULE + " Look at the image yourself; no separate vision sidecar reads it. " +
       "For a targeted yes/no or choice question use check_image. " +
-      "For ordinary observation and verification use device_snapshot, which returns the scrubbed UI tree without releasing screenshot pixels. " +
+      "For ordinary observation and verification use phone_snapshot, which returns the scrubbed UI tree without releasing screenshot pixels. " +
       "Pass capture=true to additionally bundle the post-screenshot UI state into the same response. " +
-      "screenshot_secret_exposure means a secure entry is being requested; use device_snapshot, then retry.",
+      "screenshot_secret_exposure means a secure entry is being requested; use phone_snapshot, then retry.",
     parameters: Type.Object({
       capture: CaptureField,
       progress: ProgressField,
@@ -207,7 +207,7 @@ export function createScreenReads(mobile: MobileSession): ScreenReads {
     async execute(_toolCallId, params, signal, _onUpdate, ctx) {
       const { capture, progress } = params as { capture?: unknown; progress: ProgressFieldInput };
       await processProgressField(progress);
-      const treeOnly = { content: [{ type: "text" as const, text: `screenshot: ${TREE_READS_NO_PICTURE}; use device_snapshot.` }], details: { error: true } };
+      const treeOnly = { content: [{ type: "text" as const, text: `screenshot: ${TREE_READS_NO_PICTURE}; use phone_snapshot.` }], details: { error: true } };
       if (readMode === "tree") return treeOnly;
       if (screenshotsBlocked()) return screenshotExposureResult();
       try {
@@ -227,7 +227,7 @@ export function createScreenReads(mobile: MobileSession): ScreenReads {
           capture,
           signal,
           `Fresh device screenshot captured (command_id=${commandId ?? "unknown"}; ${size ? `${size.width}x${size.height} in tap coordinates`
-            : "its size in tap coordinates is not known until device_snapshot reads the screen"}).`,
+            : "its size in tap coordinates is not known until phone_snapshot reads the screen"}).`,
           {
             ok: true,
             has_image: true,
@@ -241,7 +241,7 @@ export function createScreenReads(mobile: MobileSession): ScreenReads {
           content: [
             ...(imageAnalysisAvailable
               ? [{ type: "image" as const, data: imageBytes.toString("base64"), mimeType: "image/png" }]
-              : [{ type: "text" as const, text: "Image analysis is unavailable: this session's model does not read images. The screenshot was captured, but do not claim to have analyzed its pixels. Use device_snapshot or request_human." }]),
+              : [{ type: "text" as const, text: "Image analysis is unavailable: this session's model does not read images. The screenshot was captured, but do not claim to have analyzed its pixels. Use phone_snapshot or request_human." }]),
             ...augmented.content,
           ],
           details: { ...augmented.details, has_image: imageAnalysisAvailable, image_analysis_available: imageAnalysisAvailable },
@@ -264,23 +264,30 @@ export function createScreenReads(mobile: MobileSession): ScreenReads {
   let iosPointSize: (() => { width: number; height: number }) | null = null;
   let iosReadPoints: (() => { width: number; height: number } | null) | null = null;
   const treeReads = (): boolean => readPolicy.base === "tree";
+  type CaptureFrameMiss = FrameMiss & { probeAborted?: true };
   async function captureForScreen(signal: AbortSignal, opts: { settle: boolean | "required" | "transition"; sinceMs?: number; newerThanMs?: number; probe?: true; nonTerminal?: true }): Promise<Captured | null> {
     for (;;) {
       if (config.deviceless || screenshotsBlocked() || mobile.streamStop || mobile.picturesGone || treeReads()) return null;
       const seq = mobile.deviceMutationSeq;
-      const shot = await captureFrame(signal, opts).catch((): FrameMiss => ({ miss: "error" }));
+      const shot = await captureFrame(signal, opts).catch((): CaptureFrameMiss => ({ miss: "error" }));
       if (!("miss" in shot)) {
         noteStreamFrame();
         mobile.pictureMissed = false;
         return shot;
       }
-      if (opts.probe || signal.aborted || seq !== mobile.deviceMutationSeq || screenshotsBlocked() || mobile.streamStop || treeReads()) return null;
+      if (opts.probe || seq !== mobile.deviceMutationSeq || screenshotsBlocked() || mobile.streamStop || mobile.picturesGone || treeReads()) return null;
+      if (signal.aborted) {
+        if (shot.probeAborted && !opts.nonTerminal && !servedFromTree(shot.miss, shot.reason)) {
+          noteStreamMiss();
+        }
+        return null;
+      }
       if (servedFromTree(shot.miss, shot.reason)) return null;
       const backoffMs = noteStreamMiss();
       if (backoffMs === undefined || await mobile.sleepWithAbort(backoffMs, signal)) return null;
     }
   }
-  async function captureFrame(signal: AbortSignal, opts: { settle: boolean | "required" | "transition"; sinceMs?: number; newerThanMs?: number; nonTerminal?: true }): Promise<Captured | FrameMiss> {
+  async function captureFrame(signal: AbortSignal, opts: { settle: boolean | "required" | "transition"; sinceMs?: number; newerThanMs?: number; nonTerminal?: true }): Promise<Captured | CaptureFrameMiss> {
     const started = Date.now(), seq = mobile.deviceMutationSeq;
     const sinceMs = Math.max(opts.sinceMs ?? 0, mobile.deviceMutationAtMs, mobile.lastInputAckAtMs);
     const ask = (mode: boolean | "transition", timeoutMs: number) => driver.guardedScreenRead({
@@ -300,11 +307,12 @@ export function createScreenReads(mobile: MobileSession): ScreenReads {
       console.warn(`[stream-frame] ${JSON.stringify({ session_id: config.session_id, status: r.status, reason: egress.scrub(r.body).slice(0, 120) })}`);
       const { reason } = r;
       const miss = r.miss ?? `http_${r.status}`;
+      if (signal.aborted) return { miss, reason };
       if (!opts.nonTerminal) {
         if (reason === "expired" || (reason === "dropped" && config.own_android)) streamPicturesGone(miss);
         else if (reason === "never_started" && (config.own_android || config.platform === "ios")) {
           const treeServes = !mechanicalRun && readMode === "hybrid" && await treeAnswers(signal);
-          if (signal.aborted) return { miss, reason };
+          if (signal.aborted) return { miss, reason, probeAborted: true };
           if (treeServes) streamPicturesGone(miss);
           else if (config.platform === "ios" && readMode !== "tree") stopForStream(IOS_NO_STREAM_STOP);
         }
@@ -580,7 +588,7 @@ export function createScreenReads(mobile: MobileSession): ScreenReads {
   registerToolMU({
     name: DEVICE_SNAPSHOT_TOOL,
     label: "Get UI State",
-    promptSnippet: byokScreen ? BYOK_SNAPSHOT_SCREEN_SNIPPET : screenSession ? TOOL_SNIPPETS.device_snapshot_screen : TOOL_SNIPPETS.device_snapshot,
+    promptSnippet: byokScreen ? BYOK_SNAPSHOT_SCREEN_SNIPPET : screenSession ? TOOL_SNIPPETS.phone_snapshot_screen : TOOL_SNIPPETS.phone_snapshot,
     description: byokScreen ? BYOK_SNAPSHOT_SCREEN_DESCRIPTION :
       "Capture and return the current UI state without performing any action. " +
       "Use this to observe the screen after waiting or to verify changes. Android structured text uses JSON string escapes: \\n is a real LF, \\\\n is literal backslash-n, \\r is CR. " +
@@ -789,7 +797,7 @@ export function createScreenReads(mobile: MobileSession): ScreenReads {
   }
 
   if (config.platform === "ios" || config.device_shell) {
-    const name = "device_clipboard";
+    const name = "phone_clipboard";
     const fail = (text: string, reason: string) => ({
       content: [{ type: "text" as const, text }], details: { error: true, reason }, isError: true,
     });

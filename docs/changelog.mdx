@@ -4,7 +4,25 @@ description: "New features and changes in the Lusor app, the API, Lusor Phones a
 rss: true
 ---
 
-<Update label="December 25, 2026" description="December 25" tags={["Dashboard", "Cloud Phones"]} rss={{ title: "December 25, 2026", description: "Lusor Cloud replay timelines now surface failed element and route diagnostics inline across the Trace timeline, filterable Events list, and Step inspector.", date: "2026-12-25" }}>
+<Update label="December 26, 2026" description="December 26" tags={["Integrations", "CLI", "API", "Cloud Phones"]} rss={{ title: "December 26, 2026", description: "@lusor/agent-device 0.1.0 is live on npm. Callstack agent-device users can now drive Lusor Cloud Android and iOS devices and paired workspace phones over /v1/interact direct sessions with Live View replay links.", date: "2026-12-26" }}>
+## Callstack `agent-device` provider plugin (`@lusor/agent-device` 0.1.0)
+
+**`@lusor/agent-device` (`0.1.0`, MIT) is live on npm for Callstack `agent-device` (`apiVersion: 3`).**
+
+- Install with `agent-device plugins add @lusor/agent-device` and connect with `agent-device connect lusor --platform android` (or `--platform ios` and `--device`) to drive Lusor Cloud Android and iOS devices and paired workspace phones over `/v1/interact` direct sessions with zero model calls.
+- Supports `agent-device` Live View and replay links (`https://app.lusor.ai/session/<interactId>`) via `agent-device artifacts`, plus hosted attachment mode (`attachMode: "direct"`) with synchronous `inspect` validation and fail-closed token expiry in `bind`.
+- See the [Callstack `agent-device` guide](/connect/agent-device) for setup, environment variables, supported Android and iOS actions, and programmatic options.
+</Update>
+
+<Update label="December 25, 2026" description="December 25" tags={["API", "SDK", "CLI", "Dashboard", "Cloud Phones"]} rss={{ title: "December 25, 2026", description: "Interact code turns and phone-cli simplify to flat phone.* verbs built for real iOS and Android screens, and Lusor Cloud replay timelines now surface failed element and route diagnostics inline across the Trace timeline, filterable Events list, and Step inspector.", date: "2026-12-25" }}>
+## Flat `phone.*` scripting for Interact and `phone-cli`
+
+**`/v1/interact` `code` turns and the `phone-cli` CLI now use a flat `phone.*` API designed directly for real iOS and Android screens.**
+
+- Simplified browser-style `page.*` locators and chained helpers to direct phone-native verbs: `phone.snapshot()`, `phone.screenshot()`, `phone.tap()`, `phone.longTap()`, `phone.type()`, `phone.press()`, `phone.back()`, `phone.home()`, `phone.scroll()`, `phone.swipe()`, `phone.open()`, `phone.wait()`, `phone.text()`, `phone.visible()`, `phone.count()`, and OS shortcuts (`phone.clipboard`, `phone.notifications`, `phone.files`).
+- Pass targets directly to each verb as `"e4"`, `{ ref, seq? }`, `{ text, index? }`, `{ desc, index? }`, `{ id, index? }`, `{ describe }`, or `{ x, y }` coordinates with the same generational `{ ref, seq }` snapshot safety and `StaleRefError` recovery.
+- Real browser automation on Android Chrome stays on [Playwright over Chrome DevTools Protocol](/playwright) (`lusor.device(id).browser()` and `npx lusor-ai browser`). See [Code turns](/interact/code) for the complete `phone.*` reference.
+
 ## Replay timeline diagnostics
 
 - Live and recorded session replays in the Lusor Cloud dashboard now surface failed element and route diagnostics directly in the Trace timeline, a filterable Events diagnostics view, and the Step inspector.

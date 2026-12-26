@@ -10,7 +10,7 @@ author: saurabh
 # Grab
 
 ## Opening
-- Open it with `device_openApp({app: "com.grabtaxi.passenger"})`. This skill was written with a signed-in account. If Grab shows a phone number or sign-in page, stop and ask the person to sign in.
+- Open it with `phone_open({app: "com.grabtaxi.passenger"})`. This skill was written with a signed-in account. If Grab shows a phone number or sign-in page, stop and ask the person to sign in.
 - On launch Grab can show a bottom sheet "Turn on background location access?" with OK and Maybe later. Tap Maybe later. Background location access is out of scope for this skill.
 - The home screen has tiles such as Food, Mart, Transport and Express. Some tiles have a small promo badge above the label. Tap the label text, not the badge.
 

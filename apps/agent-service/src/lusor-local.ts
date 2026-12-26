@@ -5,6 +5,7 @@ import { constants } from "node:fs";
 import { link, lstat, open, readdir, readFile, unlink, type FileHandle } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { adbNotReady, parseAdbDevices, type AdbDevice } from "@lusor/local/adb-devices";
 import { asCrawlSpec, CRAWL_DEPTH_MAX, CRAWL_LIMIT_DEFAULT } from "@lusor/local/crawl";
 import type { DeviceDriver } from "@lusor/local/device-driver";
 import { ownerDir, writeOwnerFile } from "@lusor/local/owner-files";
@@ -16,7 +17,7 @@ import type { LocalRunOutcome } from "./run-local.js";
 import { MAX_SECONDS_LIMIT, MAX_SECONDS_MIN, VIDEO_READER_ENV, videoReaderConfig, videoTranscriberConfig } from "./local-video-scrape.js";
 import { isVideoFormat, parseAddress, SCRAPE_MAX_SCREENS_LIMIT, type ScrapeFormat, type ScrapeSpec } from "./scrape.js";
 import { codedFailure } from "./task-error.js";
-import type { SkillLanguage } from "./skill-paths.js";
+import { resolveSkillLanguage, type SkillLanguage } from "./skill-paths.js";
 import type { RunConfig } from "./types.js";
 import type { ReadMode } from "@lusor/local/read-gate";
 
@@ -28,8 +29,8 @@ iPhone over WebDriverAgent.
 
 Usage:
   lusor-local devices [--wda-url <url>]
-  lusor-local run "<task>" [--device <serial>] [--wda-url <url>] [--read tree|hybrid|screen] [--lang en|ko] [--record]
-                  [--artifacts <dir>] [--model <id>]
+  lusor-local run "<task>" [--device <serial>] [--wda-url <url>] [--read tree|hybrid|screen] [--lang en|ko] [--skill <path>]
+                  [--record] [--artifacts <dir>] [--model <id>]
   lusor-local scrape <app://address> [--device <serial>] [--wda-url <url>] [--formats markdown,screenshot]
                      [--read tree|hybrid|screen] [--max-screens <1-${SCRAPE_MAX_SCREENS_LIMIT}>] [--record] [--artifacts <dir>] [--model <id>]
   lusor-local scrape <app://tiktok|instagram/reels|youtube/shorts> --formats video
@@ -66,6 +67,9 @@ model you run with, which must accept images. The screenshot format needs --read
 only. Each screenshot is saved under --artifacts and its path returned. crawl reads the UI tree on Android phones
 and emulators; crawl --formats video works on Android and iPhone.
 --lang en|ko selects one app-skill language for run and interact (default en; LUSOR_SKILL_LANG sets the default when --lang is omitted).
+--skill <path> loads a local app skill for run, next to the built-in ones: a skill folder or its SKILL.md. Repeat it for
+more skills. A local skill replaces a built-in skill of the same name. A path with no skill for the phone, or with a
+SKILL.md that cannot be loaded, is refused.
 --record saves a video of the run (recording.mp4) and the list of its steps (steps.json) under
 <artifacts>/sessions/<session id>/, and adds "recording" and "stepsPath" to the output. Nothing
 is uploaded. On an iPhone, --record takes the runner's own H.264 stream from the runner's host:
@@ -89,11 +93,11 @@ action or a list, such as '[{"type":"state"},{"type":"tap","ref":"e0","seq":1},{
 state returns a monotonic seq and generational element refs (e0, e1, ...) with elements shaped as
 {ref, frame, text, desc, id, class, value}. tap accepts {ref, seq?}, a declarative selector
 {text|desc|res, index?} (0-based match index), or coordinates {x, y}; fill accepts
-{ref, seq?, text, clear?} or {selector, text, clear?}. --code runs a script that uses page with no
-model, supporting page.snapshot(), page.getByRef(ref, seq?), page.tap({ref, seq?}),
-page.fill({ref, seq?}, value), and declarative locators like page.getByText("General").tap().
+{ref, seq?, text, clear?} or {selector, text, clear?}. --code runs a script that uses phone with no
+model, supporting phone.snapshot(), phone.tap("e0"), phone.type({ref: "e1", seq: 1}, value),
+and declarative targets like phone.tap({text: "General"}).
 --code-file <path> reads that script from a UTF-8 file, or from stdin when <path> is -, avoiding shell
-quoting issues and Windows .cmd newline truncation for multi-line scripts. page.snapshot() returns
+quoting issues and Windows .cmd newline truncation for multi-line scripts. phone.snapshot() returns
 {seq, app, title, elements} where each element uses {ref, type, text, desc, res, box} (type, box, and
 res versus class, frame, and id in direct state). --prompt has your model do the steps. An address (or
 --url <address>) is opened first, and --fresh-launch stops its app before. A --code, --code-file or
@@ -120,6 +124,7 @@ const FLAGS = {
   formats: { type: "string" },
   read: { type: "string" },
   lang: { type: "string" },
+  skill: { type: "string" },
   "max-screens": { type: "string" },
   limit: { type: "string" },
   "max-depth": { type: "string" },
@@ -145,7 +150,7 @@ type BooleanFlag = Exclude<Flag, StringFlag>;
 
 const COMMAND_FLAGS: Record<Command, readonly Flag[]> = {
   devices: ["wda-url"],
-  run: ["device", "wda-url", "artifacts", "model", "read", "lang", "record"],
+  run: ["device", "wda-url", "artifacts", "model", "read", "lang", "skill", "record"],
   scrape: ["device", "wda-url", "artifacts", "model", "formats", "read", "max-screens", "max-videos", "max-seconds", "prompt", "record"],
   crawl: ["device", "wda-url", "artifacts", "model", "formats", "read", "limit", "max-depth", "max-screens", "max-videos", "max-seconds", "prompt", "record"],
   interact: [
@@ -162,15 +167,7 @@ class Refusal extends Error {
   }
 }
 
-interface AttachedDevice {
-  serial: string;
-  state: string;
-  model?: string;
-  product?: string;
-  device?: string;
-}
-
-function adbDevices(): Promise<AttachedDevice[]> {
+function adbDevices(): Promise<AdbDevice[]> {
   return new Promise((resolve, reject) => {
     execFile("adb", ["devices", "-l"], { timeout: 15_000 }, (error, stdout, stderr) => {
       if (error) {
@@ -182,21 +179,7 @@ function adbDevices(): Promise<AttachedDevice[]> {
   });
 }
 
-function parseAdbDevices(stdout: string): AttachedDevice[] {
-  return stdout.split("\n").flatMap((line): AttachedDevice[] => {
-    const [serial, state, ...rest] = line.trim().split(/\s+/);
-    if (!serial || !state || serial === "List" || serial.startsWith("*")) return [];
-    const fields = Object.fromEntries(rest.map((part) => part.split(":")).filter((kv) => kv.length === 2));
-    return [{
-      serial, state,
-      ...(fields.model ? { model: fields.model } : {}),
-      ...(fields.product ? { product: fields.product } : {}),
-      ...(fields.device ? { device: fields.device } : {}),
-    }];
-  });
-}
-
-type AdbListing = { devices: AttachedDevice[] } | { error: Refusal };
+type AdbListing = { devices: AdbDevice[] } | { error: Refusal };
 
 function adbListing(): Promise<AdbListing> {
   return adbDevices().then((devices) => ({ devices }), (error: Refusal) => ({ error }));
@@ -313,7 +296,7 @@ export async function chooseTarget(p: Parsed): Promise<Target> {
     const adb = await adbListing();
     const found = "devices" in adb ? adb.devices.find((d) => d.serial === device) : undefined;
     if (found) {
-      if (found.state !== "device") throw new Refusal("device_route_unavailable", `device ${device} is ${found.state}; allow USB debugging on it and try again`);
+      if (found.state !== "device") throw new Refusal("device_route_unavailable", adbNotReady(found));
       return { platform: "android", serial: device };
     }
     const wda = await probeWda(envWdaUrl() ?? DEFAULT_WDA_URL);
@@ -745,15 +728,38 @@ function refuseExplicitIosTarget(p: Parsed): void {
   }
 }
 
+/** Checks the `--skill` paths and returns the request that loads them for a phone, ahead of the built-in skills so that a local skill wins its name. */
+async function localSkills(p: Parsed, request: Partial<RunConfig>): Promise<(platform: Target["platform"]) => Partial<RunConfig>> {
+  const given = p.values.skill;
+  if (!given) return () => request;
+  const { checkedLocalSkill, requireLocalSkillsFor } = await import("./local-skills.js");
+  const { defaultLocalSkillPaths } = await import("./run-local.js");
+  const language = resolveSkillLanguage(request.skill_language);
+  const refused = <T>(check: () => T): T => {
+    try {
+      return check();
+    } catch (error) {
+      throw new Refusal("bad_request", error instanceof Error ? error.message : String(error));
+    }
+  };
+  const paths = refused(() => given.map((path) => checkedLocalSkill(path, language)));
+  return (platform) => {
+    refused(() => requireLocalSkillsFor(paths, platform, language));
+    return { ...request, skill_paths: [...paths, ...defaultLocalSkillPaths()] };
+  };
+}
+
 async function run(parsed: Parsed, local: LocalRequest): Promise<number> {
   const pageCrawl = isPageCrawl(local);
   if (pageCrawl) refuseExplicitIosTarget(parsed);
+  const requestFor = await localSkills(parsed, local.request);
   const target = await chooseTarget(parsed);
   if (pageCrawl && target.platform === "ios") {
     throw new Refusal("unsupported_option", LOCAL_IOS_PAGE_CRAWL_UNSUPPORTED);
   }
+  const request = requestFor(target.platform);
   const artifactDir = await artifactsOf(parsed);
-  const outcome = await runOn(target, artifactDir, { task: local.task, request: local.request, record: parsed.flags.record === true });
+  const outcome = await runOn(target, artifactDir, { task: local.task, request, record: parsed.flags.record === true });
   const { body, ok } = apiShape(local.kind, outcome, artifactDir);
   print(body);
   return ok ? 0 : 1;

@@ -5,61 +5,43 @@
     {
       "name": "lusor",
       "description": "Control connected iPhone and Android phones through Lusor MCP tools for app data scraping, multi-step agent tasks, direct screen actions, and device setup.",
-      "tags": [
-        "mobile",
-        "automation",
-        "mcp"
-      ],
+      "tags": ["mobile", "automation", "mcp"],
       "source": "lusor-ai/lusor/plugins/lusor/skills/lusor"
     },
     {
       "name": "lusor-airbnb-stay-finder",
       "description": "Search Airbnb by destination, dates, guests, and nightly price cap, separating displayed multi-night totals from per-night rates and returning ranked stays as JSON.",
-      "tags": [
-        "mobile",
-        "travel",
-        "scraping"
-      ],
+      "tags": ["mobile", "travel", "scraping"],
       "source": "lusor-ai/lusor/kits/airbnb-stay-finder"
     },
     {
       "name": "lusor-amazon-price-compare",
       "description": "Compare Buy Box price, list price, rating, and New or Used seller offers for a product in the Amazon shopping app, with optional country exit routing.",
-      "tags": [
-        "mobile",
-        "ecommerce",
-        "scraping"
-      ],
+      "tags": ["mobile", "ecommerce", "scraping"],
       "source": "lusor-ai/lusor/kits/amazon-price-compare"
     },
     {
       "name": "lusor-authenticated-purchase",
       "description": "Complete an authenticated shopping app checkout using Lusor Vault secrets isolated from the model, pausing for mandatory human approval before placing the order.",
-      "tags": [
-        "mobile",
-        "ecommerce",
-        "automation"
-      ],
+      "tags": ["mobile", "ecommerce", "automation"],
       "source": "lusor-ai/lusor/kits/authenticated-purchase"
     },
     {
       "name": "lusor-mobile-qa-checkout",
       "description": "Run a deterministic Swag Labs mobile checkout QA test with snapshot refs and stale-ref recovery, falling back to the AI agent on unexpected screens.",
-      "tags": [
-        "mobile",
-        "qa",
-        "testing"
-      ],
+      "tags": ["mobile", "qa", "testing"],
       "source": "lusor-ai/lusor/kits/mobile-qa-checkout"
+    },
+    {
+      "name": "lusor-social-trend-to-mobile-action",
+      "description": "Discover trending creators through hosted /v1/search video search, then open the top creator's native profile on a real iPhone or Android phone to inspect channel details without writing.",
+      "tags": ["mobile", "video", "social"],
+      "source": "lusor-ai/lusor/kits/social-trend-to-mobile-action"
     },
     {
       "name": "lusor-tiktok-video-research",
       "description": "Search TikTok for a topic, watch matching organic videos, and extract creator display names, captions, engagement counts, sponsored flags, and takeaways as JSON.",
-      "tags": [
-        "mobile",
-        "video",
-        "research"
-      ],
+      "tags": ["mobile", "video", "research"],
       "source": "lusor-ai/lusor/kits/tiktok-video-research"
     }
   ]

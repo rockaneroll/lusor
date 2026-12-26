@@ -90,7 +90,7 @@ function interactTool(held: Held) {
   return defineTool({
     name: LUSOR_INTERACT,
     description:
-      'Drive one phone screen turn by turn with prompt, code (page.* scripts), or direct actions. A direct {type:"state"} action returns seq and e0..eN refs for 0-based tap and fill; stale_ref returns a fresh screen for one-turn recovery. Continue with id, or end with id and stop: true.',
+      'Drive one phone screen turn by turn with prompt, code (phone.* scripts), or direct actions. A direct {type:"state"} action returns seq and e0..eN refs for 0-based tap and fill; stale_ref returns a fresh screen for one-turn recovery. Continue with id, or end with id and stop: true.',
     parameters: InteractArgs,
     structuredOutputSchema: InteractResult,
     execute: async (args, _api, context) =>

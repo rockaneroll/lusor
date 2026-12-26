@@ -73,10 +73,10 @@ async function setupSession(opts: TestHarnessOptions = {}) {
   let activeTools = opts.initialActiveTools
     ? [...opts.initialActiveTools]
     : [
-        "device_snapshot",
-        "device_tap",
-        "device_fill",
-        "device_screenshot",
+        "phone_snapshot",
+        "phone_tap",
+        "phone_type",
+        "phone_screenshot",
         "screenshot",
         "check_image",
         "watch_video",
@@ -260,10 +260,10 @@ async function withCheckerEnv<T>(run: () => Promise<T> | T): Promise<T> {
 }
 
 describe("hybrid-to-tree downgrade active tool filtering", () => {
-  test("drops device_screenshot and picture-only tools on no_stream downgrade and delivers one-time tree notice", async () => {
+  test("drops phone_screenshot and picture-only tools on no_stream downgrade and delivers one-time tree notice", async () => {
     const harness = await setupHybridSession();
     const screenshotTool = harness.tools.get("screenshot");
-    const snapshotTool = harness.tools.get("device_snapshot");
+    const snapshotTool = harness.tools.get("phone_snapshot");
     expect(screenshotTool).toBeDefined();
     expect(snapshotTool).toBeDefined();
 
@@ -272,13 +272,13 @@ describe("hybrid-to-tree downgrade active tool filtering", () => {
 
     const shotResult = await screenshotTool!.execute("call-1", { progress }, undefined, undefined, dummyCtx);
     const shotText = shotResult.content.map((c) => ("text" in c ? c.text : "")).join("\n");
-    expect(shotText).toContain("device_snapshot");
+    expect(shotText).toContain("phone_snapshot");
 
     expect(harness.setActiveCalls).toHaveLength(1);
     expect(harness.getActiveTools()).toEqual([
-      "device_snapshot",
-      "device_tap",
-      "device_fill",
+      "phone_snapshot",
+      "phone_tap",
+      "phone_type",
       "list_apps",
       "codemode",
       "done",
@@ -289,18 +289,18 @@ describe("hybrid-to-tree downgrade active tool filtering", () => {
 
     const snapResult = await snapshotTool!.execute("call-2", { progress }, undefined, undefined, dummyCtx);
     const firstResult = await harness.emitToolResult({
-      toolName: "device_snapshot",
+      toolName: "phone_snapshot",
       toolCallId: "call-2",
       content: snapResult.content.filter((c): c is { type: "text"; text: string } => c.type === "text"),
       details: snapResult.details as Record<string, unknown>,
     });
     const firstText = firstResult.content.map((c) => c.text).join("\n");
     expect(firstText).toContain(TREE_DOWNGRADE_NOTICE);
-    expect(firstText).toContain("device_screenshot");
+    expect(firstText).toContain("phone_screenshot");
     expect(firstText).toContain("tree-only");
 
     const secondResult = await harness.emitToolResult({
-      toolName: "device_snapshot",
+      toolName: "phone_snapshot",
       toolCallId: "call-3",
       content: [{ type: "text", text: '{"seq":2,"elements":[]}' }],
     });
@@ -329,7 +329,7 @@ describe("hybrid-to-tree downgrade active tool filtering", () => {
     });
 
     const laterResult = await harness.emitToolResult({
-      toolName: "device_snapshot",
+      toolName: "phone_snapshot",
       toolCallId: "call-2",
       content: [{ type: "text", text: '{"seq":1,"elements":[]}' }],
     });
@@ -344,7 +344,7 @@ describe("hybrid-to-tree downgrade active tool filtering", () => {
     expect(emptyHarness.getActiveTools()).toEqual([]);
 
     const filteredHarness = await setupHybridSession({
-      initialActiveTools: ["device_snapshot", "device_tap", "list_apps", "done"],
+      initialActiveTools: ["phone_snapshot", "phone_tap", "list_apps", "done"],
       streamFrameOutcome: {
         answered: false,
         status: 404,
@@ -355,10 +355,10 @@ describe("hybrid-to-tree downgrade active tool filtering", () => {
     });
     await filteredHarness.tools.get("screenshot")!.execute("call-2", { progress }, undefined, undefined, {} as never);
     expect(filteredHarness.setActiveCalls).toHaveLength(0);
-    expect(filteredHarness.getActiveTools()).toEqual(["device_snapshot", "device_tap", "list_apps", "done"]);
+    expect(filteredHarness.getActiveTools()).toEqual(["phone_snapshot", "phone_tap", "list_apps", "done"]);
 
     const result = await filteredHarness.emitToolResult({
-      toolName: "device_snapshot",
+      toolName: "phone_snapshot",
       toolCallId: "call-3",
       content: [{ type: "text", text: '{"seq":1,"elements":[]}' }],
     });
@@ -370,7 +370,7 @@ describe("hybrid-to-tree downgrade active tool filtering", () => {
       const harness = await setupHybridSession();
       const beforeDowngrade = await harness.emitBeforeAgentStart();
       expect(beforeDowngrade.systemPrompt).toContain("check_image({images,checks,progress}):");
-      expect(beforeDowngrade.systemPrompt).toContain("waitForTimeout, snapshot, screenshot, scrape and crawl.");
+      expect(beforeDowngrade.systemPrompt).toContain("Verbs on `phone`: snapshot, screenshot, tap, longTap, type, press, back, home, scroll, swipe, open, wait, text, visible, count, scrape and crawl.");
 
       const progress = { cursor: { next: "read screen" }, list: [] };
       await harness.tools.get("screenshot")!.execute("call-1", { progress }, undefined, undefined, {} as never);
@@ -379,9 +379,9 @@ describe("hybrid-to-tree downgrade active tool filtering", () => {
       expect(afterDowngrade.systemPrompt).toBeDefined();
       expect(afterDowngrade.systemPrompt).not.toContain("check_image({images,checks,progress}):");
       expect(afterDowngrade.systemPrompt).not.toContain("watch_video({maxSeconds?");
-      expect(afterDowngrade.systemPrompt).not.toContain("device_screenshot");
-      expect(afterDowngrade.systemPrompt).not.toContain("snapshot, screenshot, scrape");
-      expect(afterDowngrade.systemPrompt).toContain("waitForTimeout, snapshot, scrape and crawl.");
+      expect(afterDowngrade.systemPrompt).not.toContain("phone_screenshot");
+      expect(afterDowngrade.systemPrompt).not.toContain("snapshot, screenshot, tap");
+      expect(afterDowngrade.systemPrompt).toContain("Verbs on `phone`: snapshot, tap, longTap, type, press, back, home, scroll, swipe, open, wait, text, visible, count, scrape and crawl.");
     });
   });
 });
@@ -398,42 +398,43 @@ describe("tree read mode startup tool roster and prompt", () => {
         for (const picTool of PICTURE_ONLY_TOOLS) {
           expect(harness.tools.has(picTool)).toBe(false);
         }
-        expect(harness.tools.has("device_snapshot")).toBe(true);
-        expect(harness.tools.has("device_tap")).toBe(true);
-        expect(harness.tools.has("device_fill")).toBe(true);
+        expect(harness.tools.has("phone_snapshot")).toBe(true);
+        expect(harness.tools.has("phone_tap")).toBe(true);
+        expect(harness.tools.has("phone_type")).toBe(true);
         expect(harness.tools.has("done")).toBe(true);
 
         const startTurn = await harness.emitBeforeAgentStart();
         expect(startTurn.systemPrompt).toBeDefined();
         expect(startTurn.systemPrompt).toContain("codemode({code}):");
-        expect(startTurn.systemPrompt).toContain("device_snapshot({options?, full?}):");
-        expect(startTurn.systemPrompt).toContain("waitForTimeout, snapshot, scrape and crawl.");
+        expect(startTurn.systemPrompt).toContain("phone_snapshot({options?, full?}):");
+        expect(startTurn.systemPrompt).toContain("Verbs on `phone`: snapshot, tap, longTap, type, press, back, home, scroll, swipe, open, wait, text, visible, count, scrape and crawl.");
         expect(startTurn.systemPrompt).not.toContain("check_image({images,checks,progress}):");
         expect(startTurn.systemPrompt).not.toContain("watch_video({maxSeconds?");
-        expect(startTurn.systemPrompt).not.toContain("device_screenshot");
-        expect(startTurn.systemPrompt).not.toContain("snapshot, screenshot, scrape");
+        expect(startTurn.systemPrompt).not.toContain("phone_screenshot");
+        expect(startTurn.systemPrompt).not.toContain("snapshot, screenshot, tap");
 
         for (const tool of harness.tools.values()) {
           const ns = (tool as ToolDefinition & { namespace?: { name?: string; instructions?: string } }).namespace;
-          if (ns?.name === "device") {
-            expect(ns.instructions ?? "").not.toContain("page.screenshot()");
-            expect(ns.instructions ?? "").not.toContain("device_screenshot({})");
+          if (ns?.name === "phone") {
+            expect(ns.instructions ?? "").not.toContain("phone.screenshot()");
+            expect(ns.instructions ?? "").not.toContain("phone_screenshot({})");
           }
         }
       }
     });
   });
 
-  test("deviceNamespace omits page.screenshot() and device_screenshot({}) when pictures are disabled", () => {
+  test("deviceNamespace omits phone.screenshot() and phone_screenshot({}) when pictures are disabled", () => {
     const withPictures = deviceNamespace(false, false, false);
-    expect(withPictures.instructions).toContain("`page.screenshot()`");
-    expect(withPictures.instructions).toContain("`device_screenshot({})`");
+    expect(withPictures.name).toBe("phone");
+    expect(withPictures.instructions).toContain("`phone.screenshot()`");
+    expect(withPictures.instructions).toContain("`phone_screenshot({})`");
 
     const withoutPictures = deviceNamespace(false, false, true);
-    expect(withoutPictures.instructions).not.toContain("page.screenshot()");
-    expect(withoutPictures.instructions).not.toContain("device_screenshot({})");
-    expect(withoutPictures.instructions).toContain("`page.snapshot()`");
-    expect(withoutPictures.instructions).toContain("`device_count({selector})`");
+    expect(withoutPictures.instructions).not.toContain("phone.screenshot()");
+    expect(withoutPictures.instructions).not.toContain("phone_screenshot({})");
+    expect(withoutPictures.instructions).toContain("`phone.snapshot()`");
+    expect(withoutPictures.instructions).toContain("`phone_count({selector})`");
   });
 
   test("assembleSystemPrompt with picturesBlocked omits picture-only tools and codemode screenshot", async () => {
@@ -448,16 +449,16 @@ describe("tree read mode startup tool roster and prompt", () => {
       const withPictures = assembleSystemPrompt(config, false, null, "", true, false);
       expect(withPictures).toContain("check_image({images,checks,progress}):");
       expect(withPictures).toContain("watch_video({maxSeconds?");
-      expect(withPictures).toContain("waitForTimeout, snapshot, screenshot, scrape and crawl.");
+      expect(withPictures).toContain("Verbs on `phone`: snapshot, screenshot, tap, longTap, type, press, back, home, scroll, swipe, open, wait, text, visible, count, scrape and crawl.");
 
       const withoutPictures = assembleSystemPrompt(config, false, null, "", true, true);
       expect(withoutPictures).not.toContain("check_image({images,checks,progress}):");
       expect(withoutPictures).not.toContain("watch_video({maxSeconds?");
-      expect(withoutPictures).not.toContain("device_screenshot");
-      expect(withoutPictures).not.toContain("snapshot, screenshot, scrape");
-      expect(withoutPictures).toContain("waitForTimeout, snapshot, scrape and crawl.");
+      expect(withoutPictures).not.toContain("phone_screenshot");
+      expect(withoutPictures).not.toContain("snapshot, screenshot, tap");
+      expect(withoutPictures).toContain("Verbs on `phone`: snapshot, tap, longTap, type, press, back, home, scroll, swipe, open, wait, text, visible, count, scrape and crawl.");
       expect(withoutPictures).toContain("codemode({code}):");
-      expect(withoutPictures).toContain("device_snapshot({options?, full?}):");
+      expect(withoutPictures).toContain("phone_snapshot({options?, full?}):");
       expect(withoutPictures).toContain("done({summary,schema?,rows,evidence,progress}):");
     });
   });

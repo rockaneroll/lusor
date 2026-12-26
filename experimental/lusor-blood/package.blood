@@ -2,4 +2,13 @@ Package {
     name: "lusor_blood"
     version: "0.1.0"
     entry: "lusor_blood.main"
+    ffi: Ffi {
+        symbols: [
+            "lusor_blood_version",
+            "lusor_blood_format_uiautomator_xml",
+            "lusor_blood_format_uiautomator_markdown",
+            "lusor_blood_sanitize_prompt_text",
+            "lusor_blood_resolve_app_name",
+        ]
+    }
 }

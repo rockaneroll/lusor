@@ -46,7 +46,7 @@ API 키는 하나의 워크스페이스에 속하므로, `workspace_id`는 나�
 ```python Interact
 task_id, turn = lusor.interact(
     "app://settings",
-    code='await page.getByText("General").tap();',
+    code='await phone.tap({ text: "General" });',
     formats=["markdown"],
 )
 task_id, turn = lusor.interact(task_id, prompt="Open About and read the model name.")

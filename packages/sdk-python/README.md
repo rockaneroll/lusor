@@ -104,7 +104,7 @@ A stream waits up to 120 seconds for its next byte, then raises `LusorTimeoutErr
 
 ### Drive a phone
 
-The phone handle carries the phone's own calls: its apps, installs, settings and runs. To tap, swipe, type or read the screen, send `direct` actions to `interact()`. They run in a tracked task, with no model and no script runner.
+The phone handle carries the phone's own calls: its apps, installs, settings and runs. To tap, swipe, type or read the screen, send `direct` actions or a flat `phone.*` script in `code` to `interact()`. They run in a tracked task, with no model.
 
 ```python
 task_id, turn = lusor.interact(
@@ -112,6 +112,7 @@ task_id, turn = lusor.interact(
     direct=[{"type": "home"}, {"type": "tap", "x": 200, "y": 640}, {"type": "screenshot"}],
 )
 lusor.interact(task_id, direct={"type": "back"})
+lusor.interact(task_id, code='await phone.tap({ text: "Wi-Fi" });')
 lusor.interact(task_id, prompt="Open Wi-Fi")
 ```
 

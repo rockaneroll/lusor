@@ -12,7 +12,7 @@ Lusor를 위한 최소 실행 가능한 TypeScript 및 Python 예제입니다. �
 | --- | --- |
 | [`run-agent`](run-agent/README.ko.md) | `lusor.agent()`를 호출해 휴대폰에서 작업을 실행한 다음, 답변, 사용된 크레딧, 녹화 링크를 출력합니다. |
 | [`structured-output`](structured-output/README.ko.md) | `lusor.agent({ schema })`를 호출하고 반환된 JSON 객체를 타입이 지정된 도메인 파서로 검증합니다. |
-| [`direct-control`](direct-control/README.ko.md) | `direct` 액션(`seq`와 세대별 `e0..eN` 참조가 있는 `state`, `stale_ref` 복구가 있는 `tap`, `screenshot`)으로 `lusor.interact()`를 호출한 다음 `page.*` 코드 턴을 실행합니다. |
+| [`direct-control`](direct-control/README.ko.md) | `direct` 액션(`seq`와 세대별 `e0..eN` 참조가 있는 `state`, `stale_ref` 복구가 있는 `tap`, `screenshot`)으로 `lusor.interact()`를 호출한 다음 `phone.*` 코드 턴을 실행합니다. |
 | [`openai-agents-sdk`](openai-agents-sdk/README.ko.md) | OpenAI Agents SDK `Agent`를 Streamable HTTP를 통해 `https://mcp.lusor.ai/mcp`에 연결하고, 타입이 지정된 `@lusor/sdk` 스크래핑 도구를 함께 사용합니다. |
 | [`claude-agent-sdk`](claude-agent-sdk/README.ko.md) | Claude Agent SDK `query()` 루프를 `https://mcp.lusor.ai/mcp`에 연결하고, 프로세스 내 `@lusor/sdk` MCP 도구를 함께 사용합니다. |
 | [`mastra`](mastra/README.ko.md) | Mastra `Agent`를 `@mastra/mcp`를 통해 `https://mcp.lusor.ai/mcp`에 연결하고, 타입이 지정된 `@lusor/sdk` `createTool` 액션을 함께 사용합니다. |

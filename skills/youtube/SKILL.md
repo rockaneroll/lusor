@@ -10,7 +10,7 @@ bundle_id: com.google.ios.youtube
 # YouTube
 
 ## Opening and moving around
-- Open it with `device_openApp({app: "com.google.android.youtube"})` on Android or `device_openApp({app: "com.google.ios.youtube"})` on iPhone.
+- Open it with `phone_open({app: "com.google.android.youtube"})` on Android or `phone_open({app: "com.google.ios.youtube"})` on iPhone.
 - The bottom bar holds Home, Shorts, the Create button (+), Subscriptions and You. Pick tabs by label, not position.
 - Search is the magnifying glass at the top right. Type the query and press Enter. Filters on the results page narrow by type (Videos, Channels, Playlists), upload date and length.
 - You holds the history, playlists, Watch later and the account switcher.

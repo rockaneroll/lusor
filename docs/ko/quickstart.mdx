@@ -7,7 +7,24 @@ description: "API 키에서 첫 에이전트 턴까지 몇 분이면 됩니다."
 
 <Tip>에이전트를 만들지 않고 앱에서 데이터를 읽으려면 대신 Lusor Core 호출을 사용하세요. [호출 선택](/ko/core/overview)에서 어떤 호출이 맞는지 확인할 수 있습니다.</Tip>
 
-**필요한 것:** 휴대폰이 하나 이상 있는 Lusor 워크스페이스. Lusor Phone, 또는 사용자의 iPhone(iOS 27에서 [iPhone 앱 설치](/ko/help/install-the-iphone-app), 또는 [iPhone 연결](/ko/help/connect-your-iphone))이나 Android 휴대폰([Android 휴대폰 연결](/ko/help/connect-your-android))입니다. [휴대폰](/ko/phones/overview)을 참고하세요.
+**필요한 것:** 휴대폰이 하나 이상 있는 Lusor 워크스페이스. Lusor Phone, 또는 사용자의 iPhone(iOS 26.4+ 및 iOS 27+에서 [iPhone 앱 설치](/ko/help/install-the-iphone-app), 또는 [iPhone 연결](/ko/help/connect-your-iphone))이나 Android 휴대폰([Android 휴대폰 연결](/ko/help/connect-your-android))입니다. [휴대폰](/ko/phones/overview)을 참고하세요.
+
+## 계정 없이 시작하는 로컬 터미널 (`phone-cli`)
+
+Lusor 계정이나 LLM API 키 없이 터미널이나 코딩 에이전트에서 실제 iOS 27+ iPhone(Xcode 불필요)이나 Android 휴대폰을 제어하려면 `phone-cli`를 설치하세요. 플랫 명령이나 stdio MCP 서버(`phone mcp`)로 바로 실행하고, 호스팅 Lusor Cloud Phone이 필요할 때 `--cloud`를 추가할 수 있습니다.
+
+```bash
+npm install -g phone-cli
+phone devices
+phone doctor
+phone snapshot
+```
+
+<Card title="phone-cli 가이드" icon="terminal" href="/ko/core/phone-cli" arrow>
+  phone-cli를 설치하고 Claude Code, Codex, Cursor, OpenClaw, Hermes, Pi에 stdio MCP로 연결하거나 필요할 때 --cloud로 전환합니다.
+</Card>
+
+## 호스팅 API 빠른 시작
 
 <Steps>
   <Step title="API 키 생성">
@@ -219,6 +236,9 @@ console.log(task.status, task.data, task.recordingUrl);
 ## 다음 단계
 
 <CardGroup cols={2}>
+  <Card title="phone-cli" icon="terminal" href="/ko/core/phone-cli">
+    iOS 27+, Android, 선택적 --cloud 휴대폰을 위한 무LLM 키 플랫 터미널 제어 및 stdio MCP.
+  </Card>
   <Card title="턴 보내기" icon="robot" href="/ko/agents/send-a-turn">
     큐잉, 안전한 재시도, 에이전트 없는 세션.
   </Card>

@@ -3,8 +3,8 @@
 //  Lusor Driver (agent layer for the WebDriverAgent runner — see README fork notice)
 //
 //  Objective-C binding over the shared-adb-lib denylist (Rust core, C ABI).
-//  Linked as libshared_adb_lib.a; declarations arrive via shared_adb_lib.h
-//  (apps/shared-adb-lib/include). Ported from the ios-portal Swift
+//  Linked as liblusor_ios_runner.a; declarations arrive via lusor_ios_runner.h
+//  (crates/lusor-ios-runner/include). Ported from the ios-portal Swift
 //  binding (DenylistFFI.swift) — semantics unchanged.
 //
 
@@ -17,7 +17,7 @@ NS_ASSUME_NONNULL_BEGIN
 /// closed; treated identically by callers).
 extern NSErrorDomain const LusorDenylistErrorDomain;
 
-/// Thin, error-returning wrapper around the C FFI in `shared_adb_lib.h`.
+/// Thin, error-returning wrapper around the C FFI in `lusor_ios_runner.h`.
 ///
 /// The iOS gate is positively-defined: only the verb set
 /// tap/swipe/type/launch/state/screenshot/key/back may reach XCUITest, and

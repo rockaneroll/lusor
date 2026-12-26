@@ -1,0 +1,64 @@
+[package]
+name = "lusor-ios-native"
+version = "0.1.0"
+edition = "2024"
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+description = "Zero-Xcode native iOS 27+ device control driver over USB, Wi-Fi, and Tailscale (lockdown pairing, CoreDevice tunnel, DDI, HID, accessibility tree, screenshots, and WebInspector)."
+readme = "README.md"
+keywords = ["lusor", "ios", "iphone", "accessibility", "mobile"]
+categories = ["api-bindings", "hardware-support"]
+
+[dependencies]
+idevice = { version = "=0.1.68", default-features = false, features = [
+  "aws-lc",
+  "amfi",
+  "usbmuxd",
+  "pair",
+  "core_device_proxy",
+  "core_device",
+  "diagnostics_relay",
+  "mobile_image_mounter",
+  "display_stream",
+  "rsd",
+  "xpc",
+  "tunnel_tcp_stack",
+  "dvt",
+  "tss",
+] }
+jktcp = { version = "=0.1.8", default-features = false }
+serde.workspace = true
+serde_json.workspace = true
+plist = "1.8"
+plist-macro = "0.1.6"
+ns-keyed-archive = "0.1.5"
+thiserror.workspace = true
+uuid = { version = "1", features = ["v4"] }
+tokio = { version = "1", features = ["rt", "sync", "macros", "time"] }
+log = "0.4"
+# idevice logs through tracing; pairing and pasteboard calls run under a no-op subscriber.
+tracing = "0.1"
+rsa = "0.9"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[dev-dependencies]
+tempfile.workspace = true
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time"] }
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "env-filter", "std"] }
+
+[[example]]
+name = "lusor-iphone"
+path = "examples/lusor-iphone.rs"
+
+[lints.rust]
+unsafe_code = "deny"
+unsafe_op_in_unsafe_fn = "deny"
+missing_docs = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+undocumented_unsafe_blocks = "deny"

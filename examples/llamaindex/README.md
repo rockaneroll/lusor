@@ -32,7 +32,7 @@ OPENAI_API_KEY="sk-..." LUSOR_API_KEY="lusor_..." python main.py "Read app://set
 | `lusor_crawl` | `POST /v1/crawl`, `GET /v1/crawl/{id}` | Walk multiple pages inside a mobile app from an `app://` address. |
 | `lusor_map` | `POST /v1/map` | List known `app://` screen addresses from the Lusor app index. |
 | `lusor_agent` | `POST /v1/agent`, `GET /v1/agent/{id}` | Run an autonomous natural-language task on a phone. |
-| `lusor_interact` | `POST /v1/interact`, `POST /v1/interact/{id}`, `GET /v1/interact/{id}`, `POST /v1/interact/{id}/stop` | Run multi-turn interactions with `prompt`, JavaScript `page.*` `code`, or 0-based `direct` actions. |
+| `lusor_interact` | `POST /v1/interact`, `POST /v1/interact/{id}`, `GET /v1/interact/{id}`, `POST /v1/interact/{id}/stop` | Run multi-turn interactions with `prompt`, JavaScript `phone.*` `code`, or 0-based `direct` actions. |
 
 ## Security
 

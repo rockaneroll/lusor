@@ -81,7 +81,7 @@ Expected result: `tsc --noEmit` exits `0` with no errors.
 
 ### Execute the Kit
 
-Load `LUSOR_API_KEY` into your environment from a secret manager or an untracked `.env` file (avoid pasting literal keys into shell commands or committed files), then run the Swag Labs checkout QA Kit (which uses deterministic `page.snapshot()` and `{ ref, seq }` taps with `StaleRefError` recovery and falls back to an AI agent prompt turn if an unexpected screen appears):
+Load `LUSOR_API_KEY` into your environment from a secret manager or an untracked `.env` file (avoid pasting literal keys into shell commands or committed files), then run the Swag Labs checkout QA Kit (which uses deterministic `phone.snapshot()` and `{ ref, seq }` taps with `StaleRefError` recovery and falls back to an AI agent prompt turn if an unexpected screen appears):
 
 ```bash
 npm start
@@ -142,7 +142,7 @@ skills/<app>/
 | `No connected phone found` | No online phone in the API key's workspace, or `LUSOR_DEVICE_ID` does not match | Connect a phone under **Phones** in [app.lusor.ai](https://app.lusor.ai) or run `npx lusor-ai devices --cloud` to copy the exact phone id. |
 | `422 unknown_secret` on `authenticated-purchase` | One of the `<slug>.<field>` entries in `VAULT_SECRETS` is not saved in workspace Vault | Save the item under **Vault** in the Lusor app and confirm exact names with `GET /v1/workspaces/{workspaceId}/vault`. |
 | `authenticated-purchase` declines checkout automatically | A recognized checkout `hitl_requested` prompt was not a valid raw JSON `checkout_approval` object in USD (for example, it included prose, markdown fences, duplicate, missing, or unexpected keys, or a non-USD currency), or `totalUsd` exceeded `MAX_TOTAL_USD` | Inspect the stderr reason, confirm the checkout prompt matches the strict raw JSON `checkout_approval` format in USD, adjust `MAX_TOTAL_USD` if intended, and rerun. |
-| `StaleRefError` in `mobile-qa-checkout` | A screen changed between `page.snapshot()` and `page.tap()` | The runner re-reads `page.snapshot()` automatically and falls back to an agent turn on the same session if the screen diverges. |
+| `StaleRefError` in `mobile-qa-checkout` | A screen changed between `phone.snapshot()` and `phone.tap()` | The runner re-reads `phone.snapshot()` automatically and falls back to an agent turn on the same session if the screen diverges. |
 
 ## Related
 
@@ -154,7 +154,7 @@ skills/<app>/
     Run Lusor locally on your own phone without a cloud account.
   </Card>
   <Card title="Built on Pi" icon="microchip" href="/core/built-on-pi">
-    Learn how Lusor loads platform-filtered skills and runs page.* code.
+    Learn how Lusor loads platform-filtered skills and runs phone.* code.
   </Card>
   <Card title="Docs for AI agents" icon="robot" href="/connect/for-agents">
     Point coding agents at llms.txt, the OpenAPI spec, and Lusor skills.

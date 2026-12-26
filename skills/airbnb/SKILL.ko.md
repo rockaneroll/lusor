@@ -10,7 +10,7 @@ bundle_id: com.airbnb.app
 # Airbnb
 
 ## 앱 실행 및 이동
-- Android에서는 `device_openApp({app: "com.airbnb.android"})`, iPhone에서는 `device_openApp({app: "com.airbnb.app"})`로 앱을 엽니다.
+- Android에서는 `phone_open({app: "com.airbnb.android"})`, iPhone에서는 `phone_open({app: "com.airbnb.app"})`로 앱을 엽니다.
 - 하단 바에는 Explore, Wishlists, Trips, Messages, Profile(로그아웃 상태에서는 Log in)이 표시됩니다. 위치가 아니라 라벨로 탭을 선택합니다.
 - Explore 탭은 검색창("Where to?" 또는 "Start your search")과 그 아래 카테고리 아이콘으로 열립니다.
 
@@ -18,7 +18,7 @@ bundle_id: com.airbnb.app
 1. 검색창을 탭합니다. 검색 시트는 Where, When, Who 세 단계로 구성됩니다.
 2. Where: 목적지를 입력하고 일치하는 추천 항목을 탭합니다. 반드시 추천 항목을 탭해야 합니다. iPhone에서는 추천 항목과 일치하지 않는 동네와 도시를 입력하면 이전 목적지가 그대로 남을 수 있습니다. 추천 항목을 탭하면 시트가 When 단계로 넘어갑니다.
 3. When: 달력에서 체크인 날짜와 체크아웃 날짜를 차례로 고른 뒤 Next를 탭합니다. Dates, Months, Flexible은 별도 탭이며, 정확한 날짜가 주어졌을 때는 Dates를 사용합니다. iPhone 달력에는 월 이동 화살표가 없으므로 달력 내부를 위로 드래그해 이후 달로 이동합니다.
-4. Who: 각 행의 플러스와 마이너스 버튼으로 Adults, Children, Infants, Pets 인원을 설정합니다. 탭한 뒤 각 숫자를 다시 읽어 확인합니다. iPhone에서는 각 인원 행이 내부에 버튼이 그려진 Slider 노드입니다. 탭이나 `device_fill`로 숫자가 바뀌지 않으면 플러스 버튼을 1포인트 드래그한 뒤 숫자를 다시 읽습니다.
+4. Who: 각 행의 플러스와 마이너스 버튼으로 Adults, Children, Infants, Pets 인원을 설정합니다. 탭한 뒤 각 숫자를 다시 읽어 확인합니다. iPhone에서는 각 인원 행이 내부에 버튼이 그려진 Slider 노드입니다. 탭이나 `phone_type`로 숫자가 바뀌지 않으면 플러스 버튼을 1포인트 드래그한 뒤 숫자를 다시 읽습니다.
 5. Search를 탭합니다.
 - 결과를 읽기 전에 결과 화면 상단의 요약(장소, 날짜, 인원)이 요청과 일치하는지 확인합니다.
 
@@ -26,14 +26,14 @@ bundle_id: com.airbnb.app
 - 결과는 지도 위 목록 시트로 표시됩니다. 목록 시트를 위로 끌어 더 많은 숙소를 보거나, 하단의 Map 또는 List를 탭해 보기를 전환합니다.
 - iPhone에서는 목록이 접힌 지도 화면으로 열립니다. List를 탭해 펼칩니다. 스크롤로 목록이 움직이지 않으면 목록 시트 안쪽을 드래그해 카드를 더 불러옵니다.
 - 지도를 움직이면 현재 화면 영역으로 새로 검색됩니다. 다른 지역 검색을 요청받지 않았다면 지도를 건드리지 않습니다.
-- iPhone에서 결과 시트나 열린 숙소 페이지의 맨 위를 넘어 아래로 드래그하면 지도로 접히고, 추가 드래그가 지도를 다른 지역으로 옮깁니다. 맨 위로 돌아가기 위해 확인 없이 연속으로 여러 번 위로 스와이프하지 않습니다. 한 번씩 스와이프하며 화면을 확인하거나 `device_crawl`로 목록에서 숙소를 수집하고, 시트가 접히면 List를 탭해 다시 엽니다.
+- iPhone에서 결과 시트나 열린 숙소 페이지의 맨 위를 넘어 아래로 드래그하면 지도로 접히고, 추가 드래그가 지도를 다른 지역으로 옮깁니다. 맨 위로 돌아가기 위해 확인 없이 연속으로 여러 번 위로 스와이프하지 않습니다. 한 번씩 스와이프하며 화면을 확인하거나 `phone_crawl`로 목록에서 숙소를 수집하고, 시트가 접히면 List를 탭해 다시 엽니다.
 
 ## 필터와 가격 범위
 - 검색 요약 옆의 Filters(슬라이더 버튼)를 탭합니다. 시트에는 Type of place, Price range, Rooms and beds, Amenities 등의 항목이 있으며 아래로 스크롤해 이동합니다.
 - Price range에는 막대 그래프 위의 양쪽 핸들 슬라이더와 그 아래 Minimum, Maximum 입력 칸이 있습니다.
-- Minimum과 Maximum 칸이 텍스트 입력을 받으면 `device_fill`로 가격을 입력합니다. 그렇지 않으면 슬라이더에 `device_fill`로 "50 to 200" 같은 범위 값을 설정합니다.
+- Minimum과 Maximum 칸이 텍스트 입력을 받으면 `phone_type`로 가격을 입력합니다. 그렇지 않으면 슬라이더에 `phone_type`로 "50 to 200" 같은 범위 값을 설정합니다.
 - 어느 방법을 쓰든 두 입력 칸을 다시 읽어 요청한 숫자와 맞는지 확인한 뒤 적용합니다.
-- iPhone의 Price range에는 양쪽 핸들 슬라이더 위에 Total과 Nightly 탭이, 아래에 Minimum과 Maximum 숫자 입력 칸이 있습니다. 먼저 해당 입력 칸에 `device_fill`로 입력합니다. 입력 칸과 슬라이더 모두에서 `device_fill`이 실패할 때만 슬라이더 핸들을 조금씩 드래그합니다. 적용한 뒤 결과 상단의 가격 칩을 다시 읽어 확인합니다.
+- iPhone의 Price range에는 양쪽 핸들 슬라이더 위에 Total과 Nightly 탭이, 아래에 Minimum과 Maximum 숫자 입력 칸이 있습니다. 먼저 해당 입력 칸에 `phone_type`로 입력합니다. 입력 칸과 슬라이더 모두에서 `phone_type`이 실패할 때만 슬라이더 핸들을 조금씩 드래그합니다. 적용한 뒤 결과 상단의 가격 칩을 다시 읽어 확인합니다.
 - 가격이 1박 요금인지 총액인지 확인합니다. "Display total price" 스위치와 시트 라벨에 기준이 표시되므로 요청에 맞는 기준을 사용합니다.
 - 하단의 "Show N places"를 탭해 적용합니다. "Clear all"은 모든 필터를 초기화합니다.
 

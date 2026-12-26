@@ -133,7 +133,7 @@ type Handler = (...args: unknown[]) => unknown;
 
 function makeFakePi() {
   const handlers = new Map<string, Handler[]>();
-  let activeTools: string[] = ["device_snapshot"];
+  let activeTools: string[] = ["phone_snapshot"];
   const pi = {
     on(event: string, handler: Handler) {
       const list = handlers.get(event) ?? [];

@@ -51,6 +51,20 @@ Added:
   `files.delete({ fileId })` deletes one. New errors `LengthRequiredError` (411)
   and `ContentTooLargeError` (413).
 
+Changed:
+
+- Simplified `interact` `code` scripts to the direct phone-native `phone`
+  handle (`phone.snapshot()`, `phone.screenshot()`, `phone.tap()`,
+  `phone.longTap()`, `phone.type()`, `phone.press()`, `phone.back()`,
+  `phone.home()`, `phone.scroll()`, `phone.swipe()`, `phone.open()`,
+  `phone.wait()`, `phone.text()`, `phone.visible()`, `phone.count()`, plus
+  `phone.clipboard`, `phone.notifications`, and `phone.files`), accepting
+  targets directly (`"e4"`, `{ ref, seq? }`,
+  `{ text | desc | id | res, index? }`, `{ describe }`, or `{ x, y }`). The
+  browser-style `page` handle and `getBy*` locator chains are removed; real
+  Android Chrome CDP remains on `lusor.device(id).browser()` and
+  `cdpEndpoint()`.
+
 Removed:
 
 - The direct-control calls on `lusor.device(id)`: `state`, `screenshot`,
@@ -60,8 +74,9 @@ Removed:
   instead; they run in a tracked task with no model and no script runner.
 - The locators `getByText`, `getByLabel` and `getByTestId` on
   `lusor.device(id)`, with `Locator`, `LocatorOptions` and
-  `LusorAmbiguousError`. In an `interact` `code` turn, `page.getByText()`
-  and the other `page` locators find elements on the screen.
+  `LusorAmbiguousError`. In an `interact` `code` turn, pass targets directly to
+  flat `phone.*` verbs (`phone.tap({ text: "General" })`,
+  `phone.type({ text: "Search" }, "slippers")`, `phone.text("e4")`).
 
 The phone's management calls stay on its handle: `listApps`, `shell`,
 `occupancy`, `restart`, the location, language, identity and Internet

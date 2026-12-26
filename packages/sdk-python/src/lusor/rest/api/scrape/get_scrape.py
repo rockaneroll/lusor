@@ -88,7 +88,7 @@ def sync_detailed(
      `status` is `processing` while the task waits for its phone or
     works, and `completed`, `failed` or `cancelled` once it ended.
 
-    A completed task answers Firecrawl's document: `markdown`, `json`
+    A completed task returns a document with `markdown`, `json`
     (only when the task asked for `{type: "json", schema}`), `screenshot`
     (a link to the screen's own picture, valid up to 24 hours, or the
     picture itself as a data URL), and `metadata`.
@@ -134,7 +134,7 @@ def sync(
      `status` is `processing` while the task waits for its phone or
     works, and `completed`, `failed` or `cancelled` once it ended.
 
-    A completed task answers Firecrawl's document: `markdown`, `json`
+    A completed task returns a document with `markdown`, `json`
     (only when the task asked for `{type: "json", schema}`), `screenshot`
     (a link to the screen's own picture, valid up to 24 hours, or the
     picture itself as a data URL), and `metadata`.
@@ -175,7 +175,7 @@ async def asyncio_detailed(
      `status` is `processing` while the task waits for its phone or
     works, and `completed`, `failed` or `cancelled` once it ended.
 
-    A completed task answers Firecrawl's document: `markdown`, `json`
+    A completed task returns a document with `markdown`, `json`
     (only when the task asked for `{type: "json", schema}`), `screenshot`
     (a link to the screen's own picture, valid up to 24 hours, or the
     picture itself as a data URL), and `metadata`.
@@ -219,7 +219,7 @@ async def asyncio(
      `status` is `processing` while the task waits for its phone or
     works, and `completed`, `failed` or `cancelled` once it ended.
 
-    A completed task answers Firecrawl's document: `markdown`, `json`
+    A completed task returns a document with `markdown`, `json`
     (only when the task asked for `{type: "json", schema}`), `screenshot`
     (a link to the screen's own picture, valid up to 24 hours, or the
     picture itself as a data URL), and `metadata`.

@@ -70,7 +70,7 @@ export class CrawlTasksClient {
      *
      * `maxDiscoveryDepth` is 0 to 2: 1 opens the start page's rows and
      * its tabs, 2 also each tab's rows. `limit` has no maximum. Pages are returned as `markdown`
-     * only. Any other format, and any Firecrawl option crawl does not run
+     * only. Any other format, and any unsupported crawl option
      * (`webhook` and the rest), is refused with a `400` that names it,
      * before a phone is chosen, as is a path pattern that is not a
      * regular expression.
@@ -178,9 +178,9 @@ export class CrawlTasksClient {
     }
 
     /**
-     * Firecrawl's crawl status. `status` is `scraping` while the task
-     * waits for its phone or works, and `completed`, `failed` or
-     * `cancelled` once it ended; the first read that says `completed`
+     * Returns the crawl's current status and pages. `status` is `scraping`
+     * while the task waits for its phone or works, and `completed`, `failed`
+     * or `cancelled` once it ended; the first read that says `completed`
      * carries every page.
      *
      * While the crawl runs, `data` holds the pages stored so far. Once it
@@ -277,8 +277,8 @@ export class CrawlTasksClient {
     }
 
     /**
-     * Firecrawl's crawl errors. `errors` lists each page the crawl could
-     * not read or store, and, for a crawl that failed, why it stopped.
+     * Returns the crawl's per-page errors. `errors` lists each page the crawl
+     * could not read or store, and, for a crawl that failed, why it stopped.
      * `robotsBlocked` is always empty: an app has no robots.txt, and the
      * rows `includePaths` and `excludePaths` leave out are not listed.
      *

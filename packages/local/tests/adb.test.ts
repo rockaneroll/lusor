@@ -614,16 +614,17 @@ describe("AdbDriver Unicode/Hangul typing and ClipHelper fallback", () => {
 
     expect(readCalls()).toEqual([
       ["-s", "emulator-5554", "shell", "'cmd'", "'clipboard'", "'set-text'", "'강남 맛집'"],
-      ["-s", "emulator-5554", "shell", "input", "keyevent", "279"],
+      ["-s", "emulator-5554", "shell", "getprop", "ro.build.version.sdk"],
+      ["-s", "emulator-5554", "shell", "input", "keycombination", "113", "50"],
       ["-s", "emulator-5554", "shell", "'cmd'", "'clipboard'", "'set-text'", "'쿠팡'"],
-      ["-s", "emulator-5554", "shell", "input", "keyevent", "279"],
+      ["-s", "emulator-5554", "shell", "input", "keycombination", "113", "50"],
       ["-s", "emulator-5554", "shell", "'cmd'", "'clipboard'", "'set-text'", "'강남 맛집'"],
-      ["-s", "emulator-5554", "shell", "input", "keyevent", "279"],
+      ["-s", "emulator-5554", "shell", "input", "keycombination", "113", "50"],
       ["-s", "emulator-5554", "shell", "input", "keyevent", "66"],
       ["-s", "emulator-5554", "shell", "input", "text", "ASCII%sline"],
       ["-s", "emulator-5554", "shell", "input", "keyevent", "66"],
       ["-s", "emulator-5554", "shell", "'cmd'", "'clipboard'", "'set-text'", "'-쿠팡 '\\''quote'\\'' \"dbl\" 🔥'"],
-      ["-s", "emulator-5554", "shell", "input", "keyevent", "279"],
+      ["-s", "emulator-5554", "shell", "input", "keycombination", "113", "50"],
     ]);
   });
 
@@ -679,7 +680,7 @@ describe("AdbDriver Unicode/Hangul typing and ClipHelper fallback", () => {
       `CLASSPATH='${expectedDexPath}' app_process / ${CLIP_HELPER_CLASS} set '${Buffer.from("쿠팡", "utf8").toString("base64")}'`,
     ]);
 
-    const pasteCalls = all.filter((c) => c[2] === "shell" && c[3] === "input" && c[4] === "keyevent" && c[5] === "279");
+    const pasteCalls = all.filter((c) => c[2] === "shell" && c[3] === "input" && c[4] === "keycombination");
     expect(pasteCalls).toHaveLength(2);
   });
 
@@ -733,7 +734,7 @@ describe("AdbDriver Unicode/Hangul typing and ClipHelper fallback", () => {
     const rmIdx = all.findIndex((c) => c[2] === "shell" && c[3] === "rm" && c[4] === "-f" && c[5] === `'${remoteTemp}'`);
     expect(rmIdx).toBeGreaterThan(setSecretIdx);
 
-    const pasteIdx = all.findIndex((c) => c[2] === "shell" && c[3] === "input" && c[4] === "keyevent" && c[5] === "279");
+    const pasteIdx = all.findIndex((c) => c[2] === "shell" && c[3] === "input" && c[4] === "keycombination");
     expect(pasteIdx).toBeGreaterThan(rmIdx);
 
     const clearIdx = all.findIndex((c) =>
@@ -767,13 +768,13 @@ describe("AdbDriver Unicode/Hangul typing and ClipHelper fallback", () => {
     const all = readCalls();
     expect(all.some((c) => c[2] === "push")).toBe(false);
     expect(all.some((c) => c[2] === "shell" && c[3] === "rm" && c[4] === "-f")).toBe(true);
-    expect(all.some((c) => c[2] === "shell" && c[3] === "input" && c[4] === "keyevent" && c[5] === "279")).toBe(false);
+    expect(all.some((c) => c[2] === "shell" && c[3] === "input")).toBe(false);
   });
 
-  test("type_secret still clears clipboard to empty string in finally when KEYCODE_PASTE fails", async () => {
+  test("type_secret still clears clipboard to empty string in finally when pasting fails", async () => {
     const { driver: stub, readCalls } = makeAdbStub(
       "adb-secret-paste-fail",
-      `if [ "$3" = "shell" ] && [ "$4" = "input" ] && [ "$5" = "keyevent" ] && [ "$6" = "279" ]; then\n`
+      `if [ "$3" = "shell" ] && [ "$4" = "input" ]; then\n`
         + `  printf 'Error: paste failed\\n' >&2\n`
         + `  exit 1\n`
         + `fi\n`
@@ -813,7 +814,13 @@ describe("AdbDriver Unicode/Hangul typing and ClipHelper fallback", () => {
       answered: true,
       reply: { ok: false, error: expect.stringContaining("clipboard helper") },
     });
-    const pasteCalls = readCalls().filter((c) => c[2] === "shell" && c[3] === "input" && c[4] === "keyevent" && c[5] === "279");
+    const pasteCalls = readCalls().filter(
+      (c) =>
+        c[2] === "shell" &&
+        c[3] === "input" &&
+        ((c[4] === "keyevent" && c[5] === "279") ||
+          (c[4] === "keycombination" && c[5] === "113" && c[6] === "50")),
+    );
     expect(pasteCalls).toEqual([]);
   });
 
@@ -839,6 +846,83 @@ describe("AdbDriver Unicode/Hangul typing and ClipHelper fallback", () => {
     expect(all.some((c) => c[2] === "shell" && c[3]?.includes(`${CLIP_HELPER_CLASS} set-file `))).toBe(true);
     expect(all.some((c) => c[2] === "shell" && c[3]?.includes(`${CLIP_HELPER_CLASS} set-secret-file `))).toBe(false);
     expect(all.some((c) => c[2] === "shell" && c[3] === "rm" && c[4] === "-f")).toBe(true);
+  });
+
+  test("pastes non-ASCII text with Ctrl+V, which Flutter text fields handle and KEYCODE_PASTE does not", async () => {
+    const { driver: stub, readCalls } = makeAdbStub("adb-paste-ctrl-v", "exit 0");
+    expect(await stub.dispatch({ verb: "type", params: { text: "شاورما" } })).toMatchObject({
+      answered: true,
+      reply: { ok: true },
+    });
+    expect(readCalls()).toEqual([
+      ["-s", "emulator-5554", "shell", "'cmd'", "'clipboard'", "'set-text'", "'شاورما'"],
+      ["-s", "emulator-5554", "shell", "getprop", "ro.build.version.sdk"],
+      ["-s", "emulator-5554", "shell", "input", "keycombination", "113", "50"],
+    ]);
+  });
+
+  test("falls back to KEYCODE_PASTE when input has no keycombination command", async () => {
+    const { driver: stub, readCalls } = makeAdbStub(
+      "adb-paste-no-combo",
+      `if [ "$5" = "keycombination" ]; then echo 'Error: Unknown command: keycombination'; fi\nexit 0`,
+    );
+    expect(await stub.dispatch({ verb: "type", params: { text: "쿠팡" } })).toMatchObject({
+      answered: true,
+      reply: { ok: true },
+    });
+    expect(readCalls().slice(1)).toEqual([
+      ["-s", "emulator-5554", "shell", "getprop", "ro.build.version.sdk"],
+      ["-s", "emulator-5554", "shell", "input", "keycombination", "113", "50"],
+      ["-s", "emulator-5554", "shell", "input", "keyevent", "279"],
+    ]);
+  });
+
+  test("uses KEYCODE_PASTE directly on Android 12/12L (API 31-32) and caches SDK level across pastes", async () => {
+    for (const api of ["31", "32"]) {
+      const { driver: stub, readCalls } = makeAdbStub(
+        `adb-paste-api-${api}`,
+        `if [ "$3" = "shell" ] && [ "$4" = "getprop" ] && [ "$5" = "ro.build.version.sdk" ]; then\n`
+          + `  printf '${api}\\n'\n`
+          + `fi\n`
+          + `exit 0`,
+      );
+      expect(await stub.dispatch({ verb: "type", params: { text: "강남" } })).toMatchObject({
+        answered: true,
+        reply: { ok: true },
+      });
+      expect(await stub.dispatch({ verb: "type", params: { text: "쿠팡" } })).toMatchObject({
+        answered: true,
+        reply: { ok: true },
+      });
+
+      const calls = readCalls();
+      expect(calls.filter((c) => c[2] === "shell" && c[3] === "getprop")).toHaveLength(1);
+      expect(calls.filter((c) => c[2] === "shell" && c[3] === "input" && c[4] === "keycombination")).toEqual([]);
+      expect(calls.filter((c) => c[2] === "shell" && c[3] === "input" && c[4] === "keyevent" && c[5] === "279")).toHaveLength(2);
+    }
+  });
+
+  test("uses Ctrl+V on Android 13+ (API 33+) and caches SDK level across pastes", async () => {
+    const { driver: stub, readCalls } = makeAdbStub(
+      "adb-paste-api-33",
+      `if [ "$3" = "shell" ] && [ "$4" = "getprop" ] && [ "$5" = "ro.build.version.sdk" ]; then\n`
+        + `  printf '33\\n'\n`
+        + `fi\n`
+        + `exit 0`,
+    );
+    expect(await stub.dispatch({ verb: "type", params: { text: "강남" } })).toMatchObject({
+      answered: true,
+      reply: { ok: true },
+    });
+    expect(await stub.dispatch({ verb: "type", params: { text: "쿠팡" } })).toMatchObject({
+      answered: true,
+      reply: { ok: true },
+    });
+
+    const calls = readCalls();
+    expect(calls.filter((c) => c[2] === "shell" && c[3] === "getprop")).toHaveLength(1);
+    expect(calls.filter((c) => c[2] === "shell" && c[3] === "input" && c[4] === "keycombination" && c[5] === "113" && c[6] === "50")).toHaveLength(2);
+    expect(calls.filter((c) => c[2] === "shell" && c[3] === "input" && c[4] === "keyevent" && c[5] === "279")).toEqual([]);
   });
 
   test("supports key verb with 'paste' key name (KEYCODE_PASTE = 279)", async () => {

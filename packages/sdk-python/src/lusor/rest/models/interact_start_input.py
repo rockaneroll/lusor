@@ -62,10 +62,17 @@ class InteractStartInput:
                 Chrome. With one of them it is a `400 bad_request` and nothing
                 runs: the address opens in Chrome, or in its `app://` app.
             prompt (str | Unset): The instruction for the screen the address reaches, in plain words.
-            code (str | Unset): JavaScript for the screen the address reaches, with access to `page`
-                (`page.snapshot()`, `page.getByRef(ref, seq?)`, `page.tap(target)`,
-                `page.longTap(target)`, `page.fill(target, value)`, and declarative
-                `page.getBy*` locators).
+            code (str | Unset): JavaScript for the screen the address reaches, with access to the
+                flat `phone` handle (`phone.snapshot()`, `phone.screenshot()`,
+                `phone.tap(target)`, `phone.longTap(target)`,
+                `phone.type(target, text)`, `phone.press(key, target?)`,
+                `phone.back()`, `phone.home()`, `phone.scroll(direction)`,
+                `phone.swipe(from, to)`, `phone.open(target, opts?)`,
+                `phone.wait(msOrTarget, opts?)`, `phone.text(target)`,
+                `phone.visible(target)`, `phone.count(target)`, plus
+                `phone.clipboard`, `phone.notifications`, and `phone.files`).
+                Targets pass directly as `"e4"`, `{ ref, seq? }`,
+                `{ text | desc | id | res, index? }`, `{ describe }`, or `{ x, y }`.
             direct (DirectFillRef | DirectFillSelector | DirectKey | DirectKeyCode | DirectOpenApp | DirectOpenUrl |
                 DirectPlainAction | DirectSetClipboard | DirectStopApp | DirectSwipe | DirectTap | DirectTapDesc | DirectTapRef
                 | DirectTapRes | DirectTapText | DirectTypeText | DirectWait | list[DirectFillRef | DirectFillSelector |

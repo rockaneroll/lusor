@@ -1,24 +1,48 @@
 ---
 title: "Connect your iPhone"
-description: "Set up your own iPhone with the Lusor Mac app, step by step, so agents can use it."
+description: "Set up your own iPhone for Lusor across iOS 27+ (Wi-Fi, no computer), iOS 26.4+ (browser WebUSB, no Mac), and iOS 17 to 26.3 (Lusor for Mac + Xcode)."
 ---
 
 When you finish these steps, your iPhone shows on the **Phones** page as your own phone, and agents in your workspace can use it.
 
-Your iPhone on iOS 17 or later connects through the Lusor Mac app. On iOS 27 you can use the [Lusor iPhone app](/help/install-the-iphone-app) over Wi-Fi instead, with no computer.
+How your iPhone connects depends on its iOS version:
 
-On iOS 17 to 26, the Mac app installs a small driver on the iPhone, called Lusor Link, that lets agents see the screen and tap, type and swipe. That setup takes a few minutes, most of it while the driver installs. On iOS 27, the Mac app skips Xcode, signing and the driver build and connects after Developer Mode is on.
+- **iOS 27+ (Wi-Fi):** Pair over Wi-Fi in the [Lusor AI](/help/install-the-iphone-app) iPhone app (TestFlight) with **Workspace VPN** on. No cable or computer is needed. Optional **Lusor Link** adds mobile data support, and **Lusor for Mac** also works without Xcode.
+- **iOS 26.4+ (Wi-Fi, no Mac or Xcode):** Install [Lusor AI](/help/install-the-iphone-app) (TestFlight), sign in, turn on **Workspace VPN** on Wi-Fi, and finish a one-time wired USB pair in **Chrome or Edge** (browser WebUSB) with **Lusor Link** (or use **Lusor for Mac** as an optional fallback). Cellular and Wi-Fi-off are not supported yet on iOS 26.4+ (Wi-Fi only for now).
+- **iOS 17 to 26.3 (including iOS 26.0 to 26.3):** Pair through the **Lusor Mac app** (**Lusor for Mac**) on an Apple silicon Mac with full Xcode (USB cable for initial setup, then Wi-Fi). **Lusor AI** still installs on iOS 17+ to chat with workspace agents.
+
+<Note>
+Earlier guidance requiring Lusor for Mac and full Xcode across all of iOS 26 is outdated for iOS 26.4+, which now supports browser WebUSB Wi-Fi pairing in Chrome or Edge without a Mac. iOS 26.0 to 26.3 still uses Lusor for Mac with full Xcode.
+</Note>
+
+## Pair on iOS 26.4+ over Wi-Fi (no Mac required)
+
+On iOS 26.4+, pair directly from **Chrome or Edge** with no Mac or Xcode:
+
+1. Install **Lusor AI** from TestFlight, sign in, connect the iPhone to Wi-Fi, and turn on **Workspace VPN**. See [Install the Lusor iPhone app](/help/install-the-iphone-app).
+2. Plug the iPhone into your computer with a USB data cable and open [app.lusor.ai](https://app.lusor.ai) in **Chrome or Edge**.
+3. Start the one-time browser WebUSB pair with **Lusor Link** from any of these places in the web app:
+   - **Onboarding (Add phone, then iPhone):** On the first screen, select the **TestFlight App** option (`Recommended` and `iOS 26+` badges). Selecting it opens the next **TestFlight App** screen with **TestFlight**, **QR Code**, and **Pair iOS 26 over USB**; choose **Pair iOS 26 over USB**.
+   - **Connect iPhone (`/devices/connect-iphone`):** Open the **Pair iOS 26 for Wi-Fi** (`One-time USB`) card and choose **Pair iPhone for Wi-Fi**. If an unsupported-version prompt appears, it offers **Pair for iOS 26 Wi-Fi** alongside **Download Lusor for Mac**.
+   - **Devices settings:** Open **Devices**, select your iPhone, open **Settings** and **Enhancements**, and find **Wi-Fi pairing (iOS 26)** with the **Pair over USB** button (which updates to a **Paired** badge when done), alongside **Persist over mobile** (**Lusor Link** and Apple ID sign-in).
+4. Keep the iPhone unlocked until pairing finishes, then unplug the cable. Keep the iPhone on Wi-Fi with **Workspace VPN** on (cellular and Wi-Fi-off are not supported yet on iOS 26.4+).
+
+You can also use **Lusor for Mac** below as an optional fallback on iOS 26.4+ or iOS 27+.
+
+## Set up with Lusor for Mac (required on iOS 17 to 26.3, optional on iOS 26.4+)
+
+On iOS 17 to 26.3 (including iOS 26.0 to 26.3), the Mac app installs a small driver on the iPhone, called Lusor Link, that lets agents see the screen and tap, type and swipe. That setup takes a few minutes, most of it while the driver installs. On iOS 27+, the Mac app skips Xcode, signing and the driver build and connects after Developer Mode is on.
 
 ## Requirements
 
 - **A Mac with Apple silicon.** The Lusor Mac app does not run on Intel Macs.
-- **macOS that can run the current Xcode** from the Mac App Store. Required on iOS 17 to 26 only.
-- **Full Xcode, not just Command Line Tools.** Required on iOS 17 to 26 only. Install Xcode from the Mac App Store (about 15 GB), open it once and accept the license. Lusor uses Xcode to sign and install its driver. Xcode also needs its iOS component. If it is missing, Lusor offers to install it during setup. Skip Xcode on iOS 27.
-- **An Apple ID signed in to Xcode.** Required on iOS 17 to 26 only. Either works:
+- **macOS that can run the current Xcode** from the Mac App Store. Required on iOS 17 to 26.3 only.
+- **Full Xcode, not just Command Line Tools.** Required on iOS 17 to 26.3 only. Install Xcode from the Mac App Store (about 15 GB), open it once and accept the license. Lusor uses Xcode to sign and install its driver. Xcode also needs its iOS component. If it is missing, Lusor offers to install it during setup. Skip Xcode on iOS 27+ (and on iOS 26.4+ when pairing through Chrome or Edge WebUSB).
+- **An Apple ID signed in to Xcode.** Required on iOS 17 to 26.3 only. Either works:
   - A free personal Apple ID. The signing lasts 7 days, so you sign again every week.
   - A paid Apple Developer account. The signing lasts for the year, with no weekly reminder.
 
-  Your Apple ID stays in Xcode and is never sent to Lusor. Skip this on iOS 27.
+  Your Apple ID stays in Xcode and is never sent to Lusor. Skip this on iOS 27+.
 - **A USB cable that carries data**, for the first connection. After that, the iPhone can connect over Wi-Fi.
 - **An iPhone on iOS 17 or later with Developer Mode turned on**, and its passcode. Apple introduced Developer Mode in iOS 16, but Lusor Mac pairing requires iOS 17 or later.
 - **A free phone slot on your plan.** Your iPhone uses one slot. See [Plans and credits](/help/plans-and-credits).
@@ -60,7 +84,7 @@ If **Developer Mode** is not in **Privacy & Security**, keep the iPhone connecte
 
 ## Choose how to sign the driver
 
-**iOS 17 to 26 only.** On iOS 27, Lusor skips signing and driver installation. Continue to [Finish and see it online](#finish-and-see-it-online).
+**iOS 17 to 26.3 (and Mac fallback installs using Xcode).** On iOS 27+, Lusor skips signing and driver installation. Continue to [Finish and see it online](#finish-and-see-it-online).
 
 On **Choose signing method**, pick the kind of Apple ID you use in Xcode:
 
@@ -71,7 +95,7 @@ If Xcode is signed in to more than one Apple development team, Lusor asks you to
 
 ## Install the driver
 
-**iOS 17 to 26 only.** On iOS 27, Lusor skips building and installing Lusor Link. Continue to [Finish and see it online](#finish-and-see-it-online).
+**iOS 17 to 26.3 (and Mac fallback installs using Xcode).** On iOS 27+, Lusor skips building and installing Lusor Link. Continue to [Finish and see it online](#finish-and-see-it-online).
 
 1. On **Install the iPhone driver**, choose **Build and Install**.
 2. Wait while Lusor signs and installs Lusor Link on the iPhone. Keep the iPhone unlocked.
@@ -80,7 +104,7 @@ If Lusor shows **Install iOS support for Xcode**, choose **Install iOS support**
 
 ## Finish and see it online
 
-1. Lusor connects to the iPhone, launching the driver on iOS 17 to 26, and adds it to your workspace. You see **Adding to your workspace** while this happens.
+1. Lusor connects to the iPhone, launching the driver on iOS 17 to 26.3, and adds it to your workspace. You see **Adding to your workspace** while this happens.
 2. When you see **Connected to** *your workspace*, setup is done. Choose **Explore Lusor**.
 
 You can now unplug the cable. Your iPhone keeps working over Wi-Fi while it is on the same network as the Mac.
@@ -162,7 +186,7 @@ You can now unplug the cable. Your iPhone keeps working over Wi-Fi while it is o
 
 ## Known limits
 
-- **Free Apple ID signing lasts 7 days on iOS 17 to 26.** Lusor reminds you about 48 hours before it expires. When it expires, the driver stops launching until you open Lusor and sign again. A paid Apple Developer account avoids the weekly renewal. iOS 27 does not use Xcode signing.
+- **Free Apple ID signing lasts 7 days on iOS 17 to 26.3.** Lusor reminds you about 48 hours before it expires. When it expires, the driver stops launching until you open Lusor and sign again. A paid Apple Developer account avoids the weekly renewal. iOS 27+ does not use Xcode signing, and iOS 26.4+ pairs through Chrome or Edge WebUSB without Xcode.
 - **Your Mac has to stay on.** Agents cannot reach the iPhone while the Mac is asleep, offline, or Lusor is closed.
 - **The iPhone has to stay unlocked** for automation to run.
 - **Internet and location settings do not apply.** Your iPhone uses its own connection. Those settings are for [Lusor Phones](/help/lusor-phones).

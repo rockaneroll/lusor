@@ -115,46 +115,46 @@ const findByPattern = (elements, pattern) =>
   elements.find((el) => pattern.test(labelOf(el)));
 
 async function tapRefWithRecovery(pattern, description) {
-  const snap = await page.snapshot();
+  const snap = await phone.snapshot();
   const target = findByPattern(snap.elements, pattern);
   if (!target || !target.ref) {
     throw new Error("Missing element: " + description);
   }
   try {
-    await page.tap({ ref: target.ref, seq: snap.seq });
+    await phone.tap({ ref: target.ref, seq: snap.seq });
   } catch (err) {
     const msg = String(err && err.message ? err.message : err);
     if (!msg.startsWith("StaleRefError:")) throw err;
-    const fresh = await page.snapshot();
+    const fresh = await phone.snapshot();
     const updated = findByPattern(fresh.elements, pattern);
     if (!updated || !updated.ref) {
       throw new Error("Missing element after StaleRefError: " + description);
     }
-    await page.tap({ ref: updated.ref, seq: fresh.seq });
+    await phone.tap({ ref: updated.ref, seq: fresh.seq });
   }
 }
 
 async function fillRefWithRecovery(pattern, value, description) {
-  const snap = await page.snapshot();
+  const snap = await phone.snapshot();
   const target = findByPattern(snap.elements, pattern);
   if (!target || !target.ref) {
     throw new Error("Missing input: " + description);
   }
   try {
-    await page.fill({ ref: target.ref, seq: snap.seq }, value);
+    await phone.type({ ref: target.ref, seq: snap.seq }, value);
   } catch (err) {
     const msg = String(err && err.message ? err.message : err);
     if (!msg.startsWith("StaleRefError:")) throw err;
-    const fresh = await page.snapshot();
+    const fresh = await phone.snapshot();
     const updated = findByPattern(fresh.elements, pattern);
     if (!updated || !updated.ref) {
       throw new Error("Missing input after StaleRefError: " + description);
     }
-    await page.fill({ ref: updated.ref, seq: fresh.seq }, value);
+    await phone.type({ ref: updated.ref, seq: fresh.seq }, value);
   }
 }
 
-const initial = await page.snapshot();
+const initial = await phone.snapshot();
 if (findByPattern(initial.elements, /username/i)) {
   await fillRefWithRecovery(/username/i, cfg.username, "Username");
   await fillRefWithRecovery(/password/i, cfg.password, "Password");
@@ -171,11 +171,11 @@ await fillRefWithRecovery(/last name/i, "Doe", "Last Name");
 await fillRefWithRecovery(/zip|postal/i, "94107", "Zip/Postal Code");
 await tapRefWithRecovery(/continue/i, "Continue button");
 
-let overview = await page.snapshot();
+let overview = await phone.snapshot();
 let texts = overview.elements.map((el) => labelOf(el));
 if (!texts.some((t) => /finish/i.test(t))) {
-  await page.scroll("down");
-  overview = await page.snapshot();
+  await phone.scroll("down");
+  overview = await phone.snapshot();
   texts = overview.elements.map((el) => labelOf(el));
 }
 

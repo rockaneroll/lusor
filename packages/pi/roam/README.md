@@ -80,7 +80,7 @@ All 8 tools register under the `lusor__phone_use__tools` namespace and can be to
 
 - Generational snapshot refs from `{ type: "state" }`: `{ type: "tap", ref: "e0", seq: 1 }` and `{ type: "fill", ref: "e2", seq: 1, text: "query" }`.
 - 0-based declarative selectors: `{ type: "tap", text: "Settings", index: 0 }`, `desc`, or `res`.
-- Visual descriptions (`{ describe }` or `page.getByDescription(...)`) where visual grounding is available.
+- Visual descriptions (`{ describe }`, such as `await phone.tap({ describe: "the search icon" })` in `code`) where visual grounding is available.
 - Raw coordinates: `{ type: "tap", x: 200, y: 640 }`.
 
 When a snapshot ref is outdated, the turn stops without tapping or typing and returns `stale_ref` with a fresh screen in `output`.

@@ -10,7 +10,7 @@ bundle_id: net.whatsapp.WhatsApp
 # WhatsApp
 
 ## Opening
-- Open it with `device_openApp({app: "com.whatsapp"})` on Android or `device_openApp({app: "net.whatsapp.WhatsApp"})` on iPhone.
+- Open it with `phone_open({app: "com.whatsapp"})` on Android or `phone_open({app: "net.whatsapp.WhatsApp"})` on iPhone.
 
 ## Not set up
 Before WhatsApp is set up on the phone, it opens on "Welcome to WhatsApp".

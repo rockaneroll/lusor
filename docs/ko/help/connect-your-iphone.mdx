@@ -1,24 +1,48 @@
 ---
 title: "iPhone 연결하기"
-description: "Lusor Mac 앱으로 내 iPhone을 단계별로 설정하여 에이전트가 사용할 수 있게 합니다."
+description: "iOS 27+(Wi-Fi, 컴퓨터 불필요), iOS 26.4+(브라우저 WebUSB, Mac 불필요), iOS 17부터 26.3(Lusor for Mac + Xcode)까지 내 iPhone을 Lusor에 연결하는 단계별 가이드입니다."
 ---
 
 이 단계를 마치면 iPhone이 **Phones** 페이지에 내 휴대폰으로 표시되고, 워크스페이스의 에이전트가 이를 사용할 수 있습니다.
 
-iOS 17 이상의 iPhone은 Lusor Mac 앱을 통해 연결됩니다. iOS 27에서는 컴퓨터 없이 Wi-Fi로 [Lusor iPhone 앱](/ko/help/install-the-iphone-app)을 대신 사용할 수 있습니다.
+iPhone 연결 방법은 iOS 버전에 따라 다릅니다.
 
-iOS 17~26에서는 Mac 앱이 iPhone에 Lusor Link라는 작은 드라이버를 설치하여 에이전트가 화면을 보고 탭, 입력, 스와이프할 수 있게 합니다. 이 설정은 몇 분 정도 걸리며, 대부분은 드라이버가 설치되는 동안 소요됩니다. iOS 27에서는 Mac 앱이 Xcode, 서명, 드라이버 빌드를 건너뛰고 Developer Mode가 켜져 있으면 연결합니다.
+- **iOS 27+(Wi-Fi):** [Lusor AI](/ko/help/install-the-iphone-app) iPhone 앱(TestFlight)에서 **Workspace VPN**을 켜고 Wi-Fi로 페어링합니다. 케이블이나 컴퓨터가 필요 없습니다. 선택 사항인 **Lusor Link**로 모바일 데이터 지원을 추가할 수 있으며, **Lusor for Mac**도 Xcode 없이 동작합니다.
+- **iOS 26.4+(Wi-Fi, Mac 및 Xcode 불필요):** [Lusor AI](/ko/help/install-the-iphone-app)(TestFlight)를 설치하고 로그인한 뒤 Wi-Fi에서 **Workspace VPN**을 켜고 **Chrome 또는 Edge**(브라우저 WebUSB)에서 **Lusor Link**와 함께 일회성 유선 USB 페어링을 마치세요(선택적 대안으로 **Lusor for Mac** 사용 가능). iOS 26.4+에서는 셀룰러 및 Wi-Fi 꺼짐 상태가 아직 지원되지 않습니다(현재 Wi-Fi 전용).
+- **iOS 17부터 26.3(iOS 26.0부터 26.3 포함):** 전체 Xcode가 설치된 Apple silicon Mac에서 **Lusor Mac 앱**(**Lusor for Mac**)을 통해 페어링합니다(첫 설정은 USB 케이블, 이후 Wi-Fi). **Lusor AI** 앱 자체는 iOS 17+에서도 설치하여 워크스페이스 에이전트와 대화할 수 있습니다.
+
+<Note>
+iOS 26 전체에서 Lusor for Mac과 전체 Xcode가 필요하다고 안내하던 이전 설명은 Chrome 또는 Edge의 브라우저 WebUSB Wi-Fi 페어링이 제공되는 iOS 26.4+에서는 더 이상 적용되지 않습니다. iOS 26.0부터 26.3은 계속 전체 Xcode가 설치된 Lusor for Mac을 사용합니다.
+</Note>
+
+## iOS 26.4+에서 Wi-Fi로 페어링하기 (Mac 불필요)
+
+iOS 26.4+에서는 Mac이나 Xcode 없이 **Chrome 또는 Edge**에서 바로 페어링할 수 있습니다.
+
+1. TestFlight에서 **Lusor AI**를 설치하고 로그인한 뒤, iPhone을 Wi-Fi에 연결하고 **Workspace VPN**을 켭니다. [Lusor iPhone 앱 설치하기](/ko/help/install-the-iphone-app)를 참고하세요.
+2. 데이터 전송용 USB 케이블로 iPhone을 컴퓨터에 연결하고 **Chrome 또는 Edge**에서 [app.lusor.ai](https://app.lusor.ai)를 엽니다.
+3. 웹 앱의 다음 경로 중 하나에서 **Lusor Link**와 함께 일회성 브라우저 WebUSB 페어링을 시작합니다.
+   - **온보딩(Add phone, 그다음 iPhone):** 첫 번째 화면에서 `Recommended`와 `iOS 26+` 배지가 붙은 **TestFlight App** 옵션을 선택합니다. 선택하면 **TestFlight**, **QR Code**, **Pair iOS 26 over USB**가 있는 다음 **TestFlight App** 화면이 열리며, 여기서 **Pair iOS 26 over USB**를 선택합니다.
+   - **Connect iPhone(`/devices/connect-iphone`):** **Pair iOS 26 for Wi-Fi**(`One-time USB`) 카드를 열고 **Pair iPhone for Wi-Fi** 버튼을 선택합니다. 미지원 버전 안내가 표시되면 **Download Lusor for Mac**과 함께 **Pair for iOS 26 Wi-Fi**가 제공됩니다.
+   - **Devices 설정:** **Devices**를 열고 iPhone을 선택한 뒤 **Settings**, **Enhancements**로 이동해 **Wi-Fi pairing (iOS 26)** 섹션에서 **Pair over USB** 버튼을 선택합니다(완료되면 **Paired** 배지로 바뀌며, 옆에 **Persist over mobile**용 **Lusor Link** 및 Apple ID 로그인이 함께 표시됩니다).
+4. 페어링이 끝날 때까지 iPhone의 잠금을 해제한 상태로 유지한 뒤 케이블을 분리합니다. iPhone은 **Workspace VPN**이 켜진 상태로 Wi-Fi에 연결해 두세요(iOS 26.4+에서는 셀룰러 및 Wi-Fi 꺼짐 상태가 아직 지원되지 않습니다).
+
+원하면 아래 **Lusor for Mac** 경로를 iOS 26.4+ 또는 iOS 27+의 선택적 대안으로 사용할 수도 있습니다.
+
+## Lusor for Mac으로 설정하기 (iOS 17부터 26.3 필수, iOS 26.4+ 선택 사항)
+
+iOS 17부터 26.3(iOS 26.0부터 26.3 포함)에서는 Mac 앱이 iPhone에 Lusor Link라는 작은 드라이버를 설치하여 에이전트가 화면을 보고 탭, 입력, 스와이프할 수 있게 합니다. 이 설정은 몇 분 정도 걸리며, 대부분은 드라이버가 설치되는 동안 소요됩니다. iOS 27+에서는 Mac 앱이 Xcode, 서명, 드라이버 빌드를 건너뛰고 Developer Mode가 켜져 있으면 연결합니다.
 
 ## 요구 사항
 
 - **Apple silicon이 탑재된 Mac.** Lusor Mac 앱은 Intel Mac에서 실행되지 않습니다.
-- **Mac App Store의 최신 Xcode를 실행할 수 있는 macOS.** iOS 17~26에서만 필요합니다.
-- **Command Line Tools가 아닌 전체 Xcode.** iOS 17~26에서만 필요합니다. Mac App Store에서 Xcode를 설치하고(약 15GB), 한 번 열어 라이선스에 동의합니다. Lusor는 Xcode를 사용해 드라이버에 서명하고 설치합니다. Xcode에는 iOS 구성 요소도 필요합니다. 이 구성 요소가 없으면 Lusor가 설정 중에 설치를 제안합니다. iOS 27에서는 Xcode를 건너뜁니다.
-- **Xcode에 로그인된 Apple ID.** iOS 17~26에서만 필요합니다. 둘 중 하나면 됩니다:
+- **Mac App Store의 최신 Xcode를 실행할 수 있는 macOS.** iOS 17부터 26.3에서만 필요합니다.
+- **Command Line Tools가 아닌 전체 Xcode.** iOS 17부터 26.3에서만 필요합니다. Mac App Store에서 Xcode를 설치하고(약 15GB), 한 번 열어 라이선스에 동의합니다. Lusor는 Xcode를 사용해 드라이버에 서명하고 설치합니다. Xcode에는 iOS 구성 요소도 필요합니다. 이 구성 요소가 없으면 Lusor가 설정 중에 설치를 제안합니다. iOS 27+(및 Chrome 또는 Edge WebUSB로 페어링하는 iOS 26.4+)에서는 Xcode를 건너뜁니다.
+- **Xcode에 로그인된 Apple ID.** iOS 17부터 26.3에서만 필요합니다. 둘 중 하나면 됩니다:
   - 무료 개인 Apple ID. 서명이 7일간 유효하므로 매주 다시 서명해야 합니다.
   - 유료 Apple Developer 계정. 서명이 1년간 유효하며 매주 알림이 없습니다.
 
-  Apple ID는 Xcode에만 남고 Lusor로 전송되지 않습니다. iOS 27에서는 이 항목을 건너뜁니다.
+  Apple ID는 Xcode에만 남고 Lusor로 전송되지 않습니다. iOS 27+에서는 이 항목을 건너뜁니다.
 - **데이터 전송을 지원하는 USB 케이블.** 첫 연결에 필요합니다. 이후에는 iPhone이 Wi-Fi로 연결할 수 있습니다.
 - **Developer Mode가 켜진 iOS 17 이상의 iPhone**과 해당 암호. Apple은 iOS 16에서 Developer Mode를 도입했지만, Lusor Mac 페어링에는 iOS 17 이상이 필요합니다.
 - **요금제에 남은 휴대폰 슬롯.** iPhone은 슬롯 하나를 사용합니다. [요금제와 크레딧](/ko/help/plans-and-credits)을 참고하세요.
@@ -60,7 +84,7 @@ iOS 17~26에서는 Mac 앱이 iPhone에 Lusor Link라는 작은 드라이버를 
 
 ## 드라이버 서명 방법 선택
 
-**iOS 17~26에서만 해당됩니다.** iOS 27에서는 Lusor가 서명과 드라이버 설치를 건너뜁니다. [마무리하고 온라인 상태 확인](#마무리하고-온라인-상태-확인)으로 계속 진행하세요.
+**iOS 17부터 26.3(및 Xcode를 사용하는 Mac 대안 설치)에서 해당됩니다.** iOS 27+에서는 Lusor가 서명과 드라이버 설치를 건너뜁니다. [마무리하고 온라인 상태 확인](#마무리하고-온라인-상태-확인)으로 계속 진행하세요.
 
 **Choose signing method**에서 Xcode에 사용하는 Apple ID 유형을 선택합니다:
 
@@ -71,7 +95,7 @@ Xcode에 둘 이상의 Apple 개발 팀이 로그인되어 있으면 Lusor가 **
 
 ## 드라이버 설치
 
-**iOS 17~26에서만 해당됩니다.** iOS 27에서는 Lusor가 Lusor Link 빌드와 설치를 건너뜁니다. [마무리하고 온라인 상태 확인](#마무리하고-온라인-상태-확인)으로 계속 진행하세요.
+**iOS 17부터 26.3(및 Xcode를 사용하는 Mac 대안 설치)에서 해당됩니다.** iOS 27+에서는 Lusor가 Lusor Link 빌드와 설치를 건너뜁니다. [마무리하고 온라인 상태 확인](#마무리하고-온라인-상태-확인)으로 계속 진행하세요.
 
 1. **Install the iPhone driver**에서 **Build and Install**을 선택합니다.
 2. Lusor가 iPhone에 Lusor Link에 서명하고 설치하는 동안 기다립니다. iPhone의 잠금을 해제한 상태로 유지하세요.
@@ -80,7 +104,7 @@ Lusor가 **Install iOS support for Xcode**를 표시하면 **Install iOS support
 
 ## 마무리하고 온라인 상태 확인
 
-1. Lusor가 iPhone에 연결하고(iOS 17~26에서는 드라이버를 실행) 워크스페이스에 추가합니다. 이 과정에서 **Adding to your workspace**가 표시됩니다.
+1. Lusor가 iPhone에 연결하고(iOS 17부터 26.3에서는 드라이버를 실행) 워크스페이스에 추가합니다. 이 과정에서 **Adding to your workspace**가 표시됩니다.
 2. **Connected to** *your workspace*가 표시되면 설정이 완료된 것입니다. **Explore Lusor**를 선택합니다.
 
 이제 케이블을 분리할 수 있습니다. iPhone은 Mac과 같은 네트워크에 있는 동안 Wi-Fi로 계속 작동합니다.
@@ -162,7 +186,7 @@ Lusor가 **Install iOS support for Xcode**를 표시하면 **Install iOS support
 
 ## 알려진 제한
 
-- **무료 Apple ID 서명은 iOS 17~26에서 7일간 유효합니다.** Lusor는 만료 약 48시간 전에 알려줍니다. 만료되면 Lusor를 열어 다시 서명할 때까지 드라이버가 실행되지 않습니다. 유료 Apple Developer 계정을 사용하면 매주 갱신을 피할 수 있습니다. iOS 27은 Xcode 서명을 사용하지 않습니다.
+- **무료 Apple ID 서명은 iOS 17부터 26.3에서 7일간 유효합니다.** Lusor는 만료 약 48시간 전에 알려줍니다. 만료되면 Lusor를 열어 다시 서명할 때까지 드라이버가 실행되지 않습니다. 유료 Apple Developer 계정을 사용하면 매주 갱신을 피할 수 있습니다. iOS 27+는 Xcode 서명을 사용하지 않으며, iOS 26.4+는 Xcode 없이 Chrome 또는 Edge WebUSB로 페어링합니다.
 - **Mac은 계속 켜져 있어야 합니다.** Mac이 잠자기 상태이거나 오프라인이거나 Lusor가 닫혀 있으면 에이전트가 iPhone에 접근할 수 없습니다.
 - 자동화가 실행되려면 **iPhone의 잠금이 해제된 상태여야 합니다.**
 - **인터넷 및 위치 설정은 적용되지 않습니다.** iPhone은 자체 연결을 사용합니다. 해당 설정은 [Lusor Phones](/ko/help/lusor-phones)용입니다.

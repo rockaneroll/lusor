@@ -1,5 +1,6 @@
 import AppKit
 import CoreGraphics
+import CryptoKit
 import Network
 import Security
 import WebKit
@@ -151,6 +152,42 @@ func isLoopbackControlURL(_ url: URL) -> Bool {
   return host == "127.0.0.1" || host == "localhost" || host == "::1"
 }
 
+func sha256Hex(_ text: String) -> String {
+  SHA256.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined()
+}
+
+func isLocalDeviceTarget(_ target: String) -> Bool {
+  target.hasPrefix("device:adb:") || target.hasPrefix("device:wda:") || target.hasPrefix("device:wda-udid-sha256:")
+}
+
+func isValidDeviceTarget(_ raw: String) -> Bool {
+  let bad = raw.unicodeScalars.contains { $0.value < 0x21 || $0.value == 0x7f || $0 == "?" || $0 == "#" }
+  guard !bad else { return false }
+  if raw.hasPrefix("device:adb:") { return raw.count > "device:adb:".count }
+  if raw.hasPrefix("device:cloud:") { return raw.count > "device:cloud:".count }
+  if raw.hasPrefix("device:wda-udid-sha256:") {
+    let digest = raw.dropFirst("device:wda-udid-sha256:".count)
+    return digest.count == 64 && digest.unicodeScalars.allSatisfy {
+      ($0.value >= 0x30 && $0.value <= 0x39) || ($0.value >= 0x61 && $0.value <= 0x66)
+    }
+  }
+  if raw.hasPrefix("device:wda:") {
+    let urlStr = String(raw.dropFirst("device:wda:".count))
+    guard let parsed = URL(string: urlStr),
+          let scheme = parsed.scheme?.lowercased(),
+          scheme == "http" || scheme == "https",
+          parsed.host != nil,
+          parsed.user == nil,
+          parsed.password == nil,
+          parsed.query == nil,
+          parsed.fragment == nil else {
+      return false
+    }
+    return true
+  }
+  return false
+}
+
 enum Rex {
   static let queue = DispatchQueue(label: "rexphone.rex", attributes: .concurrent)
 
@@ -230,6 +267,7 @@ final class PhonePane: NSObject, WKNavigationDelegate, WKUIDelegate {
   var displayTitle: String
   var controlURL: URL?
   var controlToken: String?
+  var target: String
   let window: OverlayWindow
   let web: WKWebView
   let bar = NSView()
@@ -259,13 +297,14 @@ final class PhonePane: NSObject, WKNavigationDelegate, WKUIDelegate {
     forIdentifier: UUID(uuid: (0x72, 0x65, 0x78, 0x70, 0x68, 0x6f, 0x6e, 0x65, 0x80, 0x01, 0x6c, 0x75, 0x73, 0x6f, 0x72, 0x01))
   )
 
-  init(id: String, session: String, title: String?, reuseKey: String?, controlURL: URL?, controlToken: String?) {
+  init(id: String, session: String, title: String?, reuseKey: String?, controlURL: URL?, controlToken: String?, target: String) {
     self.id = id
     self.session = session
     self.displayTitle = (title?.isEmpty == false ? title! : "Phone")
     self.reuseKey = (reuseKey?.isEmpty == false ? reuseKey : nil)
     self.controlURL = controlURL
     self.controlToken = controlToken
+    self.target = target
 
     let conf = WKWebViewConfiguration()
     conf.websiteDataStore = PhonePane.store
@@ -411,6 +450,7 @@ final class PhonePane: NSObject, WKNavigationDelegate, WKUIDelegate {
       "loading": web.isLoading,
       "reuseKey": orNull(reuseKey),
       "hasControl": controlURL != nil,
+      "target": target,
       "error": orNull(lastError),
     ]
   }
@@ -1068,22 +1108,64 @@ final class App: NSObject, NSApplicationDelegate {
       let title = input["title"] as? String
       let reuseKey = (input["reuseKey"] as? String).flatMap { $0.isEmpty ? nil : $0 }
       let shouldFocus = input["focus"] as? Bool ?? false
+      let localOnly = input["localOnly"] as? Bool ?? false
       let control: (URL?, String?, Bool)
       switch parseControl(input) {
       case .success(let c): control = c
       case .failure(let err): return fail(err.localizedDescription)
       }
 
+      let rawTarget = (input["target"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+      let target: String
+      if let ctrlURL = control.0 {
+        if let rawTarget {
+          guard isValidDeviceTarget(rawTarget) else { return fail("invalid device target") }
+          target = rawTarget
+        } else {
+          target = "control-sha256:\(sha256Hex(ctrlURL.absoluteString))"
+        }
+        if localOnly && !isLocalDeviceTarget(target) {
+          return fail("local-only request cannot bind to a non-local target")
+        }
+      } else {
+        if localOnly { return fail("local-only request cannot open a URL pane") }
+        let urlTarget = "url-sha256:\(sha256Hex(urlRaw))"
+        if let rawTarget, rawTarget != urlTarget { return fail("url target does not match url") }
+        target = urlTarget
+      }
+
       if let reuseKey, let existing = panes.values.first(where: { $0.reuseKey == reuseKey }) {
         let reqBlockId = input["blockId"] as? String
-        if control.0 == nil || existing.id == reqBlockId {
+        if existing.id == reqBlockId {
+          if existing.controlURL != nil && existing.target != target {
+            return reply(409, [
+              "conflict": true,
+              "existingBlockId": existing.id,
+              "reuseKey": reuseKey,
+              "error": "pane \"\(existing.id)\" is already bound to a different target",
+            ])
+          }
           let shouldClearControl = control.2 || (control.0 == nil && url != existing.requestedURL)
+          existing.target = target
           existing.update(title: title, url: url, controlURL: control.0, controlToken: control.1, clearControl: shouldClearControl)
+          if shouldFocus { focus(existing) }
+          var out = existing.info()
+          out["reused"] = true
+          return ok(out)
         }
-        if shouldFocus { focus(existing) }
-        var out = existing.info()
-        out["reused"] = true
-        return ok(out)
+        let localOk = !localOnly || isLocalDeviceTarget(existing.target)
+        if existing.target == target && localOk {
+          if shouldFocus { focus(existing) }
+          var out = existing.info()
+          out["reused"] = true
+          return ok(out)
+        }
+        return reply(409, [
+          "conflict": true,
+          "existingBlockId": existing.id,
+          "reuseKey": reuseKey,
+          "error": "reuse key \"\(reuseKey)\" is already bound to a different target",
+        ])
       }
 
       guard let blockId = input["blockId"] as? String, !blockId.isEmpty,
@@ -1091,8 +1173,16 @@ final class App: NSObject, NSApplicationDelegate {
         return fail("blockId and sessionId are required")
       }
       if let existing = panes[blockId] {
+        if existing.controlURL != nil && existing.target != target {
+          return reply(409, [
+            "conflict": true,
+            "existingBlockId": existing.id,
+            "error": "pane \"\(existing.id)\" is already bound to a different target",
+          ])
+        }
         existing.reuseKey = reuseKey ?? existing.reuseKey
         let shouldClearControl = control.2 || (control.0 == nil && url != existing.requestedURL)
+        existing.target = target
         existing.update(title: title, url: url, controlURL: control.0, controlToken: control.1, clearControl: shouldClearControl)
         if shouldFocus { focus(existing) }
         var out = existing.info()
@@ -1106,7 +1196,8 @@ final class App: NSObject, NSApplicationDelegate {
         title: title,
         reuseKey: reuseKey,
         controlURL: control.0,
-        controlToken: control.1
+        controlToken: control.1,
+        target: target
       )
       panes[blockId] = pane
       tracker.refresh(sessionId)
@@ -1119,18 +1210,33 @@ final class App: NSObject, NSApplicationDelegate {
 
     case ("POST", "/panes/update"):
       guard let pane = resolve(input["blockId"]) else { return fail("pane not found") }
+      if input["urlOnly"] as? Bool == true && pane.controlURL != nil {
+        return reply(409, ["conflict": true, "blockId": pane.id, "error": "pane is not a URL pane"])
+      }
       var newURL: URL? = nil
+      var newURLRaw: String? = nil
       if let urlRaw = input["url"] as? String, !urlRaw.isEmpty {
         guard let parsed = URL(string: urlRaw), isAllowedPaneURL(parsed) else {
           return fail("url must be a valid http:// or https:// URL")
         }
         newURL = parsed
+        newURLRaw = urlRaw
       }
       let control: (URL?, String?, Bool)
       switch parseControl(input) {
       case .success(let c): control = c
       case .failure(let err): return fail(err.localizedDescription)
       }
+      let nextTarget: String? = (newURLRaw != nil && control.0 == nil && (control.2 || pane.controlURL == nil))
+        ? "url-sha256:\(sha256Hex(newURLRaw!))"
+        : nil
+      if let expectedTarget = input["expectedTarget"] as? String, !expectedTarget.isEmpty {
+        let alreadyAtTarget = nextTarget != nil && pane.target == nextTarget
+        if pane.target != expectedTarget && !alreadyAtTarget {
+          return reply(409, ["conflict": true, "blockId": pane.id, "error": "pane was retargeted concurrently"])
+        }
+      }
+      if let nextTarget { pane.target = nextTarget }
       pane.update(title: input["title"] as? String, url: newURL, controlURL: control.0, controlToken: control.1, clearControl: control.2)
       pane.lastActive = Date()
       return ok(pane.info())

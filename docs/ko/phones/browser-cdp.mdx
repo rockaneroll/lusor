@@ -4,7 +4,7 @@ sidebarTitle: "CDP를 통한 Chrome"
 description: "Chrome DevTools Protocol을 통해 실제 Android 휴대폰의 Chrome에 Playwright 또는 Puppeteer를 연결합니다. 휴대폰 자체의 Chrome 프로필, 쿠키, 열린 탭을 사용합니다."
 ---
 
-워크스페이스의 각 Android 휴대폰에는 Chrome DevTools Protocol(CDP) 엔드포인트가 있습니다. Playwright, Puppeteer 및 기타 모든 CDP 클라이언트가 이 엔드포인트에 연결하여 휴대폰에서 실행 중인 Chrome을 제어할 수 있습니다. Playwright 스타일 로케이터로 네이티브 앱을 다루려면 [실제 휴대폰의 Playwright](/ko/playwright)를 참고하세요.
+워크스페이스의 각 Android 휴대폰에는 Chrome DevTools Protocol(CDP) 엔드포인트가 있습니다. Playwright, Puppeteer 및 기타 모든 CDP 클라이언트가 이 엔드포인트에 연결하여 휴대폰에서 실행 중인 Chrome을 제어할 수 있습니다. 플랫 `phone.*` 동사로 네이티브 iPhone 및 Android 앱을 스크립팅하려면 [코드 턴](/ko/interact/code)을 참고하세요.
 
 ```
 wss://device.lusor.ai/v1/devices/{deviceId}/browser/cdp
@@ -128,12 +128,12 @@ WebSocket에서 계속 읽으세요. 클라이언트로 보내는 메시지가 �
 
 <CardGroup cols={2}>
   <Card title="코드 턴" icon="code" href="/ko/interact/code">
-    Playwright 스타일 로케이터로 휴대폰의 모든 앱을 다룹니다.
+    플랫 phone.* 스크립트로 휴대폰의 모든 네이티브 앱을 다룹니다.
   </Card>
   <Card title="휴대폰 개요" icon="mobile" href="/ko/phones/overview">
     워크스페이스의 휴대폰을 나열하고 휴대폰의 id를 찾습니다.
   </Card>
-  <Card title="실제 휴대폰의 Playwright" icon="code" href="/ko/playwright">
-    CDP를 통한 Playwright와 네이티브 앱의 Playwright 스타일 코드 턴을 비교합니다.
+  <Card title="Android Chrome에서 Playwright 사용" icon="code" href="/ko/playwright">
+    CDP를 통해 Android의 Chrome에 Playwright와 Puppeteer를 연결하는 빠른 시작 가이드입니다.
   </Card>
 </CardGroup>

@@ -45,7 +45,7 @@ export const interactAction = createAction({
     }),
     code: Property.LongText({
       displayName: 'Code',
-      description: 'JavaScript page.* script for this turn.',
+      description: 'JavaScript phone.* script for this turn.',
       required: false,
     }),
     direct: Property.Json({

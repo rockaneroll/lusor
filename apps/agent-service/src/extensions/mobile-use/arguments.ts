@@ -397,14 +397,14 @@ function backfillSummary(obj: Record<string, unknown>): void {
 }
 
 const REF_TARGET_TOOLS = new Set([
-  "device_tap",
-  "device_longTap",
-  "device_fill",
-  "device_press",
-  "device_wait",
-  "device_textContent",
-  "device_isVisible",
-  "device_count",
+  "phone_tap",
+  "phone_longTap",
+  "phone_type",
+  "phone_press",
+  "phone_wait",
+  "phone_text",
+  "phone_visible",
+  "phone_count",
 ]);
 
 function isValidSnapshotSeq(value: unknown): value is number {

@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { withDeviceScriptPrelude } from "../src/extensions/device-tools.js";
+import { INTERACT_TOOLS, runInteractCode, wrapInteractCode, type InteractTool } from "../src/interact-code.js";
+import { startLocalCodeRunner } from "../src/interact-runner/local.js";
 import { allToolResultText, firstToolResultText } from "../src/extensions/mobile-use/elements.js";
 import { capEventStringFields } from "../src/extensions/mobile-use/events.js";
 import { boundCodemodeResult, registerToolEvents } from "../src/extensions/mobile-use/tool-events.js";
@@ -12,27 +14,53 @@ const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor as
   ...args: string[]
 ) => (...values: unknown[]) => Promise<unknown>;
 
+const SyncFunction = Function as unknown as new (
+  ...args: string[]
+) => (...values: unknown[]) => Promise<unknown>;
+
+const REMOVED_PLAYWRIGHT_MEMBERS = [
+  "getByText",
+  "getByLabel",
+  "getByTestId",
+  "getByDescription",
+  "getByRef",
+  "click",
+  "fill",
+  "goto",
+  "goBack",
+  "pressHome",
+  "waitForTimeout",
+  "keyboard",
+  "openApp",
+  "scrollIntoViewIfNeeded",
+] as const;
+
 function createMockTools(overrides: Partial<Record<string, MockToolHandler>> = {}) {
   const calls: ToolCallRecord[] = [];
   const defaults: Record<string, MockToolHandler> = {
-    device_tap: () => ({ ok: true }),
-    device_longTap: () => ({ ok: true }),
-    device_fill: () => ({ ok: true }),
-    device_wait: () => ({ ok: true }),
-    device_openApp: () => ({ ok: true }),
-    device_scroll: () => ({ ok: true }),
-    device_swipe: () => ({ ok: true }),
-    device_back: () => ({ ok: true }),
-    device_pressHome: () => ({ ok: true }),
-    device_press: () => ({ ok: true }),
-    device_textContent: () => ({ text: "sample" }),
-    device_isVisible: () => ({ visible: true }),
-    device_count: () => ({ count: 1 }),
-    device_goto: () => ({ ok: true }),
-    device_snapshot: () => ({ seq: 1, app: "com.example", title: "Home", elements: [] }),
-    device_screenshot: () => ({ width: 1080, height: 2400 }),
-    device_scrape: () => ({ url: "app://example", screensRead: 1, reachedEnd: true }),
-    device_crawl: () => ({ count: 0, end_proven: true, next: null, pages: [] }),
+    phone_tap: () => ({ ok: true }),
+    phone_longTap: () => ({ ok: true }),
+    phone_type: () => ({ ok: true }),
+    phone_wait: () => ({ ok: true }),
+    phone_open: () => ({ ok: true }),
+    phone_scroll: () => ({ ok: true }),
+    phone_swipe: () => ({ ok: true }),
+    phone_back: () => ({ ok: true }),
+    phone_home: () => ({ ok: true }),
+    phone_press: () => ({ ok: true }),
+    phone_text: () => ({ text: "sample" }),
+    phone_visible: () => ({ visible: true }),
+    phone_count: () => ({ count: 1 }),
+    phone_goto: () => ({ ok: true }),
+    phone_snapshot: () => ({ seq: 1, app: "com.example", title: "Home", elements: [] }),
+    phone_screenshot: () => ({ width: 1080, height: 2400 }),
+    phone_scrape: () => ({ url: "app://example", screensRead: 1, reachedEnd: true }),
+    phone_crawl: () => ({ count: 0, end_proven: true, next: null, pages: [] }),
+    phone_clipboard_get: () => ({ text: "clip-val" }),
+    phone_clipboard_set: () => ({ ok: true }),
+    phone_notifications_list: () => ({ notifications: [] }),
+    phone_files_push: () => ({ bytes: 4 }),
+    phone_files_pull: () => ({ contentBase64: "ZGF0YQ==", bytes: 4 }),
   };
   const tools: Record<string, (args: Record<string, unknown>) => Promise<unknown>> = {};
   for (const name of new Set([...Object.keys(defaults), ...Object.keys(overrides)])) {
@@ -56,15 +84,26 @@ async function runPreludeScript(
   return { value, calls };
 }
 
-describe("AGENT_PAGE_PRELUDE via withDeviceScriptPrelude", () => {
-  test("setTimeout delays via device_wait, chunks > 5000ms, clamps > 30000ms, and supports microtask zero/NaN delays", async () => {
+async function runWrappedInteractScript(
+  code: string,
+  overrides: Partial<Record<string, MockToolHandler>> = {},
+) {
+  const { tools, calls } = createMockTools(overrides);
+  const wrapped = wrapInteractCode(code, "__OUT__:");
+  const fn = new SyncFunction("tools", "console", wrapped);
+  const value = await fn(tools, console);
+  return { value, calls };
+}
+
+describe("AGENT_PHONE_PRELUDE via withDeviceScriptPrelude", () => {
+  test("setTimeout delays via phone_wait, chunks > 5000ms, clamps > 30000ms, and supports microtask zero/NaN delays", async () => {
     const single = await runPreludeScript(`
       let argGot = null;
       await new Promise((r) => setTimeout((v) => { argGot = v; r(); }, 2500, "done"));
       return argGot;
     `);
     expect(single.value).toBe("done");
-    expect(single.calls).toEqual([{ tool: "device_wait", args: { ms: 2500 } }]);
+    expect(single.calls).toEqual([{ tool: "phone_wait", args: { ms: 2500 } }]);
 
     const chunked = await runPreludeScript(`
       await new Promise((r) => setTimeout(r, 12_300));
@@ -72,9 +111,9 @@ describe("AGENT_PAGE_PRELUDE via withDeviceScriptPrelude", () => {
     `);
     expect(chunked.value).toBe("ok");
     expect(chunked.calls).toEqual([
-      { tool: "device_wait", args: { ms: 5000 } },
-      { tool: "device_wait", args: { ms: 5000 } },
-      { tool: "device_wait", args: { ms: 2300 } },
+      { tool: "phone_wait", args: { ms: 5000 } },
+      { tool: "phone_wait", args: { ms: 5000 } },
+      { tool: "phone_wait", args: { ms: 2300 } },
     ]);
 
     const clamped = await runPreludeScript(`
@@ -83,12 +122,12 @@ describe("AGENT_PAGE_PRELUDE via withDeviceScriptPrelude", () => {
     `);
     expect(clamped.value).toBe("clamped");
     expect(clamped.calls).toEqual([
-      { tool: "device_wait", args: { ms: 5000 } },
-      { tool: "device_wait", args: { ms: 5000 } },
-      { tool: "device_wait", args: { ms: 5000 } },
-      { tool: "device_wait", args: { ms: 5000 } },
-      { tool: "device_wait", args: { ms: 5000 } },
-      { tool: "device_wait", args: { ms: 5000 } },
+      { tool: "phone_wait", args: { ms: 5000 } },
+      { tool: "phone_wait", args: { ms: 5000 } },
+      { tool: "phone_wait", args: { ms: 5000 } },
+      { tool: "phone_wait", args: { ms: 5000 } },
+      { tool: "phone_wait", args: { ms: 5000 } },
+      { tool: "phone_wait", args: { ms: 5000 } },
     ]);
 
     const immediate = await runPreludeScript(`
@@ -102,7 +141,7 @@ describe("AGENT_PAGE_PRELUDE via withDeviceScriptPrelude", () => {
     expect(immediate.calls).toEqual([]);
   });
 
-  test("clearTimeout cancels before first wait and mid-chunk, and device_wait rejection does not invoke callback", async () => {
+  test("clearTimeout cancels before first wait and mid-chunk, and phone_wait rejection does not invoke callback", async () => {
     const cancelledImmediate = await runPreludeScript(`
       let fired = false;
       const h = setTimeout(() => { fired = true; }, 2500);
@@ -125,7 +164,7 @@ describe("AGENT_PAGE_PRELUDE via withDeviceScriptPrelude", () => {
         return fired;
       `,
       {
-        device_wait: async () => {
+        phone_wait: async () => {
           await new Promise<void>((resolve) => {
             releaseFirstChunk = resolve;
             queueMicrotask(() => releaseFirstChunk?.());
@@ -135,7 +174,7 @@ describe("AGENT_PAGE_PRELUDE via withDeviceScriptPrelude", () => {
       },
     );
     expect(cancelledMidChunk.value).toBe(false);
-    expect(cancelledMidChunk.calls).toEqual([{ tool: "device_wait", args: { ms: 5000 } }]);
+    expect(cancelledMidChunk.calls).toEqual([{ tool: "phone_wait", args: { ms: 5000 } }]);
 
     const aborted = await runPreludeScript(
       `
@@ -147,172 +186,405 @@ describe("AGENT_PAGE_PRELUDE via withDeviceScriptPrelude", () => {
         return fired;
       `,
       {
-        device_wait: async () => {
+        phone_wait: async () => {
           throw new Error("aborted");
         },
       },
     );
     expect(aborted.value).toBe(false);
-    expect(aborted.calls).toEqual([{ tool: "device_wait", args: { ms: 1000 } }]);
+    expect(aborted.calls).toEqual([{ tool: "phone_wait", args: { ms: 1000 } }]);
   });
 
-  test("page.openApp forwards plain objects, http(s) URLs, and package strings cleanly", async () => {
+  test("page is hard-removed (throws ReferenceError) and Playwright members throw missing errors", async () => {
+    try {
+      await runPreludeScript(`return page;`);
+      throw new Error("expected ReferenceError");
+    } catch (error) {
+      expect(error).toBeInstanceOf(ReferenceError);
+      expect((error as Error).message).toContain("page");
+    }
+
+    for (const member of REMOVED_PLAYWRIGHT_MEMBERS) {
+      await expect(
+        runPreludeScript(`return phone.${member};`),
+      ).rejects.toThrow(`phone.${member} is not part of phone`);
+    }
+  });
+
+  test("phone.open handles app strings, objects, URLs, app:// addresses, and screen-path arrays", async () => {
     const res = await runPreludeScript(`
-      await page.openApp({ app: "com.android.settings" });
-      await page.openApp({ app: "com.example.app", activity: ".MainActivity" });
-      await page.openApp({ url: "https://example.com/path" });
-      await page.openApp("https://example.org/docs");
-      await page.openApp("com.android.chrome");
+      await phone.open({ app: "com.android.settings" });
+      await phone.open({ app: "com.example.app", activity: ".MainActivity" });
+      await phone.open({ url: "https://example.com/path" });
+      await phone.open("https://example.org/docs");
+      await phone.open("com.android.chrome");
+      await phone.open("app://settings");
+      await phone.open("app://settings/General/About");
+      await phone.open(["Display", "Brightness"]);
+      await phone.open(["General", "About"], { app: "Settings" });
     `);
     expect(res.calls).toEqual([
-      { tool: "device_openApp", args: { app: "com.android.settings" } },
-      { tool: "device_openApp", args: { app: "com.example.app", activity: ".MainActivity" } },
-      { tool: "device_openApp", args: { url: "https://example.com/path" } },
-      { tool: "device_openApp", args: { url: "https://example.org/docs" } },
-      { tool: "device_openApp", args: { app: "com.android.chrome" } },
+      { tool: "phone_open", args: { app: "com.android.settings" } },
+      { tool: "phone_open", args: { app: "com.example.app", activity: ".MainActivity" } },
+      { tool: "phone_open", args: { url: "https://example.com/path" } },
+      { tool: "phone_open", args: { url: "https://example.org/docs" } },
+      { tool: "phone_open", args: { app: "com.android.chrome" } },
+      { tool: "phone_open", args: { app: "settings" } },
+      { tool: "phone_open", args: { app: "settings" } },
+      { tool: "phone_goto", args: { route: ["General", "About"] } },
+      { tool: "phone_goto", args: { route: ["Display", "Brightness"] } },
+      { tool: "phone_open", args: { app: "Settings" } },
+      { tool: "phone_goto", args: { route: ["General", "About"] } },
     ]);
   });
 
-  test("page.swipe supports direction strings, direction objects, {from,to}, and {startX,startY,endX,endY}", async () => {
+  test("phone.swipe supports (from, to), {from,to}, {startX,startY,endX,endY}, direction strings, and {direction}", async () => {
     const res = await runPreludeScript(`
-      await page.swipe("down");
-      await page.swipe({ direction: "up" });
-      await page.swipe({ from: { x: 100, y: 800 }, to: { x: 100, y: 200 } });
-      await page.swipe({ startX: 50, startY: 400, endX: 550, endY: 400 });
+      await phone.swipe({ x: 10, y: 20 }, { x: 30, y: 40 });
+      await phone.swipe({ from: { x: 100, y: 800 }, to: { x: 100, y: 200 } });
+      await phone.swipe({ startX: 50, startY: 400, endX: 550, endY: 400 });
+      await phone.swipe("down");
+      await phone.swipe({ direction: "up" });
     `);
     expect(res.calls).toEqual([
-      { tool: "device_scroll", args: { direction: "down" } },
-      { tool: "device_scroll", args: { direction: "up" } },
-      { tool: "device_swipe", args: { startX: 100, startY: 800, endX: 100, endY: 200 } },
-      { tool: "device_swipe", args: { startX: 50, startY: 400, endX: 550, endY: 400 } },
+      { tool: "phone_swipe", args: { startX: 10, startY: 20, endX: 30, endY: 40 } },
+      { tool: "phone_swipe", args: { startX: 100, startY: 800, endX: 100, endY: 200 } },
+      { tool: "phone_swipe", args: { startX: 50, startY: 400, endX: 550, endY: 400 } },
+      { tool: "phone_scroll", args: { direction: "down" } },
+      { tool: "phone_scroll", args: { direction: "up" } },
     ]);
   });
 
-  test("Playwright aliases on page delegate cleanly to device_* tools", async () => {
-    const res = await runPreludeScript(`
-      await page.back();
-      await page.home();
-      await page.click({ ref: "e2" }, { timeout: 1500 });
-      await page.click("e3");
-      await page.wait(500);
-      await page.wait({ selector: { text: "Loaded" }, timeout: 2000 });
-      await page.press("Enter");
-      await page.press("Search", { ref: "e1" }, { timeout: 1000 });
-    `);
-    expect(res.calls).toEqual([
-      { tool: "device_back", args: {} },
-      { tool: "device_pressHome", args: {} },
-      { tool: "device_tap", args: { selector: { ref: "e2" }, timeout: 1500 } },
-      { tool: "device_tap", args: { selector: { ref: "e3" } } },
-      { tool: "device_wait", args: { ms: 500 } },
-      { tool: "device_wait", args: { selector: { text: "Loaded" }, timeout: 2000 } },
-      { tool: "device_press", args: { key: "Enter" } },
-      { tool: "device_press", args: { key: "Search", selector: { ref: "e1" }, timeout: 1000 } },
-    ]);
-  });
-
-  test("locator.last() resolves count - 1 for actions/queries, handles empty count, and refuses describe and refLocator", async () => {
-    const matched = await runPreludeScript(
+  test("flat phone.* verbs normalize targets ({id}->{res}, {res}, string refs, coords) and handle press/wait/queries/extras", async () => {
+    const res = await runPreludeScript(
       `
-        await page.getByText("Row").last().tap({ timeout: 2000 });
-        const txt = await page.getByLabel("Item").last().textContent();
-        const vis = await page.getByTestId("com.example:id/item").last().isVisible();
-        const cnt = await page.getByText("Row").last().count();
-        await page.getByText("Row").last().waitFor({ state: "visible", timeout: 1500 });
-        return { txt, vis, cnt };
+        const snap = await phone.snapshot();
+        const shot = await phone.screenshot();
+        await phone.tap("e0");
+        await phone.tap({ ref: "e1", seq: 2 }, { timeout: 1500, irreversible: true });
+        await phone.tap({ id: "com.example:id/btn", index: 1 });
+        await phone.tap({ res: "com.example:id/legacy", index: 0 });
+        await phone.tap({ x: 120, y: 340 });
+        await phone.longTap({ text: "Item" }, { duration: 900, timeout: 2000 });
+        await phone.type({ desc: "Search" }, "oat milk", { timeout: 1000 });
+        await phone.press("Enter");
+        await phone.press("Enter", { irreversible: true });
+        await phone.press("Enter", { timeout: 1200 });
+        await phone.press("Search", "e2", { timeout: 1500 });
+        await phone.press("Search", { id: "com.example:id/q" }, { timeout: 1500, irreversible: true });
+        await phone.back();
+        await phone.home();
+        await phone.scroll("down");
+        await phone.wait(500);
+        await phone.wait({ text: "Loaded" }, { scroll: true, timeout: 2000 });
+        await phone.wait({ id: "com.example:id/spinner" }, { state: "gone", timeout: 3000 });
+        await phone.wait("e1", { state: "gone" });
+        const txt = await phone.text({ id: "com.example:id/title" });
+        const vis = await phone.visible({ desc: "Banner" });
+        const cnt = await phone.count({ text: "Row" });
+        const scraped = await phone.scrape("app://settings/about", { maxScreens: 2 });
+        const crawled = await phone.crawl({ levels: 1 });
+        return { snap, shot, txt, vis, cnt, scraped, crawled };
       `,
       {
-        device_count: () => ({ count: 3 }),
-        device_textContent: () => ({ text: "Last item" }),
-        device_isVisible: () => ({ visible: true }),
+        phone_visible: (args) => {
+          const sel = args.selector as Record<string, unknown>;
+          return { visible: sel.ref === "e1" ? false : true };
+        },
+        phone_text: () => ({ text: "Hello" }),
+        phone_count: () => ({ count: 4 }),
       },
     );
-    expect(matched.value).toEqual({ txt: "Last item", vis: true, cnt: 1 });
-    expect(matched.calls).toEqual([
-      { tool: "device_count", args: { selector: { text: "Row" } } },
-      { tool: "device_tap", args: { selector: { text: "Row", index: 2 }, timeout: 2000 } },
-      { tool: "device_count", args: { selector: { desc: "Item" } } },
-      { tool: "device_textContent", args: { selector: { desc: "Item", index: 2 } } },
-      { tool: "device_count", args: { selector: { res: "com.example:id/item" } } },
-      { tool: "device_isVisible", args: { selector: { res: "com.example:id/item", index: 2 } } },
-      { tool: "device_count", args: { selector: { text: "Row" } } },
-      { tool: "device_count", args: { selector: { text: "Row" } } },
-      { tool: "device_wait", args: { selector: { text: "Row", index: 2 }, state: "visible", timeout: 1500 } },
-    ]);
-
-    const empty = await runPreludeScript(
-      `
-        const vis = await page.getByText("Missing").last().isVisible();
-        const cnt = await page.getByText("Missing").last().count();
-        await page.getByText("Missing").last().waitFor({ state: "hidden" });
-        await page.getByText("Missing").last().waitFor({ state: "detached" });
-        const errors = [];
-        for (const step of [
-          () => page.getByText("Missing").last().tap(),
-          () => page.getByText("Missing").last().textContent(),
-          () => page.getByText("Missing").last().waitFor({ state: "visible" }),
-        ]) {
-          try {
-            await step();
-          } catch (e) {
-            errors.push(e.message);
-          }
-        }
-        return { vis, cnt, errors };
-      `,
-      {
-        device_count: () => ({ count: 0 }),
-      },
-    );
-    expect(empty.value).toEqual({
-      vis: false,
-      cnt: 0,
-      errors: [
-        'NotFoundError: page.getByText("Missing").last() matched 0 elements',
-        'NotFoundError: page.getByText("Missing").last() matched 0 elements',
-        'NotFoundError: page.getByText("Missing").last() matched 0 elements',
-      ],
+    expect(res.value).toEqual({
+      snap: { seq: 1, app: "com.example", title: "Home", elements: [] },
+      shot: { width: 1080, height: 2400 },
+      txt: "Hello",
+      vis: true,
+      cnt: 4,
+      scraped: { url: "app://example", screensRead: 1, reachedEnd: true },
+      crawled: { count: 0, end_proven: true, next: null, pages: [] },
     });
-    expect(empty.calls.slice(0, 4).every((c) => c.tool === "device_count")).toBe(true);
-    expect(empty.calls.slice(4).map((c) => c.tool)).toEqual([
-      "device_count", "device_wait", "device_count",
-      "device_count", "device_wait", "device_count",
-      "device_count", "device_wait", "device_count",
+    expect(res.calls).toEqual([
+      { tool: "phone_snapshot", args: {} },
+      { tool: "phone_screenshot", args: {} },
+      { tool: "phone_tap", args: { selector: { ref: "e0" } } },
+      { tool: "phone_tap", args: { selector: { ref: "e1", seq: 2 }, timeout: 1500, irreversible: true } },
+      { tool: "phone_tap", args: { selector: { res: "com.example:id/btn", index: 1 } } },
+      { tool: "phone_tap", args: { selector: { res: "com.example:id/legacy", index: 0 } } },
+      { tool: "phone_tap", args: { selector: { x: 120, y: 340 } } },
+      { tool: "phone_longTap", args: { selector: { text: "Item" }, duration: 900, timeout: 2000 } },
+      { tool: "phone_type", args: { selector: { desc: "Search" }, text: "oat milk", timeout: 1000 } },
+      { tool: "phone_press", args: { key: "Enter" } },
+      { tool: "phone_press", args: { key: "Enter", irreversible: true } },
+      { tool: "phone_press", args: { key: "Enter", timeout: 1200 } },
+      { tool: "phone_press", args: { key: "Search", selector: { ref: "e2" }, timeout: 1500 } },
+      { tool: "phone_press", args: { key: "Search", selector: { res: "com.example:id/q" }, timeout: 1500, irreversible: true } },
+      { tool: "phone_back", args: {} },
+      { tool: "phone_home", args: {} },
+      { tool: "phone_scroll", args: { direction: "down" } },
+      { tool: "phone_wait", args: { ms: 500 } },
+      { tool: "phone_wait", args: { selector: { text: "Loaded" }, state: "visible", scroll: true, timeout: 2000 } },
+      { tool: "phone_wait", args: { selector: { res: "com.example:id/spinner" }, state: "gone", timeout: 3000 } },
+      { tool: "phone_visible", args: { selector: { ref: "e1" } } },
+      { tool: "phone_text", args: { selector: { res: "com.example:id/title" } } },
+      { tool: "phone_visible", args: { selector: { desc: "Banner" } } },
+      { tool: "phone_count", args: { selector: { text: "Row" } } },
+      { tool: "phone_scrape", args: { url: "app://settings/about", maxScreens: 2 } },
+      { tool: "phone_crawl", args: { levels: 1 } },
     ]);
-
-    await expect(
-      runPreludeScript(`page.getByDescription("share icon").last();`),
-    ).rejects.toThrow(/does not support index/);
-
-    await expect(
-      runPreludeScript(`page.getByRef("e0").last();`),
-    ).rejects.toThrow(/is not part of page/);
   });
 
-  test("existing ref and describe index guards remain enforced", async () => {
+  test("target validation rejects {id, res} together, ref+index, describe+index, and ref wait mismatch", async () => {
     await expect(
-      runPreludeScript(`await page.tap({ ref: "e0", index: 0 });`),
+      runPreludeScript(`await phone.tap({ id: "a", res: "b" });`),
+    ).rejects.toThrow(/cannot specify both id and res/);
+
+    await expect(
+      runPreludeScript(`await phone.tap({ ref: "e0", index: 0 });`),
     ).rejects.toThrow(/snapshot ref targets do not support index/);
 
     await expect(
-      runPreludeScript(`await page.click({ describe: "search icon", index: 0 });`),
+      runPreludeScript(`await phone.tap({ describe: "search icon", index: 0 });`),
     ).rejects.toThrow(/describe selectors do not support index/);
 
     await expect(
-      runPreludeScript(`page.getByRef({ ref: "e0", index: 1 });`),
+      runPreludeScript(`await phone.press("Enter", { ref: "e0", index: 0 });`),
     ).rejects.toThrow(/snapshot ref targets do not support index/);
 
     await expect(
-      runPreludeScript(`page.getByDescription("search icon").first();`),
-    ).rejects.toThrow(/does not support index/);
+      runPreludeScript(`await phone.wait("e1", { state: "gone" });`, {
+        phone_visible: () => ({ visible: true }),
+      }),
+    ).rejects.toThrow(/TimeoutError: wait: e1 is visible \(wanted gone\)/);
 
     await expect(
-      runPreludeScript(`page.getByDescription("search icon").nth(0);`),
-    ).rejects.toThrow(/does not support index/);
+      runPreludeScript(`await phone.wait("e1");`, {
+        phone_visible: () => ({ visible: false }),
+      }),
+    ).rejects.toThrow(/TimeoutError: wait: e1 is not visible \(wanted visible\)/);
+
+    const { tools } = createMockTools();
+    delete tools.phone_screenshot;
+    const fn = new AsyncFunction("tools", withDeviceScriptPrelude(`await phone.screenshot();`, 30_000));
+    await expect(fn(tools)).rejects.toThrow(/phone\.screenshot is not part of phone/);
+  });
+});
+
+describe("PHONE_PRELUDE via wrapInteractCode and runInteractCode", () => {
+  test("INTERACT_TOOLS uses phone_* and includes phone_home and phone_screenshot with no page_* tools", () => {
+    expect(INTERACT_TOOLS).toContain("phone_home");
+    expect(INTERACT_TOOLS).toContain("phone_screenshot");
+    expect(INTERACT_TOOLS).toContain("phone_open");
+    expect(INTERACT_TOOLS).toContain("phone_clipboard_get");
+    expect(INTERACT_TOOLS).toContain("phone_clipboard_set");
+    expect(INTERACT_TOOLS).toContain("phone_notifications_list");
+    expect(INTERACT_TOOLS).toContain("phone_files_push");
+    expect(INTERACT_TOOLS).toContain("phone_files_pull");
+    for (const tool of INTERACT_TOOLS) {
+      expect(tool.startsWith("phone_")).toBe(true);
+      expect(tool.startsWith("page_")).toBe(false);
+      expect(tool.startsWith("device_")).toBe(false);
+    }
+  });
+
+  test("wrapInteractCode hard-removes page (ReferenceError) and Playwright members", async () => {
+    try {
+      await runWrappedInteractScript(`return page;`);
+      throw new Error("expected ReferenceError");
+    } catch (error) {
+      expect(error).toBeInstanceOf(ReferenceError);
+      expect((error as Error).message).toContain("page");
+    }
+
+    for (const member of REMOVED_PLAYWRIGHT_MEMBERS) {
+      await expect(
+        runWrappedInteractScript(`return phone.${member};`),
+      ).rejects.toThrow(`phone.${member} is not supported in interact code`);
+    }
+  });
+
+  test("wrapInteractCode supports all flat phone.* verbs, target normalization, and interact-only extras", async () => {
+    const res = await runWrappedInteractScript(
+      `
+        const snap = await phone.snapshot({ full: true });
+        const shot = await phone.screenshot();
+        await phone.tap("e0");
+        await phone.tap({ id: "com.example:id/ok", index: 1 }, { timeout: 1000 });
+        await phone.tap({ res: "com.example:id/alias" });
+        await phone.tap({ x: 50, y: 60 });
+        await phone.longTap("e2", { duration: 750 });
+        await phone.type({ id: "com.example:id/input" }, "hello", { timeout: 1200 });
+        await phone.press("Enter", { irreversible: true });
+        await phone.press("Search", "e2", { timeout: 1500 });
+        await phone.back();
+        await phone.home();
+        await phone.scroll("down");
+        await phone.swipe({ x: 10, y: 20 }, { x: 30, y: 40 });
+        await phone.swipe({ from: { x: 1, y: 2 }, to: { x: 3, y: 4 } });
+        await phone.swipe({ startX: 5, startY: 6, endX: 7, endY: 8 });
+        await phone.swipe("up");
+        await phone.open("app://settings/general", { freshLaunch: true });
+        await phone.open({ action: "android.settings.WIFI_SETTINGS" });
+        await phone.wait(500);
+        await phone.wait({ text: "Loaded" }, { scroll: true, timeout: 2000 });
+        await phone.wait("e1", { state: "gone" });
+        const txt = await phone.text({ id: "com.example:id/label" });
+        const vis = await phone.visible({ text: "Loaded" });
+        const cnt = await phone.count({ desc: "Row" });
+        const clip = await phone.clipboard.get();
+        await phone.clipboard.set("copied");
+        const notifs = await phone.notifications.list({ app: "com.example", replyableOnly: true });
+        const pushed = await phone.files.push("/sdcard/Download/a.txt", "ZGF0YQ==");
+        const pulled = await phone.files.pull("/sdcard/Download/a.txt");
+        return { snap, shot, txt, vis, cnt, clip, notifs, pushed, pulled };
+      `,
+      {
+        phone_visible: (args) => {
+          const sel = args.selector as Record<string, unknown>;
+          return { visible: sel.ref === "e1" ? false : true };
+        },
+        phone_text: () => ({ text: "World" }),
+        phone_count: () => ({ count: 2 }),
+      },
+    );
+
+    expect(res.value).toEqual({
+      snap: { seq: 1, app: "com.example", title: "Home", elements: [] },
+      shot: { width: 1080, height: 2400 },
+      txt: "World",
+      vis: true,
+      cnt: 2,
+      clip: "clip-val",
+      notifs: { notifications: [] },
+      pushed: { bytes: 4 },
+      pulled: { contentBase64: "ZGF0YQ==", bytes: 4 },
+    });
+    expect(res.calls).toEqual([
+      { tool: "phone_snapshot", args: { full: true } },
+      { tool: "phone_screenshot", args: {} },
+      { tool: "phone_tap", args: { selector: { ref: "e0" } } },
+      { tool: "phone_tap", args: { selector: { res: "com.example:id/ok", index: 1 }, timeout: 1000 } },
+      { tool: "phone_tap", args: { selector: { res: "com.example:id/alias" } } },
+      { tool: "phone_tap", args: { selector: { x: 50, y: 60 } } },
+      { tool: "phone_longTap", args: { selector: { ref: "e2" }, duration: 750 } },
+      { tool: "phone_type", args: { selector: { res: "com.example:id/input" }, text: "hello", timeout: 1200 } },
+      { tool: "phone_press", args: { key: "Enter" } },
+      { tool: "phone_press", args: { key: "Search", selector: { ref: "e2" }, timeout: 1500 } },
+      { tool: "phone_back", args: {} },
+      { tool: "phone_home", args: {} },
+      { tool: "phone_swipe", args: { direction: "down" } },
+      { tool: "phone_swipe", args: { startX: 10, startY: 20, endX: 30, endY: 40 } },
+      { tool: "phone_swipe", args: { startX: 1, startY: 2, endX: 3, endY: 4 } },
+      { tool: "phone_swipe", args: { startX: 5, startY: 6, endX: 7, endY: 8 } },
+      { tool: "phone_swipe", args: { direction: "up" } },
+      { tool: "phone_open", args: { url: "app://settings/general", freshLaunch: true } },
+      { tool: "phone_open", args: { action: "android.settings.WIFI_SETTINGS" } },
+      { tool: "phone_wait", args: { ms: 500 } },
+      { tool: "phone_wait", args: { selector: { text: "Loaded" }, state: "visible", scroll: true, timeout: 2000 } },
+      { tool: "phone_visible", args: { selector: { ref: "e1" } } },
+      { tool: "phone_text", args: { selector: { res: "com.example:id/label" } } },
+      { tool: "phone_visible", args: { selector: { text: "Loaded" } } },
+      { tool: "phone_count", args: { selector: { desc: "Row" } } },
+      { tool: "phone_clipboard_get", args: {} },
+      { tool: "phone_clipboard_set", args: { text: "copied" } },
+      { tool: "phone_notifications_list", args: { app: "com.example", replyableOnly: true } },
+      { tool: "phone_files_push", args: { path: "/sdcard/Download/a.txt", contentBase64: "ZGF0YQ==" } },
+      { tool: "phone_files_pull", args: { path: "/sdcard/Download/a.txt" } },
+    ]);
 
     await expect(
-      runPreludeScript(`await page.press("Enter", { ref: "e0", index: 0 });`),
-    ).rejects.toThrow(/snapshot ref targets do not support index/);
+      runWrappedInteractScript(`await phone.tap({ id: "a", res: "b" });`),
+    ).rejects.toThrow(/cannot specify both id and res/);
+
+    await expect(
+      runWrappedInteractScript(`await phone.scroll("down", { behavior: "smooth" });`),
+    ).rejects.toThrow(/phone\.scroll's behavior option/);
+  });
+
+  test("runInteractCode executes phone.* end-to-end through local runner and rejects page with ReferenceError", async () => {
+    const runner = await startLocalCodeRunner();
+    try {
+      const seen: Array<{ name: InteractTool; args: Record<string, unknown> }> = [];
+      const call = async (name: InteractTool, args: Record<string, unknown>) => {
+        seen.push({ name, args });
+        if (name === "phone_screenshot") return { width: 1080, height: 2400 };
+        if (name === "phone_clipboard_get") return { text: "from-clip" };
+        if (name === "phone_notifications_list") return { notifications: [{ key: "n1" }] };
+        if (name === "phone_files_pull") return { contentBase64: "QQ==", bytes: 1 };
+        return { ok: true };
+      };
+
+      const refErr = await runInteractCode(`return page.snapshot();`, call, { open: runner.open });
+      expect(refErr.ok).toBe(false);
+      if (!refErr.ok) {
+        expect(refErr.kind).toBe("script");
+        expect(refErr.message).toContain("page is not defined");
+      }
+
+      const caughtRefErr = await runInteractCode(
+        `try { return page; } catch (e) { return { name: e.name, isRef: e instanceof ReferenceError, message: e.message }; }`,
+        call,
+        { open: runner.open },
+      );
+      expect(caughtRefErr.ok).toBe(true);
+      if (caughtRefErr.ok) {
+        expect(caughtRefErr.value).toEqual({
+          name: "ReferenceError",
+          isRef: true,
+          message: "page is not defined",
+        });
+      }
+
+      const badFreshLaunch = await runInteractCode(
+        `await phone.open("myapp://open", { freshLaunch: true });`,
+        call,
+        { open: runner.open },
+      );
+      expect(badFreshLaunch.ok).toBe(false);
+      if (!badFreshLaunch.ok) {
+        expect(badFreshLaunch.message).toContain("phone.open:");
+        expect(badFreshLaunch.message).not.toContain("page.goto:");
+      }
+
+      const okRun = await runInteractCode(
+        `
+          await phone.open("settings");
+          await phone.open("com.android.settings");
+          await phone.open({ app: "com.android.settings", freshLaunch: true });
+          await phone.open("app://settings/general", { freshLaunch: true });
+          await phone.home();
+          const shot = await phone.screenshot();
+          const clip = await phone.clipboard.get();
+          const notifs = await phone.notifications.list();
+          const file = await phone.files.pull("/sdcard/Download/a.txt");
+          return { shot, clip, notifs, file };
+        `,
+        call,
+        { open: runner.open },
+      );
+      expect(okRun.ok).toBe(true);
+      if (okRun.ok) {
+        expect(okRun.value).toEqual({
+          shot: { width: 1080, height: 2400 },
+          clip: "from-clip",
+          notifs: { notifications: [{ key: "n1" }] },
+          file: { contentBase64: "QQ==", bytes: 1 },
+        });
+      }
+      expect(seen).toEqual([
+        { name: "phone_open", args: { app: "settings", path: [] } },
+        { name: "phone_open", args: { app: "com.android.settings", path: [] } },
+        { name: "phone_open", args: { app: "com.android.settings", path: [], freshLaunch: true } },
+        { name: "phone_open", args: { app: "settings", path: ["general"], freshLaunch: true } },
+        { name: "phone_home", args: {} },
+        { name: "phone_screenshot", args: {} },
+        { name: "phone_clipboard_get", args: {} },
+        { name: "phone_notifications_list", args: {} },
+        { name: "phone_files_pull", args: { path: "/sdcard/Download/a.txt" } },
+      ]);
+    } finally {
+      await runner.close();
+    }
   });
 });
 
@@ -469,7 +741,7 @@ describe("allToolResultText and codemode tool-events persistence", () => {
     await runHandlers("tool_execution_start", {
       toolCallId: "cm-fail-1",
       toolName: "codemode",
-      args: { code: "await page.openApp({ app: 'x' })" },
+      args: { code: "await phone.open({ app: 'x' })" },
     });
     await runHandlers("tool_execution_end", {
       toolCallId: "cm-fail-1",
@@ -524,79 +796,6 @@ describe("allToolResultText and codemode tool-events persistence", () => {
     expect(completedLong).toBeDefined();
     expect(String(completedLong?.data.result).length).toBeLessThanOrEqual(12_000);
     expect(completedLong?.data.result).toContain("Script error:\nRangeError: boom");
-  });
-
-  test("lastLocator auto-waits on initial 0 matches for actions and visible waitFor, while keeping queries and hidden waitFor fast", async () => {
-    let waits = 0;
-    const delayed = await runPreludeScript(
-      `
-        await page.getByText("Row").last().tap({ timeout: 4000 });
-        await page.getByText("Row").last().fill("hello", { timeout: 3000 });
-        await page.getByText("Row").last().press("Enter", { timeout: 2500 });
-        await page.getByText("Row").last().longTap({ duration: 800, timeout: 2000 });
-        const label = await page.getByText("Row").last().textContent({ timeout: 1500 });
-        await page.getByText("Row").last().scrollIntoViewIfNeeded({ timeout: 3500 });
-        await page.getByText("Row").last().waitFor({ state: "visible", timeout: 4500 });
-        return label;
-      `,
-      {
-        device_count: () => ({ count: waits > 0 ? 2 : 0 }),
-        device_wait: (args) => {
-          if (args.state === "visible") waits++;
-          return { ok: true };
-        },
-        device_textContent: () => ({ text: "Row 2" }),
-      },
-    );
-    expect(delayed.value).toBe("Row 2");
-    expect(delayed.calls[0]).toEqual({ tool: "device_count", args: { selector: { text: "Row" } } });
-    expect(delayed.calls[1]).toEqual({
-      tool: "device_wait",
-      args: { selector: { text: "Row" }, state: "visible", timeout: 4000 },
-    });
-    expect(delayed.calls[2]).toEqual({ tool: "device_count", args: { selector: { text: "Row" } } });
-    expect(delayed.calls[3]).toEqual({
-      tool: "device_tap",
-      args: { selector: { text: "Row", index: 1 }, timeout: 4000 },
-    });
-
-    let visibleWaits = 0;
-    const delayedWaitFor = await runPreludeScript(
-      `await page.getByText("Delayed").last().waitFor({ state: "visible", timeout: 4500 });`,
-      {
-        device_count: () => ({ count: visibleWaits > 0 ? 3 : 0 }),
-        device_wait: () => {
-          visibleWaits++;
-          return { ok: true };
-        },
-      },
-    );
-    expect(delayedWaitFor.calls).toEqual([
-      { tool: "device_count", args: { selector: { text: "Delayed" } } },
-      { tool: "device_wait", args: { selector: { text: "Delayed" }, state: "visible", timeout: 4500 } },
-      { tool: "device_count", args: { selector: { text: "Delayed" } } },
-      { tool: "device_wait", args: { selector: { text: "Delayed", index: 2 }, state: "visible", timeout: 4500 } },
-    ]);
-
-    await expect(
-      runPreludeScript(
-        `await page.getByText("Missing").last().tap({ timeout: 1000 });`,
-        { device_count: () => ({ count: 0 }) },
-      ),
-    ).rejects.toThrow(/NotFoundError:/);
-
-    const fastZero = await runPreludeScript(
-      `
-        const vis = await page.getByText("Absent").last().isVisible();
-        const cnt = await page.getByText("Absent").last().count();
-        await page.getByText("Absent").last().waitFor({ state: "hidden" });
-        await page.getByText("Absent").last().waitFor({ state: "detached" });
-        return { vis, cnt };
-      `,
-      { device_count: () => ({ count: 0 }) },
-    );
-    expect(fastZero.value).toEqual({ vis: false, cnt: 0 });
-    expect(fastZero.calls.filter((c) => c.tool === "device_wait")).toEqual([]);
   });
 
   test("boundCodemodeResult enforces UTF-8 byte budget without splitting multi-byte sequences or dropping Script error", () => {

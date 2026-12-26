@@ -339,5 +339,5 @@ export function visibleTapPoint(
   return { point: best, covers: covers.map((c) => c.b) };
 }
 
-export const TREE_UNAVAILABLE_STEER = " The accessibility tree is unavailable right now — do not wait or keep retrying device_snapshot. " +
-  "Use device_screenshot to read the screen and device_tap/device_fill with {describe: ...} to act.";
+export const TREE_UNAVAILABLE_STEER = " The accessibility tree is unavailable right now — do not wait or keep retrying phone_snapshot. " +
+  "Use phone_screenshot to read the screen and phone_tap/phone_type with {describe: ...} to act.";

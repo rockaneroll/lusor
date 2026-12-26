@@ -503,7 +503,7 @@ class LusorInteractComponent(_LusorBaseComponent):
         StrInput(
             name="code",
             display_name="Code",
-            info="JavaScript page.* script for this turn.",
+            info="JavaScript phone.* script for this turn.",
             advanced=True,
             tool_mode=True,
         ),

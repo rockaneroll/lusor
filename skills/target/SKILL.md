@@ -10,7 +10,7 @@ bundle_id: com.target.s2m.TargetApp
 # Target
 
 ## Opening and moving around
-- Open it with `device_openApp({app: "com.target.ui"})` on Android or `device_openApp({app: "com.target.s2m.TargetApp"})` on iPhone.
+- Open it with `phone_open({app: "com.target.ui"})` on Android or `phone_open({app: "com.target.s2m.TargetApp"})` on iPhone.
 - The app may reopen on the last product page. Searching works without signing in.
 - The bottom bar holds Discover, Buy Again, Wallet, Cart and My Target. Pick tabs by label, not position.
 

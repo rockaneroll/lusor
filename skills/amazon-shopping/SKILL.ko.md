@@ -60,16 +60,16 @@ bundle_id: com.amazon.Amazon
 - 검색창 아래 필터 칩 중 작업 조건과 정확히 일치하는 항목(예: "Under $25" 또는 특정 브랜드)이 있으면 그 칩을 탭합니다. 슬라이더를 만질 필요가 없습니다.
 - 일치하는 칩이 없으면 결과 페이지에서 결과 개수 옆의 Filters를 탭합니다. Prime & Delivery, Price & Deals, Customer Reviews, Brands 등의 섹션이 있는 시트가 열리며 스크롤해 원하는 섹션으로 이동합니다.
 - Price & Deals에는 위나 옆에 최소·최대 가격이 표시되는 양쪽 핸들 가격 슬라이더와 All Discounts, Today's Deals 같은 할인 옵션이 있습니다.
-- 슬라이더는 `device_fill`에 "20 to 60" 같은 범위 값을 넣어 설정합니다. 핸들을 손으로 드래그하지 않습니다.
+- 슬라이더는 `phone_type`에 "20 to 60" 같은 범위 값을 넣어 설정합니다. 핸들을 손으로 드래그하지 않습니다.
 - 양쪽 가격을 다시 읽어 확인합니다. 슬라이더는 고정 단위로 스냅되므로 경계값이 요청한 정확한 숫자 대신 반올림된 값에 맞출 수 있습니다. 스냅된 경계는 근사 범위로 취급하며, 화면에 표시된 범위를 그대로 보고하고 정확히 일치했다고 주장하지 않습니다.
 - 시트 하단의 "Show N results" 버튼을 탭해 적용합니다. 결과를 읽기 전에 결과 페이지에 가격 필터가 적용됐는지 확인합니다.
 - 입력이 두 번 실패하면 X로 시트를 닫고 조건에 가장 가까운 가격 칩을 사용한 뒤 적용할 수 있었던 범위를 보고합니다.
 
 ## iPhone
-- `device_openApp({app: "com.amazon.Amazon"})`로 엽니다.
+- `phone_open({app: "com.amazon.Amazon"})`로 엽니다.
 - 검색창은 상단에, 하단 바에는 Home, You, Cart, Menu가 있습니다. 왼쪽 하단의 Home 탭을 누르면 홈으로 돌아가고 페이지가 맨 위로 새로고침됩니다. 검색, 결과, 필터, 상품 페이지는 위 단계를 따릅니다.
-- 위의 리소스 ID와 키 코드는 Android 전용입니다. iPhone에서는 화면 라벨(Search Amazon, Add to Cart, Buy Now, Filters)로 각 컨트롤을 찾고 `device_press({key: "Enter"})`로 검색을 제출합니다.
-- 별도의 뒤로가기 키가 없으므로 `device_back({})`으로 화면 왼쪽 상단의 뒤로 화살표를 탭합니다.
+- 위의 리소스 ID와 키 코드는 Android 전용입니다. iPhone에서는 화면 라벨(Search Amazon, Add to Cart, Buy Now, Filters)로 각 컨트롤을 찾고 `phone_press({key: "Enter"})`로 검색을 제출합니다.
+- 별도의 뒤로가기 키가 없으므로 `phone_back({})`으로 화면 왼쪽 상단의 뒤로 화살표를 탭합니다.
 
 ## 대기 시간 기준
 - 앱 콜드 스타트: 3~5초

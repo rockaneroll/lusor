@@ -10,7 +10,7 @@ bundle_id: com.target.s2m.TargetApp
 # Target
 
 ## 앱 실행 및 이동
-- Android에서는 `device_openApp({app: "com.target.ui"})`, iPhone에서는 `device_openApp({app: "com.target.s2m.TargetApp"})`로 앱을 엽니다.
+- Android에서는 `phone_open({app: "com.target.ui"})`, iPhone에서는 `phone_open({app: "com.target.s2m.TargetApp"})`로 앱을 엽니다.
 - 마지막에 보던 상품 페이지로 다시 열릴 수 있습니다. 로그인하지 않아도 검색할 수 있습니다.
 - 하단 바에는 Discover, Buy Again, Wallet, Cart, My Target이 있습니다. 위치가 아니라 라벨로 탭을 선택합니다.
 

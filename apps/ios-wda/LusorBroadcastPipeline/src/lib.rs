@@ -1,25 +1,63 @@
+#[cfg(target_vendor = "apple")]
 mod apple;
+#[cfg(target_vendor = "apple")]
 mod audio;
+#[cfg(target_vendor = "apple")]
 mod frame_probe;
+#[cfg_attr(not(target_vendor = "apple"), allow(dead_code))]
 mod framing;
+#[cfg(target_vendor = "apple")]
 mod secret_hold;
+#[cfg_attr(not(target_vendor = "apple"), allow(dead_code))]
 mod sps;
+#[cfg(target_vendor = "apple")]
 mod transport;
+#[cfg(target_vendor = "apple")]
 mod video;
 
+#[cfg(target_vendor = "apple")]
 use apple::{CMSampleBufferGetImageBuffer, CMSampleBufferGetPresentationTimeStamp};
+#[cfg(target_vendor = "apple")]
 use apple::{CMSampleBufferRef, CVPixelBufferRef};
+#[cfg(target_vendor = "apple")]
 use apple::{CVPixelBufferGetHeight, CVPixelBufferGetWidth};
+#[cfg(target_vendor = "apple")]
 use audio::AudioPipeline;
+#[cfg(target_vendor = "apple")]
 use secret_hold::SecretHold;
 use std::ffi::c_char;
 use std::ffi::c_void;
+#[cfg(target_vendor = "apple")]
 use std::ffi::CString;
 use std::ptr;
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
-use std::sync::{Arc, Mutex};
+#[cfg(target_vendor = "apple")]
+use std::sync::atomic::AtomicU32;
+use std::sync::atomic::{AtomicBool, Ordering};
+#[cfg(target_vendor = "apple")]
+use std::sync::Arc;
+use std::sync::Mutex;
+#[cfg(target_vendor = "apple")]
 use transport::Broadcaster;
+#[cfg(target_vendor = "apple")]
 use video::VideoEncoder;
+
+#[cfg(not(target_vendor = "apple"))]
+pub type CMSampleBufferRef = *mut c_void;
+#[cfg(not(target_vendor = "apple"))]
+pub type CVPixelBufferRef = *mut c_void;
+
+#[cfg(not(target_vendor = "apple"))]
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct CMTime {
+    pub value: i64,
+    pub timescale: i32,
+    pub flags: u32,
+    pub epoch: i64,
+}
+
+#[cfg(target_vendor = "apple")]
+pub use apple::CMTime;
 
 /// `width`/`height` of zero mean *native*: the encoder adopts the geometry of
 /// the first frame and is rebuilt when it changes (device rotation). The
@@ -49,6 +87,7 @@ pub struct LusorBroadcastConfig {
 /// The encoder is replaceable; the listener is not. Clients connect to the
 /// `Broadcaster`, which outlives every encoder rebuild, so a rotation or a
 /// bitrate change never drops a viewer.
+#[cfg(target_vendor = "apple")]
 struct VideoTrack {
     stream: Arc<Broadcaster>,
     encoder: Mutex<Option<VideoEncoder>>,
@@ -63,6 +102,7 @@ struct VideoTrack {
     hold: Option<Arc<SecretHold>>,
 }
 
+#[cfg(target_vendor = "apple")]
 impl VideoTrack {
     /// `capture_us`, `arrival_us`: the frame's capture time and the start of
     /// its sample callback, on the host clock.
@@ -166,12 +206,14 @@ impl VideoTrack {
     }
 }
 
+#[cfg(target_vendor = "apple")]
 struct Pipeline {
     video: VideoTrack,
     audio: Option<AudioPipeline>,
     paused: AtomicBool,
 }
 
+#[cfg(target_vendor = "apple")]
 impl Pipeline {
     fn new(config: &LusorBroadcastConfig) -> Result<Self, String> {
         if config.fps == 0 {
@@ -182,17 +224,21 @@ impl Pipeline {
         }
         let native = config.width == 0 && config.height == 0;
         if !native && (config.width == 0 || config.height == 0) {
-            return Err("video width and height must both be zero (native) or both positive".into());
+            return Err(
+                "video width and height must both be zero (native) or both positive".into(),
+            );
         }
         let video_stream = Arc::new(
-            Broadcaster::bind(config.video_port, "h264")
-                .map_err(|error| format!("cannot bind video port {}: {error}", config.video_port))?,
+            Broadcaster::bind(config.video_port, "h264").map_err(|error| {
+                format!("cannot bind video port {}: {error}", config.video_port)
+            })?,
         );
         let audio = if config.audio_port == 0 {
             None
         } else {
-            let audio_stream = Broadcaster::bind(config.audio_port, "aac")
-                .map_err(|error| format!("cannot bind audio port {}: {error}", config.audio_port))?;
+            let audio_stream = Broadcaster::bind(config.audio_port, "aac").map_err(|error| {
+                format!("cannot bind audio port {}: {error}", config.audio_port)
+            })?;
             Some(AudioPipeline::new(config.audio_bitrate, audio_stream)?)
         };
         // Neither mode has an encoded geometry before the first frame (fit
@@ -253,10 +299,12 @@ pub extern "C" fn lusor_broadcast_set_log_handler(handler: Option<LogHandler>) {
 
 /// False when nobody reads the diagnostics, so work done only to describe a
 /// frame can be skipped (the screenshot source sets no handler). Lock-free.
+#[cfg(target_vendor = "apple")]
 pub(crate) fn log_enabled() -> bool {
     LOG_ENABLED.load(Ordering::Acquire)
 }
 
+#[cfg(target_vendor = "apple")]
 pub(crate) fn log(message: &str) {
     if !log_enabled() {
         return;
@@ -272,6 +320,52 @@ pub(crate) fn log(message: &str) {
     }
 }
 
+#[cfg(not(target_vendor = "apple"))]
+fn validate_config(config: &LusorBroadcastConfig) -> Result<(), &'static str> {
+    if config.fps == 0 {
+        return Err("video fps must be positive");
+    }
+    if config.video_bitrate == 0 {
+        return Err("video bitrate must be positive");
+    }
+    let native = config.width == 0 && config.height == 0;
+    if !native && (config.width == 0 || config.height == 0) {
+        return Err("video width and height must both be zero (native) or both positive");
+    }
+    Ok(())
+}
+
+#[cfg(not(target_vendor = "apple"))]
+fn non_apple_listen_address() -> Result<std::net::IpAddr, String> {
+    use std::net::{IpAddr, Ipv4Addr};
+    let Some(value) = std::env::var_os("USE_IP") else {
+        return Ok(IpAddr::V4(Ipv4Addr::LOCALHOST));
+    };
+    let value = value
+        .to_str()
+        .ok_or_else(|| "USE_IP is not an IP address".to_owned())?
+        .trim();
+    if value.is_empty() {
+        return Ok(IpAddr::V4(Ipv4Addr::LOCALHOST));
+    }
+    let literal = value
+        .strip_prefix('[')
+        .and_then(|inner| inner.strip_suffix(']'))
+        .unwrap_or(value);
+    let address: IpAddr = literal
+        .parse()
+        .map_err(|_| "USE_IP is not an IP address".to_owned())?;
+    if address.is_unspecified() {
+        return Err(format!("USE_IP {address} is a wildcard address"));
+    }
+    if address.is_loopback() {
+        return Ok(address);
+    }
+    Err(format!(
+        "USE_IP {address} requires Apple interface inspection"
+    ))
+}
+
 #[no_mangle]
 pub unsafe extern "C" fn lusor_broadcast_pipeline_create(
     config: *const LusorBroadcastConfig,
@@ -279,15 +373,35 @@ pub unsafe extern "C" fn lusor_broadcast_pipeline_create(
     error_capacity: usize,
 ) -> *mut c_void {
     let Some(config) = config.as_ref() else {
-        write_error("no pipeline configuration was provided", error_out, error_capacity);
+        write_error(
+            "no pipeline configuration was provided",
+            error_out,
+            error_capacity,
+        );
         return ptr::null_mut();
     };
-    match Pipeline::new(config) {
-        Ok(pipeline) => Box::into_raw(Box::new(pipeline)).cast(),
-        Err(error) => {
-            write_error(&error, error_out, error_capacity);
-            ptr::null_mut()
+    #[cfg(target_vendor = "apple")]
+    {
+        match Pipeline::new(config) {
+            Ok(pipeline) => Box::into_raw(Box::new(pipeline)).cast(),
+            Err(error) => {
+                write_error(&error, error_out, error_capacity);
+                ptr::null_mut()
+            }
         }
+    }
+    #[cfg(not(target_vendor = "apple"))]
+    {
+        if let Err(error) = validate_config(config) {
+            write_error(error, error_out, error_capacity);
+            return ptr::null_mut();
+        }
+        write_error(
+            "Apple media frameworks are unavailable on this platform",
+            error_out,
+            error_capacity,
+        );
+        ptr::null_mut()
     }
 }
 
@@ -303,24 +417,38 @@ pub unsafe extern "C" fn lusor_broadcast_loopback_relay_start(
     error_out: *mut c_char,
     error_capacity: usize,
 ) -> i32 {
-    static STARTED: Mutex<Vec<u16>> = Mutex::new(Vec::new());
-    let mut started = STARTED.lock().unwrap_or_else(|error| error.into_inner());
-    if started.contains(&port) {
-        return 1;
-    }
-    match transport::start_loopback_relay(port) {
-        Ok(true) => {
-            started.push(port);
-            1
+    #[cfg(target_vendor = "apple")]
+    {
+        static STARTED: Mutex<Vec<u16>> = Mutex::new(Vec::new());
+        let mut started = STARTED.lock().unwrap_or_else(|error| error.into_inner());
+        if started.contains(&port) {
+            return 1;
         }
-        Ok(false) => 0,
-        Err(error) => {
-            write_error(
-                &format!("cannot relay port {port} to the broadcast extension: {error}"),
-                error_out,
-                error_capacity,
-            );
-            -1
+        match transport::start_loopback_relay(port) {
+            Ok(true) => {
+                started.push(port);
+                1
+            }
+            Ok(false) => 0,
+            Err(error) => {
+                write_error(
+                    &format!("cannot relay port {port} to the broadcast extension: {error}"),
+                    error_out,
+                    error_capacity,
+                );
+                -1
+            }
+        }
+    }
+    #[cfg(not(target_vendor = "apple"))]
+    {
+        let _ = port;
+        match non_apple_listen_address() {
+            Ok(_) => 0,
+            Err(error) => {
+                write_error(&error, error_out, error_capacity);
+                -1
+            }
         }
     }
 }
@@ -337,6 +465,7 @@ pub unsafe extern "C" fn lusor_broadcast_listen_address(
     error_out: *mut c_char,
     error_capacity: usize,
 ) -> bool {
+    #[cfg(target_vendor = "apple")]
     let address = match transport::listen_address() {
         Ok(address) => address.to_string(),
         Err(error) => {
@@ -344,27 +473,49 @@ pub unsafe extern "C" fn lusor_broadcast_listen_address(
             return false;
         }
     };
+    #[cfg(not(target_vendor = "apple"))]
+    let address = match non_apple_listen_address() {
+        Ok(address) => address.to_string(),
+        Err(error) => {
+            write_error(&error, error_out, error_capacity);
+            return false;
+        }
+    };
     if address_out.is_null() || address.len() >= address_capacity {
         write_error("the address buffer is too small", error_out, error_capacity);
         return false;
     }
-    ptr::copy_nonoverlapping(address.as_ptr().cast::<c_char>(), address_out, address.len());
+    ptr::copy_nonoverlapping(
+        address.as_ptr().cast::<c_char>(),
+        address_out,
+        address.len(),
+    );
     *address_out.add(address.len()) = 0;
     true
 }
 
 #[no_mangle]
 pub unsafe extern "C" fn lusor_broadcast_pipeline_destroy(pipeline: *mut c_void) {
+    #[cfg(target_vendor = "apple")]
     if !pipeline.is_null() {
         drop(Box::from_raw(pipeline.cast::<Pipeline>()));
+    }
+    #[cfg(not(target_vendor = "apple"))]
+    {
+        let _ = pipeline;
     }
 }
 
 #[no_mangle]
 pub unsafe extern "C" fn lusor_broadcast_pipeline_set_paused(pipeline: *mut c_void, paused: bool) {
+    #[cfg(target_vendor = "apple")]
     if let Some(pipeline) = pipeline.cast::<Pipeline>().as_ref() {
         pipeline.paused.store(paused, Ordering::Release);
         pipeline.video.set_paused(paused);
+    }
+    #[cfg(not(target_vendor = "apple"))]
+    {
+        let _ = (pipeline, paused);
     }
 }
 
@@ -373,10 +524,18 @@ pub unsafe extern "C" fn lusor_broadcast_pipeline_set_paused(pipeline: *mut c_vo
 /// hardware encoder could not be configured for the device's geometry.
 #[no_mangle]
 pub unsafe extern "C" fn lusor_broadcast_pipeline_has_video_encoder(pipeline: *mut c_void) -> bool {
-    pipeline
-        .cast::<Pipeline>()
-        .as_ref()
-        .is_some_and(|pipeline| pipeline.video.has_encoder())
+    #[cfg(target_vendor = "apple")]
+    {
+        pipeline
+            .cast::<Pipeline>()
+            .as_ref()
+            .is_some_and(|pipeline| pipeline.video.has_encoder())
+    }
+    #[cfg(not(target_vendor = "apple"))]
+    {
+        let _ = pipeline;
+        false
+    }
 }
 
 #[no_mangle]
@@ -387,8 +546,13 @@ pub unsafe extern "C" fn lusor_broadcast_pipeline_set_video_bitrate(
     if bitrate == 0 {
         return;
     }
+    #[cfg(target_vendor = "apple")]
     if let Some(pipeline) = pipeline.cast::<Pipeline>().as_ref() {
         pipeline.video.set_bitrate(bitrate);
+    }
+    #[cfg(not(target_vendor = "apple"))]
+    {
+        let _ = pipeline;
     }
 }
 
@@ -397,28 +561,35 @@ pub unsafe extern "C" fn lusor_broadcast_pipeline_push_video(
     pipeline: *mut c_void,
     sample_buffer: CMSampleBufferRef,
     pts_us: u64,
-    arrival: apple::CMTime,
+    arrival: CMTime,
 ) {
-    let Some(pipeline) = pipeline.cast::<Pipeline>().as_ref() else {
-        return;
-    };
-    if pipeline.paused.load(Ordering::Acquire) || sample_buffer.is_null() {
-        return;
+    #[cfg(target_vendor = "apple")]
+    {
+        let Some(pipeline) = pipeline.cast::<Pipeline>().as_ref() else {
+            return;
+        };
+        if pipeline.paused.load(Ordering::Acquire) || sample_buffer.is_null() {
+            return;
+        }
+        // The capture time is read from the sample itself (ReplayKit
+        // stamps it on the host time clock), not from when it arrived here.
+        // `arrival` is host time read on the first line of the sample callback.
+        let capture_us = apple::pts_us(CMSampleBufferGetPresentationTimeStamp(sample_buffer));
+        let arrival_us = apple::pts_us(arrival);
+        if let Some(hold) = pipeline.video.hold.as_ref() {
+            hold.observe_clock(capture_us, arrival_us);
+        }
+        pipeline.video.encode(
+            CMSampleBufferGetImageBuffer(sample_buffer),
+            pts_us,
+            capture_us,
+            arrival_us,
+        );
     }
-    // The capture time is read from the sample itself (ReplayKit
-    // stamps it on the host time clock), not from when it arrived here.
-    // `arrival` is host time read on the first line of the sample callback.
-    let capture_us = apple::pts_us(CMSampleBufferGetPresentationTimeStamp(sample_buffer));
-    let arrival_us = apple::pts_us(arrival);
-    if let Some(hold) = pipeline.video.hold.as_ref() {
-        hold.observe_clock(capture_us, arrival_us);
+    #[cfg(not(target_vendor = "apple"))]
+    {
+        let _ = (pipeline, sample_buffer, pts_us, arrival);
     }
-    pipeline.video.encode(
-        CMSampleBufferGetImageBuffer(sample_buffer),
-        pts_us,
-        capture_us,
-        arrival_us,
-    );
 }
 
 #[no_mangle]
@@ -427,15 +598,22 @@ pub unsafe extern "C" fn lusor_broadcast_pipeline_push_video_frame(
     pixel_buffer: CVPixelBufferRef,
     pts_us: u64,
 ) {
-    let Some(pipeline) = pipeline.cast::<Pipeline>().as_ref() else {
-        return;
-    };
-    if pipeline.paused.load(Ordering::Acquire) {
-        return;
+    #[cfg(target_vendor = "apple")]
+    {
+        let Some(pipeline) = pipeline.cast::<Pipeline>().as_ref() else {
+            return;
+        };
+        if pipeline.paused.load(Ordering::Acquire) {
+            return;
+        }
+        // Not a capture-callback frame: its time is the only capture time there
+        // is. Native mode (the screenshot source) never keeps a frame anyway.
+        pipeline.video.encode(pixel_buffer, pts_us, pts_us, pts_us);
     }
-    // Not a capture-callback frame: its time is the only capture time there
-    // is. Native mode (the screenshot source) never keeps a frame anyway.
-    pipeline.video.encode(pixel_buffer, pts_us, pts_us, pts_us);
+    #[cfg(not(target_vendor = "apple"))]
+    {
+        let _ = (pipeline, pixel_buffer, pts_us);
+    }
 }
 
 #[no_mangle]
@@ -444,13 +622,20 @@ pub unsafe extern "C" fn lusor_broadcast_pipeline_push_audio(
     sample_buffer: CMSampleBufferRef,
     pts_us: u64,
 ) {
-    let Some(pipeline) = pipeline.cast::<Pipeline>().as_ref() else {
-        return;
-    };
-    if pipeline.paused.load(Ordering::Acquire) {
-        return;
+    #[cfg(target_vendor = "apple")]
+    {
+        let Some(pipeline) = pipeline.cast::<Pipeline>().as_ref() else {
+            return;
+        };
+        if pipeline.paused.load(Ordering::Acquire) {
+            return;
+        }
+        if let Some(audio) = pipeline.audio.as_ref() {
+            audio.submit(sample_buffer, pts_us);
+        }
     }
-    if let Some(audio) = pipeline.audio.as_ref() {
-        audio.submit(sample_buffer, pts_us);
+    #[cfg(not(target_vendor = "apple"))]
+    {
+        let _ = (pipeline, sample_buffer, pts_us);
     }
 }

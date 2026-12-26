@@ -53,11 +53,12 @@ async function runCli(
 }
 
 describe("lusor cli interact --code-file", () => {
-  test("--help documents --code-file and direct state vs page.snapshot() field names", async () => {
+  test("--help documents --code-file and direct state vs phone.snapshot() field names", async () => {
     const { exitCode, stdout } = await runCli(["--help"]);
     expect(exitCode).toBe(0);
     expect(stdout).toContain("--code-file <path");
     expect(stdout).toContain("Windows .cmd");
+    expect(stdout).toContain("phone.snapshot()");
     expect(stdout).toContain("{ref, frame, text, desc, id, class, value}");
     expect(stdout).toContain("{seq, app, title, elements}");
     expect(stdout).toContain("{ref, type, text, desc, res, box}");
@@ -66,7 +67,7 @@ describe("lusor cli interact --code-file", () => {
   test("--cloud reads --code-file from disk and stdin and posts it as code", async () => {
     const dir = makeTempDir();
     const scriptPath = join(dir, "multiline.js");
-    const fileScript = 'const snap = await page.snapshot();\r\nreturn snap.elements.length;\r\n';
+    const fileScript = 'const snap = await phone.snapshot();\r\nreturn snap.elements.length;\r\n';
     writeFileSync(scriptPath, `\uFEFF${fileScript}`, "utf8");
 
     const received: Array<{ method: string; path: string; body: unknown }> = [];
@@ -114,7 +115,7 @@ describe("lusor cli interact --code-file", () => {
         body: { code: fileScript, url: "app://settings" },
       });
 
-      const stdinScript = "const s = await page.snapshot();\nreturn s.app;\n";
+      const stdinScript = "const s = await phone.snapshot();\nreturn s.app;\n";
       const stdinRes = await runCli(["interact", "--id", "sess-cloud-1", "--code-file", "-", "--cloud"], {
         env: apiEnv,
         stdin: `\uFEFF${stdinScript}`,
@@ -169,7 +170,7 @@ describe("lusor cli interact --code-file", () => {
 
     const okStdin = await runCli(
       ["interact", "--id", FAKE_LOCAL_ID, "--artifacts", artifacts, "--code-file", "-"],
-      { stdin: "const snap = await page.snapshot();\nreturn snap.seq;\n" },
+      { stdin: "const snap = await phone.snapshot();\nreturn snap.seq;\n" },
     );
     expect(okStdin.exitCode).toBe(2);
     expect(JSON.parse(okStdin.stdout)).toMatchObject({

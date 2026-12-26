@@ -10,7 +10,7 @@ bundle_id: com.jawebs.baedal
 # 배달의민족 (Baemin)
 
 ## 앱 실행 및 이동
-- Android에서는 `device_openApp({app: "com.sampleapp"})`, iPhone에서는 `device_openApp({app: "com.jawebs.baedal"})`로 앱을 엽니다.
+- Android에서는 `phone_open({app: "com.sampleapp"})`, iPhone에서는 `phone_open({app: "com.jawebs.baedal"})`로 앱을 엽니다.
 - 최초 실행 시 알림 권한, 필수 위치기반서비스 이용약관 동의, 회원가입 닫기, 국적 및 한국 휴대폰 번호 입력 화면이 순서대로 나타납니다. 번호가 없는 비회원은 "I don't have one"을 선택한 뒤 Confirm을 누릅니다.
 - 온보딩 과정에서 건너뛰기 버튼이 없는 차단형 "Search Address" 화면("Search by road or building name" 또는 "Find by current location")이 나타납니다. 주소를 입력하기 전에 멈추고 사용자에게 확인합니다.
 - 주소가 설정되면 상단 바에 배달 주소와 검색이 표시되고, 탭에는 배달, 배민1/알뜰배달, 포장, 장보기/쇼핑, 찜, 주문내역이 보입니다. 위치가 아니라 화면 라벨을 기준으로 선택합니다.

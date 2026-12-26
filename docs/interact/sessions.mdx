@@ -15,7 +15,7 @@ Pass the id a Scrape or Agent task returned, and the turn works on the screen th
 curl "https://api.lusor.ai/v1/interact/$TASK_ID" \
   -H "X-Api-Key: $LUSOR_API_KEY" \
   -H "Content-Type: application/json" \
-  -d '{ "code": "return await page.getByText(\"Model Name\").textContent();" }'
+  -d '{ "code": "return await phone.text({ text: \"Model Name\" });" }'
 ```
 
 ```ts TypeScript
@@ -25,7 +25,7 @@ const lusor = new LusorClient({ apiKey: process.env.LUSOR_API_KEY! });
 
 const about = await lusor.scrape("app://settings/general/about");
 const turn = await lusor.interact(about.metadata.scrapeId, {
-  code: 'return await page.getByText("Model Name").textContent();',
+  code: 'return await phone.text({ text: "Model Name" });',
 });
 console.log(turn.output);
 ```

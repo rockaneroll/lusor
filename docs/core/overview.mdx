@@ -4,7 +4,7 @@ icon: "signs-post"
 description: "Scrape structured Markdown, page-checked JSON, and screenshots from iOS and Android apps without an API using Lusor Core (scrape, map, crawl, interact, agent)."
 ---
 
-To scrape data from a mobile app with no public API, use Lusor Core's five calls (`scrape`, `map`, `crawl`, `interact`, and `agent`) with `app://` addresses to read real iOS and Android screens as Markdown, page-checked JSON (with any missing or unverified fields flagged in `metadata.unverified`), and screenshots. All five calls, including `map` and hosted page-checked `json` scrapes, are available on Lusor Cloud through the hosted REST API, SDKs, and MCP against a paired phone or a Cloud Android [Lusor Phone](/phones/personal-vs-cloud) ($40/month per phone). Using `npx lusor-ai --cloud` supports `map`, `crawl`, `interact`, `run`, and `scrape` (Markdown and screenshots only; use the hosted REST API, SDKs, or MCP for structured JSON scrapes). Local `npx lusor-ai` without a Lusor account executes `scrape` (Markdown, screenshots, or local video), `crawl`, `interact`, and `run` directly on your own phone.
+To read structured data from a mobile app with no public API, use the App Data calls (`scrape`, `map`, and `crawl`) alongside [Interact](/interact) and [Agent](/core/agent) with `app://` addresses to read real iOS and Android screens as Markdown, page-checked JSON (with any missing or unverified fields flagged in `metadata.unverified`), and screenshots. All five calls, including `map` and hosted page-checked `json` scrapes, are available on Lusor Cloud through the hosted REST API, SDKs, and MCP against a paired phone or a Cloud Android [Lusor Phone](/phones/personal-vs-cloud) ($40/month per phone). Using `npx lusor-ai --cloud` supports `map`, `crawl`, `interact`, `run`, and `scrape` (Markdown and screenshots only; use the hosted REST API, SDKs, or MCP for structured JSON scrapes). Local `npx lusor-ai` without a Lusor account executes `scrape` (Markdown, screenshots, or local video), `crawl`, `interact`, and `run` directly on your own phone.
 
 ```mermaid
 flowchart LR
@@ -62,7 +62,7 @@ flowchart LR
 
 ```ts Interact
 const name = await lusor.interact("app://settings/general/about", {
-  code: 'return await page.getByText("Name").textContent();',
+  code: 'return await phone.text({ text: "Name" });',
 });
 console.log(name.output);
 ```
@@ -170,7 +170,7 @@ Scrape is Interact with no steps. `POST /v1/interact` with an address and neithe
 - **One phone, one task.** A phone runs one task at a time. A new task sent to a busy phone waits for it. An Interact turn sent by an existing task's id answers `429 device_busy` instead.
 - **Read modes.** `read` sets how a call reads the screen. See [Read modes](/core/scrape/read-modes).
 - **Internet.** A call uses the phone's own connection. See [Proxies](/core/scrape/proxies).
-- **Phones and recordings.** Local `npx lusor-ai` runs on Android need no Mac and no Lusor account (`adb` over Wi-Fi, USB, or emulator) and save `recording.mp4` and `steps.json` locally only when you pass `--record`. Local iPhone CLI runs require a Mac with Xcode running WebDriverAgent (`--wda-url`, USB `iproxy`, or iOS Simulator). For hosted Lusor Cloud calls, pair an iOS 27 iPhone over Wi-Fi with the [Lusor iPhone app](/help/install-the-iphone-app) (TestFlight beta, no computer), an iOS 17 to 26 iPhone via the [Lusor Mac app](/help/connect-your-iphone), an Android 12+ phone via [Lusor Launcher](/help/connect-your-android), or add Cloud Android ($40/month); hosted agent sessions record by default.
+- **Phones and recordings.** Local `npx lusor-ai` runs on Android need no Mac and no Lusor account (`adb` over Wi-Fi, USB, or emulator) and save `recording.mp4` and `steps.json` locally only when you pass `--record`. Local iPhone CLI runs require a Mac with Xcode running WebDriverAgent (`--wda-url`, USB `iproxy`, or iOS Simulator). For hosted Lusor Cloud calls, pair an iOS 27+ iPhone over Wi-Fi with [Lusor AI](/help/install-the-iphone-app) (TestFlight beta, no computer), an iOS 26 (iOS 26.4+) iPhone over Wi-Fi with **Lusor AI** and a one-time Chrome or Edge USB pair (no Mac or Xcode; Wi-Fi only for now), an iOS 17 to 25 iPhone via [Lusor for Mac](/help/connect-your-iphone), an Android 12+ phone via [Lusor Launcher](/help/connect-your-android), or add Cloud Android ($40/month); hosted agent sessions record by default.
 
 ## Benchmark note
 
@@ -188,7 +188,7 @@ In `scrape`, every extracted string and number is checked against the page's own
 
 ### Do I need a Mac or a Cloud Phone to extract app data?
 
-Not for Android. Local Android CLI runs (`npx lusor-ai`) and paired personal Android phones (Android 12+ via Lusor Launcher) need no Mac and no Cloud Phone. For iPhone, iOS 27 pairs over Wi-Fi with the TestFlight beta app and a Lusor account with no computer, while iOS 17 to 26 pairing and local iPhone CLI runs require a Mac with Xcode. Cloud Android phones ($40/month per phone) need no hardware at all.
+Not for Android or iOS 26+. Local Android CLI runs (`npx lusor-ai`) and paired personal Android phones (Android 12+ via Lusor Launcher) need no Mac and no Cloud Phone. For iPhone, iOS 27+ pairs over Wi-Fi with **Lusor AI** (TestFlight beta) and a Lusor account with no computer, and iOS 26 (iOS 26.4+) pairs over Wi-Fi with **Lusor AI** and a one-time Chrome or Edge USB pair (no Mac or Xcode; Wi-Fi only for now). Only iOS 17 to 25 Cloud pairing and local iPhone CLI runs require a Mac with Xcode. Cloud Android phones ($40/month per phone) need no hardware at all.
 
 ### When should I use a web scraper instead of Lusor?
 

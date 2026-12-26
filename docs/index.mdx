@@ -1,6 +1,6 @@
 ---
 title: "Introduction"
-description: "Run AI agents on real iOS and Android phones, connect Playwright to Chrome on Android, and use Playwright-style locators on native apps."
+description: "Run AI agents and phone.* scripts on real iOS and Android phones, and connect Playwright to Chrome on Android over CDP."
 ---
 
 Lusor gives AI agents real phones. The phones in your workspace are your own phones, such as your iPhone or Android phone, and Lusor Phones, the cloud phones Lusor runs for you.
@@ -10,7 +10,7 @@ flowchart LR
   subgraph callers ["Your code or AI app"]
     sdk["TypeScript and Python SDKs"]
     rest["REST API\napi.lusor.ai"]
-    cli["CLI\nnpx lusor-ai"]
+    cli["CLI\nphone-cli / npx lusor-ai"]
     mcp["MCP (mcp.lusor.ai)\nChatGPT, Claude, Cursor, Codex, Pi"]
   end
 
@@ -33,12 +33,26 @@ flowchart LR
   cloud --> output
 ```
 
-Start with Lusor Core, the calls that work phone apps and return their data as documents: Markdown, JSON fields and screenshots.
+Start with the phones in your workspace, local terminal control with `phone-cli`, interactive turns, or an AI agent:
 
-<CardGroup cols={3}>
-  <Card title="Interact" icon="arrow-pointer" href="/interact">
-    Open a screen and run steps on it, as a script or in plain words.
+<CardGroup cols={2}>
+  <Card title="Cloud & personal phones" icon="mobile" href="/phones/overview">
+    Connect your own iPhone or Android phone, or add hosted Lusor Cloud Phones with dedicated IPs, GPS, SMS, and Chrome over CDP.
   </Card>
+  <Card title="phone-cli & Local" icon="terminal" href="/core/phone-cli">
+    Drive real iOS 27+ iPhones, Android phones, and optional --cloud phones from your terminal or stdio MCP with no LLM key.
+  </Card>
+  <Card title="Interact" icon="arrow-pointer" href="/interact">
+    Open a screen and run steps as phone.* code, plain-language prompts, or direct phone actions.
+  </Card>
+  <Card title="Agent & sessions" icon="robot" href="/core/agent">
+    Describe a task in plain words, or create persistent agents with turn history and recordings.
+  </Card>
+</CardGroup>
+
+Need structured data from mobile apps without a public API? App Data endpoints read screens as Markdown, page-checked JSON, and screenshots:
+
+<CardGroup cols={2}>
   <Card title="Scrape" icon="file-lines" href="/core/scrape">
     Read one screen you have an `app://` address for.
   </Card>
@@ -48,28 +62,28 @@ Start with Lusor Core, the calls that work phone apps and return their data as d
   <Card title="Crawl" icon="layer-group" href="/core/crawl">
     Read many pages of an app in one call.
   </Card>
-  <Card title="Agent" icon="robot" href="/core/agent">
-    Describe a task in plain words and get the answer.
-  </Card>
-  <Card title="Choose a Call" icon="signs-post" href="/core/overview">
-    Which call fits what you know about the screen.
+  <Card title="Choose a call" icon="signs-post" href="/core/overview">
+    Compare Interact, Agent, Scrape, Map, and Crawl for your task.
   </Card>
 </CardGroup>
 
-The API also gives you persistent agents and direct turns:
+## Control phones from your terminal with `phone-cli`
 
-<CardGroup cols={2}>
-  <Card title="Agents & sessions" icon="comments" href="/agents/create-an-agent">
-    Create an assistant with a name, a model and a history, and send it turns.
-  </Card>
-  <Card title="Control a phone directly" icon="mobile" href="/interact/direct">
-    Drive the phone yourself with exact actions: read the screen, tap, type, swipe and launch apps.
-  </Card>
-</CardGroup>
+Install `phone-cli` for flat, zero-LLM-key terminal control and a local stdio MCP server (`phone mcp`) on real iOS 27+ iPhones (no Xcode needed) and Android phones. Pass `--cloud` when you want to run the same commands against hosted Lusor Cloud Phones.
 
-## Playwright on real phones
+```bash
+npm install -g phone-cli
+phone devices
+phone snapshot
+```
 
-Run Playwright against Chrome on an Android phone over CDP, or use Playwright-style locators on native iPhone and Android apps. See [Playwright on real phones](/playwright).
+<Card title="phone-cli" icon="terminal" href="/core/phone-cli" arrow>
+  Flat terminal commands, generational snapshot refs, built-in agent skills, and stdio MCP for iOS 27+, Android, and optional --cloud phones.
+</Card>
+
+## Playwright on Android Chrome
+
+Under **Phones**, connect Playwright or Puppeteer to Chrome on a real Android phone over CDP. See [Playwright on Android Chrome](/playwright) and [Chrome over CDP](/phones/browser-cdp).
 
 ## Your first request
 
@@ -120,7 +134,7 @@ The response lists each phone with its `id` and whether it is `connected`. The [
 npm install @lusor/sdk
 ```
 
-Each Lusor Core call is one method. `agent`, `scrape`, `crawl` and `interact` start a task and wait for its result, and `map` answers at once. `lusor.device(id)` is a handle on one phone, and `lusor.session(id)` is a handle on one run.
+Each task endpoint is one method. `interact`, `agent`, `scrape`, and `crawl` start a task and wait for its result, and `map` answers at once. `lusor.device(id)` is a handle on one phone, and `lusor.session(id)` is a handle on one run.
 
 <CodeGroup>
 
@@ -154,7 +168,7 @@ for (const page of general.data) console.log(page.metadata.url, page.markdown);
 
 ```ts Interact
 const turn = await lusor.interact("app://settings", {
-  code: 'await page.getByText("General").tap();',
+  code: 'await phone.tap({ text: "General" });',
   formats: ["markdown"],
 });
 const next = await lusor.interact(turn.id, { prompt: "Open About and read the model name." });
@@ -188,11 +202,14 @@ https://api.lusor.ai
 
 All endpoints are versioned under `/v1`. Requests and responses are JSON unless an endpoint says otherwise. The screenshot endpoint, for example, returns PNG bytes.
 
-## Lusor Local, Kits, and safety
+## `phone-cli`, local CLI, Kits, and safety
 
 Run Lusor locally on your own Android phone or iPhone with no signup, install MIT Kits and App Skills, or inspect how Lusor runs on Pi and guards sensitive actions:
 
 <CardGroup cols={2}>
+  <Card title="phone-cli" icon="terminal" href="/core/phone-cli">
+    Flat zero-LLM-key CLI and stdio MCP for real iOS 27+ iPhones, Android phones, and optional --cloud phones via npm install -g phone-cli.
+  </Card>
   <Card title="Local CLI" icon="terminal" href="/core/local-cli">
     Drive local Android phones and iPhones with npx lusor-ai, or add --cloud for Lusor Cloud.
   </Card>
@@ -219,17 +236,23 @@ Run Lusor locally on your own Android phone or iPhone with no signup, install MI
   <Card title="Get started" icon="rocket" href="/quickstart">
     Create an API key, send your first task, and learn the core concepts.
   </Card>
-  <Card title="Lusor Core" icon="table-list" href="/core/overview">
-    Interact with, scrape, map and crawl phone apps, and run agent tasks.
+  <Card title="Phones" icon="mobile" href="/phones/overview">
+    Manage your own phones and Lusor Cloud Phones, live view, proxies, SMS, and Chrome over CDP.
+  </Card>
+  <Card title="phone-cli & Local" icon="terminal" href="/core/phone-cli">
+    Control real phones from your terminal, run local CLI commands, and install App Skills.
+  </Card>
+  <Card title="Interact" icon="arrow-pointer" href="/interact">
+    Run prompt, phone.* code, and direct phone action turns on any connected phone.
   </Card>
   <Card title="Agents & sessions" icon="robot" href="/agents/create-an-agent">
-    Create agents, send turns, follow sessions, and answer the agent's questions.
+    Run one-shot agent tasks, create persistent agents, follow sessions, and handle webhooks.
   </Card>
-  <Card title="Phones" icon="mobile" href="/phones/overview">
-    The phones in your workspace, and how to control one directly.
+  <Card title="App Data" icon="table-list" href="/core/overview">
+    Scrape, map, and crawl mobile apps into Markdown, page-checked JSON, and screenshots.
   </Card>
   <Card title="Billing and limits" icon="credit-card" href="/billing/credits-and-minutes">
-    Credits, Lusor Phone minutes and rate limits.
+    Credits, Lusor Phone minutes, and rate limits.
   </Card>
   <Card title="API reference" icon="code" href="/api-reference/introduction">
     Every endpoint, with an interactive playground.

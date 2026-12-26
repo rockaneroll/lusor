@@ -10,7 +10,7 @@ bundle_id: com.google.Gmail
 # Gmail
 
 ## Opening
-- Open it with `device_openApp({app: "com.google.android.gm"})` on Android or `device_openApp({app: "com.google.Gmail"})` on iPhone.
+- Open it with `phone_open({app: "com.google.android.gm"})` on Android or `phone_open({app: "com.google.Gmail"})` on iPhone.
 
 ## No account added
 On iPhone with no account signed in, Gmail opens on a welcome screen headed "Gmail" with a single "Sign In" button. There is no guest option.

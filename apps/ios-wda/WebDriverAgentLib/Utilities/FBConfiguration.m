@@ -19,7 +19,7 @@
 #include "TargetConditionals.h"
 #import "FBErrorBuilder.h"
 #import "FBXCodeCompatibility.h"
-#import "LusorBroadcastPipeline.h"
+#import "lusor_ios_runner.h"
 #import "XCAXClient_iOS+FBSnapshotReqParams.h"
 #import "XCTestPrivateSymbols.h"
 #import "XCTestConfiguration.h"

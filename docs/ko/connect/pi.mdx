@@ -45,7 +45,7 @@ Pi는 두 가지 방식으로 Lusor를 사용할 수 있습니다:
 | `lusor_crawl` | 한 화면에서 시작해 행과 탭이 여는 각 페이지를 페이지 제한과 깊이 내에서 읽습니다. [Crawl](/ko/core/crawl)을 참고하세요. |
 | `lusor_search` | 휴대폰의 동영상 앱을 검색하고 찾은 각 동영상을 읽습니다. |
 | `lusor_agent` | 평문으로 된 작업에 대해 Lusor 휴대폰 에이전트를 실행합니다. 또한 작업을 확인하고, 질문에 답하거나 작업을 중지합니다. |
-| `lusor_interact` | 프롬프트, `page` 스크립트(`page.snapshot()`, `page.getByRef()`, `page.tap()`, `page.longTap()`, `page.fill()`, 그리고 `page.getBy*` 로케이터), 또는 정확한 `direct` 동작(단조 `seq`와 세대별 `e0`, `e1`, ... 참조를 가진 `state`, 참조 또는 0 기반 선택자로 하는 `tap`과 `fill`, 스와이프, 타이핑, 스크린샷)으로 한 화면에서 턴 단위로 작업합니다. [Interact](/ko/interact)를 참고하세요. |
+| `lusor_interact` | 프롬프트, 플랫 `phone.*` 스크립트(`phone.snapshot()`, `phone.tap()`, `phone.longTap()`, `phone.type()`, `phone.press()`, `phone.open()`, `phone.wait()`, `phone.text()`, `phone.visible()`, `phone.count()`), 또는 정확한 `direct` 동작(단조 `seq`와 세대별 `e0`, `e1`, ... 참조를 가진 `state`, 참조 또는 0 기반 선택자로 하는 `tap`과 `fill`, 스와이프, 타이핑, 스크린샷)으로 한 화면에서 턴 단위로 작업합니다. [Interact](/ko/interact)를 참고하세요. |
 | `lusor_account` | 플랜과 남은 크레딧을 보여주고, 본인 휴대폰을 연결하는 단계를 안내하며, Lusor Phone에 카탈로그 앱을 나열하고 설치하고, Lusor Phone을 추가, 제거 또는 초기화합니다. |
 
 패키지에는 `lusor-phone` 스킬이 포함되어 있습니다. 이 스킬은 Pi에게 어떤 작업에 어떤 도구가 맞는지, `app://` 주소가 어떻게 동작하는지, 스냅샷 참조를 어떻게 사용하고 `output`의 최신 `screen`으로 `stale_ref`에서 어떻게 복구하는지, 실행 중인 작업을 두 번 시작하지 않고 어떻게 기다리는지 알려줍니다. `screen`이 없거나 인라인으로 넣기 너무 큰 경우, `lusor_interact` 도구 응답은 다시 시도하기 전에 새 `state` 호출을 실행하라고 Pi에 지시합니다. 또한 스킬은 구매, 삭제 또는 로그아웃을 하는 버튼을 탭하기 전에 Pi가 사용자에게 먼저 묻도록 합니다.
@@ -121,7 +121,7 @@ MCP를 통해 Lusor가 허용하는 내용은 [AI 앱 연결](/ko/connect)을 �
 
 ### Pi에서 `mode: "local"`에는 어떤 하드웨어가 필요한가요?
 
-로컬 Android 제어는 Mac도 Lusor 계정도 필요 없으며, Wi-Fi `adb connect`, Wireless Debugging, USB `adb`, 또는 Android Emulator로 연결합니다. 로컬 iPhone 제어에는 Xcode WebDriverAgent 러너를 실행하는 Mac이 필요합니다(`--wda-url`, USB `iproxy`, 또는 iOS Simulator). iOS 27에서 컴퓨터 없이 iPhone을 페어링하려면 Lusor 계정과 함께 [Lusor iPhone TestFlight 베타](/ko/help/install-the-iphone-app)를 사용하거나 Cloud Android Lusor Phone($40/month)을 추가하세요.
+로컬 Android 제어는 Mac도 Lusor 계정도 필요 없으며, Wi-Fi `adb connect`, Wireless Debugging, USB `adb`, 또는 Android Emulator로 연결합니다. 로컬 iPhone 제어에는 Xcode WebDriverAgent 러너를 실행하는 Mac이 필요합니다(`--wda-url`, USB `iproxy`, 또는 iOS Simulator). Lusor Cloud에서 Mac 없이 iPhone을 페어링하려면 iOS 27+에서는 컴퓨터 없이 Wi-Fi로 [Lusor AI](/ko/help/install-the-iphone-app)(TestFlight 베타)를 사용하고, iOS 26(iOS 26.4+)에서는 **Lusor AI**와 Chrome 또는 Edge의 일회성 USB 페어링으로 Wi-Fi 페어링하거나(현재 Wi-Fi 전용), Cloud Android Lusor Phone($40/month)을 추가하세요.
 
 ### Pi 휴대폰 세션은 자동으로 녹화되나요?
 

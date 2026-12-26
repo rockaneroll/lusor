@@ -43,10 +43,13 @@ const CLIP_HELPER_DEVICE_PATH = `${pinnedFileConfinement.runtimeRoot}lusor-clip-
 const CLIP_HELPER_INLINE_MAX_BYTES = 16_384;
 const CLIP_HELPER_MISSING = /ClassNotFoundException|No such file|Unable to open|Failed to open/i;
 const SECRET_PASTE_CLEAR_DELAY_MS = 150;
+const KEYCODE_V = 50;
 const KEYCODE_ENTER = 66;
 const KEYCODE_DEL = 67;
+const KEYCODE_CTRL_LEFT = 113;
 const KEYCODE_MOVE_END = 123;
 const KEYCODE_PASTE = 279;
+const ANDROID_KEYCOMBINATION_MIN_SDK = 33;
 const KEYS: Record<string, number> = {
   home: 3, back: 4, enter: 66, return: 66, delete: 67, backspace: 67, del: 67, tab: 61, space: 62, escape: 111,
   recent: 187, recents: 187, app_switch: 187, menu: 82, search: 84, power: 26, volume_up: 24, volume_down: 25,
@@ -290,6 +293,7 @@ export class AdbDriver implements DeviceDriver {
   private clipboardBackend: "cmd" | "helper" = "cmd";
   private clipHelperStaged = false;
   private clipHelperStaging: Promise<void> | undefined;
+  private sdkLevel: number | null | undefined;
 
   constructor(readonly serial: string, readonly artifactDir: string, private readonly adbPath = "adb") {}
 
@@ -318,6 +322,38 @@ export class AdbDriver implements DeviceDriver {
 
   private async keys(codes: number[], signal?: AbortSignal): Promise<Step> {
     return this.input(["keyevent", ...codes], signal);
+  }
+
+  private async androidSdkLevel(signal?: AbortSignal): Promise<number | null> {
+    if (this.sdkLevel !== undefined) return this.sdkLevel;
+    const r = await this.adb(["shell", "getprop", "ro.build.version.sdk"], signal);
+    if (signal?.aborted) throw signal.reason ?? new Error("aborted");
+    if (r.code !== 0) {
+      this.sdkLevel = null;
+      return null;
+    }
+    const trimmed = r.stdout.toString("utf8").trim();
+    const parsed = /^\d+$/.test(trimmed) ? Number(trimmed) : Number.NaN;
+    this.sdkLevel = Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
+    return this.sdkLevel;
+  }
+
+  /**
+   * Paste clipboard contents into the focused field.
+   *
+   * On Android 12/12L (API 31-32) and older, `input keycombination` dispatches keys
+   * without modifier state, so send KEYCODE_PASTE directly. On Android 13+ (API 33+)
+   * or when the SDK level cannot be read, try Ctrl+V first because Flutter text fields
+   * ignore KEYCODE_PASTE, and fall back to KEYCODE_PASTE if keycombination fails.
+   */
+  private async paste(signal?: AbortSignal): Promise<Step> {
+    const sdk = await this.androidSdkLevel(signal);
+    if (sdk !== null && sdk < ANDROID_KEYCOMBINATION_MIN_SDK) {
+      return this.keys([KEYCODE_PASTE], signal);
+    }
+    const combo = await this.input(["keycombination", KEYCODE_CTRL_LEFT, KEYCODE_V], signal);
+    if (combo.ok || signal?.aborted) return combo;
+    return this.keys([KEYCODE_PASTE], signal);
   }
 
   private async clearFocused(signal?: AbortSignal): Promise<Step> {
@@ -373,7 +409,7 @@ export class AdbDriver implements DeviceDriver {
           return { ok: false, error: `${verb}: ${clipboardOutcomeError(written)}` };
         }
         clipboardTouched = true;
-        const pasted = await this.keys([KEYCODE_PASTE], signal);
+        const pasted = await this.paste(signal);
         if (!pasted.ok) return pasted;
         if (secret) await delay(SECRET_PASTE_CLEAR_DELAY_MS, signal);
       }

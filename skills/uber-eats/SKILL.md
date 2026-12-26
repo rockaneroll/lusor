@@ -10,7 +10,7 @@ bundle_id: com.ubercab.UberEats
 # Uber Eats
 
 ## Opening
-- Open it with `device_openApp({app: "com.ubercab.eats"})` on Android or `device_openApp({app: "com.ubercab.UberEats"})` on iPhone.
+- Open it with `phone_open({app: "com.ubercab.eats"})` on Android or `phone_open({app: "com.ubercab.UberEats"})` on iPhone.
 - A first-run screen reads "Get started with Uber Eats" with a Continue button. Continue leads to "Sign up or Log in with Uber".
 
 ## The sign-in wall

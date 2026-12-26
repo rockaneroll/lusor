@@ -9,9 +9,14 @@ On the **Phones** page, a phone that Lusor cannot reach shows **Offline**. What 
 
 <Tabs>
   <Tab title="Your own iPhone">
-    If your iPhone uses the [Lusor iPhone app](/help/install-the-iphone-app) on iOS 27, keep it on Wi-Fi. Mobile data isn't supported yet.
+    If your iPhone uses [Lusor AI](/help/install-the-iphone-app) on iOS 27+ or iOS 26 (iOS 26.4+):
 
-    If your iPhone reaches Lusor through the Mac app, check that:
+    1. Connect the iPhone to Wi-Fi and open **Lusor AI**.
+    2. Turn on **Workspace VPN** on Wi-Fi.
+    3. On iOS 26, if the phone has not completed its one-time browser pair yet, plug it in over USB and finish the one-time pair in **Chrome or Edge** (no Mac needed), or use **Lusor for Mac** as an optional fallback. You can check status in the web app under **Devices**, select your iPhone, open **Settings** and **Enhancements**, and look at **Wi-Fi pairing (iOS 26)** (**Pair over USB** or **Paired** badge).
+    4. Keep the iPhone on Wi-Fi on iOS 26: cellular and Wi-Fi-off are not supported yet. On iOS 27+, optional **Lusor Link** under **Settings**, **Enhancements**, **Persist over mobile** adds mobile data support.
+
+    If your iPhone reaches Lusor through **Lusor for Mac** (required on iOS 17 to 25, optional fallback on iOS 26+), check that:
 
     1. The Mac is on, awake and online, and Lusor is open. Look for the Lusor icon in the menu bar.
     2. The iPhone is unlocked. Automation pauses while it is locked.
@@ -41,9 +46,11 @@ On the **Phones** page, a phone that Lusor cannot reach shows **Offline**. What 
 
 ## Your iPhone won't connect during setup
 
-The Mac app's setup shows what went wrong and how to fix it. For every message and its fix, see [Connect your iPhone: Troubleshooting](/help/connect-your-iphone#troubleshooting).
+On iOS 27+, open **Lusor AI** on Wi-Fi and turn on **Workspace VPN**. On iOS 26 (iOS 26.4+), turn on **Workspace VPN** on Wi-Fi in **Lusor AI** and finish the one-time USB pair in **Chrome or Edge** (no Mac or Xcode needed), or use **Lusor for Mac** as an optional fallback. You can also open **Fix connection** (`/troubleshoot`) in the web app for guided checks.
 
-The most common causes are:
+For **Lusor for Mac** setups (required on iOS 17 to 25, optional on iOS 26+), the Mac app shows what went wrong and how to fix it. For every message and its fix, see [Connect your iPhone: Troubleshooting](/help/connect-your-iphone#troubleshooting).
+
+The most common causes on Mac setups (iOS 17 to 25) are:
 
 - Command Line Tools installed instead of full Xcode.
 - The iPhone is locked, or did not trust the Mac.

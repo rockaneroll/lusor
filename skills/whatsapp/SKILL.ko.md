@@ -10,7 +10,7 @@ bundle_id: net.whatsapp.WhatsApp
 # WhatsApp
 
 ## 앱 실행
-- Android에서는 `device_openApp({app: "com.whatsapp"})`, iPhone에서는 `device_openApp({app: "net.whatsapp.WhatsApp"})`로 앱을 엽니다.
+- Android에서는 `phone_open({app: "com.whatsapp"})`, iPhone에서는 `phone_open({app: "net.whatsapp.WhatsApp"})`로 앱을 엽니다.
 
 ## 초기 설정 전
 기기에 WhatsApp이 아직 설정되지 않았으면 "Welcome to WhatsApp" 화면으로 열립니다.

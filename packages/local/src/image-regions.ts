@@ -202,7 +202,7 @@ export function parseImageCheck(images: unknown, checks: unknown): ImageCheckReq
       const explicitSeq = r.seq;
       const explicitOk = explicitSeq === undefined || (typeof explicitSeq === "number" && Number.isSafeInteger(explicitSeq) && explicitSeq >= 0);
       if (!m || !inlineOk) {
-        out.badImages[name] = `{ref: ${JSON.stringify(r.ref)}} is not a valid snapshot ref: expected "e0", "@e0", or "s<seq>:e0" from the latest device_snapshot`;
+        out.badImages[name] = `{ref: ${JSON.stringify(r.ref)}} is not a valid snapshot ref: expected "e0", "@e0", or "s<seq>:e0" from the latest phone_snapshot`;
       } else if (!explicitOk) {
         out.badImages[name] = `invalid snapshot seq ${JSON.stringify(explicitSeq)}: expected a non-negative integer`;
       } else if (inlineSeq !== null && explicitSeq !== undefined && inlineSeq !== explicitSeq) {

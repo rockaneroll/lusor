@@ -223,7 +223,7 @@ Once the turn completes, `output` holds the results as JSON text: one result for
 | Action | Adds |
 | --- | --- |
 | `tap`, `fill` | `x` and `y`, the point acted on, and `ref` when targeted by a snapshot ref or matched element. |
-| `state` | `seq`, `elements`, `elementCount`, `screenWidth` and `screenHeight`. Each element uses `{ ref, frame, text, desc, id, class, value }` where the screen has them, with `frame` as `[x, y, width, height]` and `ref` as `e0`, `e1`, ... (in `code` turns, `page.snapshot()` uses `{ ref, type, text, desc, res, box }` instead). |
+| `state` | `seq`, `elements`, `elementCount`, `screenWidth` and `screenHeight`. Each element uses `{ ref, frame, text, desc, id, class, value }` where the screen has them, with `frame` as `[x, y, width, height]` and `ref` as `e0`, `e1`, ... (in `code` turns, `phone.snapshot()` uses `{ ref, type, text, desc, res, box }` instead). |
 | `screenshot` | `screenshot`, an `https` link valid for up to 24 hours or an inline `data:image/png;base64,…` URL, with `mimeType`, `width` and `height`. |
 
 ```json

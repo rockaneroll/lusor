@@ -10,7 +10,7 @@ bundle_id: com.spotify.client
 # Spotify
 
 ## Opening
-- Open it with `device_openApp({app: "com.spotify.music"})` on Android or `device_openApp({app: "com.spotify.client"})` on iPhone.
+- Open it with `phone_open({app: "com.spotify.music"})` on Android or `phone_open({app: "com.spotify.client"})` on iPhone.
 
 ## Signed out, there is no way in
 When no one is signed in, Spotify opens on a start screen on both Android and iPhone, with the Spotify logo, "Millions of songs. Free on Spotify." and only two buttons: a green "Sign up free" button and an outlined "Log in" button. There is no browse or guest option.

@@ -1,10 +1,25 @@
 #pragma once
 
-#include <CoreMedia/CoreMedia.h>
-#include <CoreVideo/CoreVideo.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+
+#ifdef __APPLE__
+#include <CoreMedia/CoreMedia.h>
+#include <CoreVideo/CoreVideo.h>
+#else
+#ifndef LUSOR_BROADCAST_COREMEDIA_TYPES_DEFINED
+#define LUSOR_BROADCAST_COREMEDIA_TYPES_DEFINED
+typedef void *CMSampleBufferRef;
+typedef void *CVPixelBufferRef;
+typedef struct CMTime {
+  int64_t value;
+  int32_t timescale;
+  uint32_t flags;
+  int64_t epoch;
+} CMTime;
+#endif
+#endif
 
 #ifdef __cplusplus
 extern "C" {
@@ -17,7 +32,9 @@ extern "C" {
 /// frame's orientation, never upscaled, also rebuilt when the frame geometry
 /// changes (a portrait 1179x2556 frame in 1280x720 encodes as 590x1280).
 /// `audio_port` of zero starts no audio listener.
-typedef struct {
+#ifndef LUSOR_BROADCAST_CONFIG_DEFINED
+#define LUSOR_BROADCAST_CONFIG_DEFINED
+typedef struct LusorBroadcastConfig {
   uint16_t video_port;
   uint16_t audio_port;
   uint32_t width;
@@ -26,6 +43,7 @@ typedef struct {
   uint32_t video_bitrate;
   uint32_t audio_bitrate;
 } LusorBroadcastConfig;
+#endif
 
 uint32_t lusor_broadcast_pipeline_abi_version(void);
 /// Where the pipeline's diagnostics go. The handler receives a

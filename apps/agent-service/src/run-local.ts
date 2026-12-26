@@ -41,6 +41,35 @@ function existingDirectory(dir: string): string | undefined {
   }
 }
 
+function existingGuidanceDirectory(dir: string): string | undefined {
+  const resolved = existingDirectory(dir);
+  if (!resolved) return undefined;
+  try {
+    return statSync(resolve(resolved, "agent-guidelines.md")).isFile() ? resolved : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Resolves the default mobile-agent guidance directory (`agent-guidelines.md` and `platform/*.md`) for local runs.
+ * Prefers `MOBILE_USE_SKILLS_DIR` when it points to an existing directory containing `agent-guidelines.md`,
+ * otherwise falls back to the bundled `skills/` directory next to the package source or CLI dist bundle.
+ */
+export function defaultLocalGuidanceDir(env: Record<string, string | undefined> = process.env): string | undefined {
+  const configured = env.MOBILE_USE_SKILLS_DIR?.trim();
+  if (configured) {
+    const dir = existingGuidanceDirectory(configured);
+    if (dir) return dir;
+  }
+  const here = dirname(fileURLToPath(import.meta.url));
+  for (const candidate of [resolve(here, "../skills"), resolve(here, "skills")]) {
+    const dir = existingGuidanceDirectory(candidate);
+    if (dir) return dir;
+  }
+  return undefined;
+}
+
 /**
  * Resolves the default approved app-skill catalog directory for local runs.
  * Prefers `MOBILE_USE_APP_SKILLS_DIR` when it points to an existing directory,
@@ -377,8 +406,10 @@ async function runAlone(opts: LocalRunOptions, read: string, config: LocalRunCon
   const id = opts.sessionId ?? `local-${randomUUID()}`;
   const videoFormat = watchesTurnVideo(opts.request) ? opts.request!.interact_formats!.find(isVideoFormat) : undefined;
   const { interact_formats: _video, ...turnRequest } = opts.request ?? {};
+  const defaultSkillsDir = opts.request?.skills_dir === undefined ? defaultLocalGuidanceDir() : undefined;
   const req: RunConfig = {
     ...(videoFormat ? turnRequest : opts.request),
+    ...(defaultSkillsDir !== undefined ? { skills_dir: defaultSkillsDir } : {}),
     ...(opts.request?.skill_paths === undefined ? { skill_paths: defaultLocalSkillPaths() } : {}),
     read,
     session_id: id,

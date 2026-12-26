@@ -5,7 +5,7 @@
 
 #import "LusorDenylistFFI.h"
 
-#import "shared_adb_lib.h"
+#import "lusor_ios_runner.h"
 
 NSErrorDomain const LusorDenylistErrorDomain = @"ai.lusor.driver.Denylist";
 

@@ -11,6 +11,14 @@ https://mcp.lusor.ai/mcp
 
 앱 디렉터리 등록을 기다릴 필요가 없습니다. URL로 Lusor를 추가하는 방식은 아래의 모든 대화형 앱에서 지금 바로 작동합니다. 모바일 MCP 옵션을 비교하고 계신가요? Callstack `agent-device`, Mobile Next `mobile-mcp`, Mobilerun 및 Appium MCP 서버와의 나란히 비교는 [2026년 최고의 모바일 자동화 MCP 서버](/ko/connect/compare-mobile-mcp)를 참조하세요.
 
+### `phone-cli`로 로컬 stdio MCP 사용하기 (계정 및 LLM 키 불필요)
+
+Lusor 계정이나 모델 API 키 없이 로컬 터미널과 stdio MCP 제어를 원한다면 `phone-cli`(`npm install -g phone-cli`)를 설치하세요. 실제 iOS 27+ iPhone(Xcode 불필요)과 Android 휴대폰에서 플랫 명령과 `phone mcp`를 바로 실행하고, Lusor Cloud Phone이 필요할 때 `--cloud`를 추가할 수 있습니다.
+
+<Card title="phone-cli (로컬 CLI 및 stdio MCP)" icon="terminal" href="/ko/core/phone-cli" arrow>
+  npm install -g phone-cli로 설치해 Claude Code, Codex, Cursor, OpenClaw, Hermes, Pi에서 phone mcp를 실행하고, Lusor Cloud Phone에는 --cloud를 전달하세요.
+</Card>
+
 ### AI 앱 및 코딩 에이전트
 
 <CardGroup cols={2}>
@@ -129,10 +137,10 @@ Lusor로 로그인 (OAuth)하면 휴대폰 제어, 스크린샷, 화면 상태, 
 
 ### MCP로 사용할 iPhone 또는 Android 휴대폰은 어떻게 연결하나요?
 
-iOS 27에서는 [Lusor iPhone 앱](/ko/help/install-the-iphone-app) (TestFlight 베타)을 설치해 컴퓨터 없이 Wi-Fi로 페어링하세요 (Lusor 계정 필요). iOS 17에서 26까지는 전체 Xcode가 설치된 Apple silicon Mac에서 [Lusor Mac 앱](/ko/help/connect-your-iphone)을 통해 첫 설정 시 USB 케이블로 페어링한 다음 Wi-Fi로 연결하세요. Android 12 이상에서는 Mac 없이 [Lusor Launcher](/ko/help/connect-your-android)를 통해 페어링하거나, 하드웨어 없이 Cloud Android [Lusor Phone](/ko/phones/personal-vs-cloud) (휴대폰당 월 $40)을 추가하세요.
+iOS 27+에서는 [Lusor AI](/ko/help/install-the-iphone-app)(TestFlight 베타)를 설치하고 **Workspace VPN**을 켜 케이블이나 컴퓨터 없이 Wi-Fi로 페어링하세요(Lusor 계정 필요, 선택 사항인 **Lusor Link**로 모바일 데이터 지원). iOS 26.4+에서는 **Lusor AI**를 설치하고 Wi-Fi에서 **Workspace VPN**을 켠 뒤 Chrome 또는 Edge에서 **Lusor Link**와 함께 일회성 유선 USB 페어링을 마치세요(Mac 및 Xcode 불필요, 현재 Wi-Fi 전용, **Lusor for Mac** 선택 가능). iOS 17부터 26.3에서는 전체 Xcode가 설치된 Apple silicon Mac에서 [Lusor for Mac](/ko/help/connect-your-iphone)을 통해 첫 설정 시 USB 케이블로 페어링한 다음 Wi-Fi로 연결하세요. Android 12 이상에서는 Mac 없이 [Lusor Launcher](/ko/help/connect-your-android)를 통해 페어링하거나, 하드웨어 없이 Cloud Android [Lusor Phone](/ko/phones/personal-vs-cloud)(휴대폰당 월 $40)을 추가하세요.
 
 ### Lusor 계정 없이 코딩 에이전트에서 Lusor를 로컬로 사용할 수 있나요?
 
-예. 터미널에서 오픈 소스 [Local CLI](/ko/core/local-cli) (`npx lusor-ai`)를 실행하세요. 로컬 Android는 Wi-Fi를 통한 `adb` (`adb connect` 또는 무선 디버깅), USB `adb` 또는 에뮬레이터에서 Mac과 계정 없이 작동합니다. 로컬 iPhone은 WebDriverAgent 러너를 실행하는 Xcode가 있는 Mac이 필요합니다 (`--wda-url`, USB `iproxy` 또는 iOS 시뮬레이터). 로컬 실행은 `--record`를 전달할 때만 동영상과 단계를 기록하는 반면, Lusor MCP를 통한 호스팅 에이전트 세션은 기본적으로 기록합니다.
+예. 실제 iOS 27+ iPhone(Xcode 불필요)과 Android 휴대폰에서 LLM API 키 없이 플랫 터미널 명령과 로컬 stdio MCP 서버(`phone mcp`)를 실행하려면 [`phone-cli`](/ko/core/phone-cli)(`npm install -g phone-cli`, Lusor Cloud Phone용 `--cloud` 선택 가능)를 설치하세요. 여러 화면의 `scrape`, `crawl`, 내장 에이전트 루프에는 오픈 소스 [로컬 CLI](/ko/core/local-cli)(`npx lusor-ai`)를 사용합니다. 로컬 Android는 Wi-Fi를 통한 `adb`(`adb connect` 또는 무선 디버깅), USB `adb` 또는 에뮬레이터에서 Mac과 계정 없이 작동합니다. 로컬 실행은 `--record`를 전달할 때만 동영상과 단계를 기록하는 반면, Lusor MCP를 통한 호스팅 에이전트 세션은 기본적으로 기록합니다.
 
 마지막 업데이트: 2026-12-22

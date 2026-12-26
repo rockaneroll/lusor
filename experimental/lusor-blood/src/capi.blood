@@ -1,0 +1,176 @@
+namespace lusor_blood
+
+/// C-ABI status codes returned by exported lusor_blood_* functions.
+pub const CAPI_OK: i32 = 0
+pub const CAPI_ERR_BUFFER_TOO_SMALL: i32 = 1
+pub const CAPI_ERR_INVALID_UTF8: i32 = 2
+pub const CAPI_ERR_INVALID_ARG: i32 = 3
+pub const CAPI_ERR_NOT_FOUND: i32 = 4
+
+/// C-ABI verbosity enum values for lusor_blood_format_uiautomator_xml.
+pub const CAPI_VERBOSITY_DEFAULT: u32 = 0
+pub const CAPI_VERBOSITY_COMPACT: u32 = 1
+pub const CAPI_VERBOSITY_FULL: u32 = 2
+
+/// C-ABI filter enum values for lusor_blood_format_uiautomator_xml.
+pub const CAPI_ONLY_ALL: u32 = 0
+pub const CAPI_ONLY_CLICKABLE: u32 = 1
+pub const CAPI_ONLY_FOCUSED: u32 = 2
+pub const CAPI_ONLY_EDITABLE: u32 = 3
+
+/// C-ABI platform enum values for lusor_blood_resolve_app_name.
+pub const CAPI_PLATFORM_ANDROID: u32 = 0
+pub const CAPI_PLATFORM_IOS: u32 = 1
+
+priv fn write_capi_output(text: str, mut out: [u8], mut out_written: u64) -> i32 {
+    let needed = text.len()
+    out_written = needed
+    if out.len() < needed {
+        return CAPI_ERR_BUFFER_TOO_SMALL
+    }
+    if needed > 0 {
+        let _ = std.slice.copy_bytes(mut out, text)
+    }
+    CAPI_OK
+}
+
+priv fn decode_capi_verbosity(code: u32) -> Option<Verbosity> {
+    if code == CAPI_VERBOSITY_DEFAULT {
+        .Some(Verbosity.Default)
+    } else if code == CAPI_VERBOSITY_COMPACT {
+        .Some(Verbosity.Compact)
+    } else if code == CAPI_VERBOSITY_FULL {
+        .Some(Verbosity.Full)
+    } else {
+        .None
+    }
+}
+
+priv fn decode_capi_only(code: u32) -> Option<OnlyFilter> {
+    if code == CAPI_ONLY_ALL {
+        .Some(OnlyFilter.All)
+    } else if code == CAPI_ONLY_CLICKABLE {
+        .Some(OnlyFilter.Clickable)
+    } else if code == CAPI_ONLY_FOCUSED {
+        .Some(OnlyFilter.Focused)
+    } else if code == CAPI_ONLY_EDITABLE {
+        .Some(OnlyFilter.Editable)
+    } else {
+        .None
+    }
+}
+
+priv fn decode_capi_platform(code: u32) -> Option<Platform> {
+    if code == CAPI_PLATFORM_ANDROID {
+        .Some(Platform.Android)
+    } else if code == CAPI_PLATFORM_IOS {
+        .Some(Platform.Ios)
+    } else {
+        .None
+    }
+}
+
+/// Writes the UTF-8 lusor-blood version string into out and records its byte length in out_written.
+/// Pass (NULL, 0) for out to query the required length without allocating.
+@export("lusor_blood_version")
+pub fn capi_version(mut out: [u8], mut out_written: u64) -> i32 {
+    write_capi_output(VERSION, mut out, mut out_written)
+}
+
+/// Parses an Android uiautomator XML byte slice and formats the visible accessibility tree.
+/// verbosity: 0=default, 1=compact, 2=full. only: 0=all, 1=clickable, 2=focused, 3=editable.
+/// Returns 0 on success, 1 if out is too small (out_written holds required bytes),
+/// 2 on invalid UTF-8, or 3 on invalid arguments.
+@export("lusor_blood_format_uiautomator_xml")
+pub fn capi_format_uiautomator_xml(
+    xml: [u8],
+    width: u32,
+    height: u32,
+    verbosity: u32,
+    only: u32,
+    mut out: [u8],
+    mut out_written: u64,
+) -> i32 {
+    out_written = 0
+    if width == 0 || height == 0 {
+        return CAPI_ERR_INVALID_ARG
+    }
+    let .Some(verb) = decode_capi_verbosity(verbosity) else {
+        return CAPI_ERR_INVALID_ARG
+    }
+    let .Some(filter) = decode_capi_only(only) else {
+        return CAPI_ERR_INVALID_ARG
+    }
+    let xml_str = std.text.from_utf8_slice(xml) catch {
+        std.Malformed { .. } => return CAPI_ERR_INVALID_UTF8,
+    }
+    let screen = ScreenSize { width, height }
+    let nodes = parse_uiautomator_xml(xml_str, screen)
+    let res = format_elements(nodes, FormatOptions { verbosity: verb, only: filter })
+    write_capi_output(res.elements, mut out, mut out_written)
+}
+
+/// Parses an Android uiautomator XML byte slice and renders the Markdown screen view.
+/// Set has_seq to true to include seq in the Markdown header.
+@export("lusor_blood_format_uiautomator_markdown")
+pub fn capi_format_uiautomator_markdown(
+    xml: [u8],
+    width: u32,
+    height: u32,
+    has_seq: bool,
+    seq: u64,
+    mut out: [u8],
+    mut out_written: u64,
+) -> i32 {
+    out_written = 0
+    if width == 0 || height == 0 {
+        return CAPI_ERR_INVALID_ARG
+    }
+    let xml_str = std.text.from_utf8_slice(xml) catch {
+        std.Malformed { .. } => return CAPI_ERR_INVALID_UTF8,
+    }
+    let screen = ScreenSize { width, height }
+    let nodes = parse_uiautomator_xml(xml_str, screen)
+    let pkg = uiautomator_package(xml_str, screen)
+    let seq_opt: Option<u64> = if has_seq { .Some(seq) } else { .None }
+    let rendered = format_screen_markdown(nodes, pkg, .Some(screen), seq_opt)
+    write_capi_output(rendered, mut out, mut out_written)
+}
+
+/// Sanitizes untrusted screen text for LLM prompts and writes UTF-8 output into out.
+@export("lusor_blood_sanitize_prompt_text")
+pub fn capi_sanitize_prompt_text(
+    text: [u8],
+    mut out: [u8],
+    mut out_written: u64,
+) -> i32 {
+    out_written = 0
+    let text_str = std.text.from_utf8_slice(text) catch {
+        std.Malformed { .. } => return CAPI_ERR_INVALID_UTF8,
+    }
+    let cleaned = sanitize_prompt_text(text_str)
+    write_capi_output(cleaned, mut out, mut out_written)
+}
+
+/// Resolves a human app name or valid package/bundle ID for platform (0=android, 1=ios).
+/// Returns 0 on match, 1 if out is too small, 2 on invalid UTF-8, 3 on invalid platform,
+/// or 4 when no built-in mapping or valid identifier matches.
+@export("lusor_blood_resolve_app_name")
+pub fn capi_resolve_app_name(
+    name: [u8],
+    platform: u32,
+    mut out: [u8],
+    mut out_written: u64,
+) -> i32 {
+    out_written = 0
+    let .Some(plat) = decode_capi_platform(platform) else {
+        return CAPI_ERR_INVALID_ARG
+    }
+    let name_str = std.text.from_utf8_slice(name) catch {
+        std.Malformed { .. } => return CAPI_ERR_INVALID_UTF8,
+    }
+    let .Some(resolved) = resolve_app_name(name_str, plat) else {
+        return CAPI_ERR_NOT_FOUND
+    }
+    write_capi_output(resolved, mut out, mut out_written)
+}

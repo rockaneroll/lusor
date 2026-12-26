@@ -12,8 +12,8 @@ Follow this guide only when the task asks you to create a TikTok account and giv
 
 ## The email code
 
-- The code screen shows six separate digit boxes with no text field behind them, so `device_fill` does not work there.
-- To enter the code, put the six digits on the phone's clipboard with `device_clipboard`. Long-press a code box, tap Allow Paste, then tap Paste. TikTok submits the code.
+- The code screen shows six separate digit boxes with no text field behind them, so `phone_type` does not work there.
+- To enter the code, put the six digits on the phone's clipboard with `phone_clipboard`. Long-press a code box, tap Allow Paste, then tap Paste. TikTok submits the code.
 - Use the code the person gives you. Resend unlocks after a 60-second countdown. Only the newest code works: an earlier one returns expired or incorrect.
 
 ## The birthday

@@ -967,11 +967,11 @@ describe("session SystemUI state across pre-dispatch seq bump", () => {
     );
     await ext(pi);
 
-    const snapshotTool = tools.get("device_snapshot");
-    const openAppTool = tools.get("device_openApp");
-    const tapTool = tools.get("device_tap");
-    const swipeTool = tools.get("device_swipe");
-    const backTool = tools.get("device_back");
+    const snapshotTool = tools.get("phone_snapshot");
+    const openAppTool = tools.get("phone_open");
+    const tapTool = tools.get("phone_tap");
+    const swipeTool = tools.get("phone_swipe");
+    const backTool = tools.get("phone_back");
     expect(snapshotTool).toBeDefined();
     expect(openAppTool).toBeDefined();
     expect(tapTool).toBeDefined();

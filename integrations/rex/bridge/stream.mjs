@@ -1,13 +1,13 @@
 import { execFile, spawn } from "node:child_process";
-import { readFileSync, readdirSync } from "node:fs";
+import { accessSync, constants as fsConstants, readFileSync, readdirSync, statSync } from "node:fs";
 import http from "node:http";
 import http2 from "node:http2";
 import https from "node:https";
 import net from "node:net";
 import { homedir } from "node:os";
-import { join } from "node:path";
-import { imageSize, mapEmulatorTouchPoint } from "./device.mjs";
-import { sanitizedChildEnv } from "./lusor.mjs";
+import { delimiter, join } from "node:path";
+import { cloudGeometryEqual, imageSize, mapEmulatorTouchPoint, parseCloudDisplayGeometry } from "./device.mjs";
+import { LusorRefusal, formatLusorError, mintCloudStreamTicket, sanitizeCloudText, sanitizedChildEnv } from "./lusor.mjs";
 
 const FRAME_MAX_BYTES = 32 * 1024 * 1024;
 const MAX_DECODER_BACKLOG = 2 * 1024 * 1024;
@@ -34,8 +34,25 @@ const MAX_PACKET_BYTES = 8 * 1024 * 1024;
 const PACKET_HEADER_BYTES = 12;
 const CONFIG_FLAG = 1n << 63n;
 const KEY_FRAME_FLAG = 1n << 62n;
+const CONTROL_FLAG = 1n << 61n;
+const AUDIO_FLAG = 1n << 60n;
+const UTF8_DECODER = new TextDecoder("utf-8");
 const ACCESS_UNIT_DELIMITER = Buffer.from([0, 0, 0, 1, 0x09, 0xf0]);
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+const CLOUD_FIRST_FRAME_MS = 15_000;
+const CLOUD_RECONNECT_BASE_MS = 1_000;
+const CLOUD_RECONNECT_MAX_MS = 8_000;
+const CLOUD_MAX_RECONNECT_ATTEMPTS = 5;
+const TERMINAL_WS_CLOSE_REASONS = new Set([
+  "ticket_unsupported_version",
+  "ticket_malformed",
+  "ticket_invalid",
+  "live_view_refused",
+  "device_resetting",
+  "device_moved",
+  "revoked",
+  "live_view_revoked",
+]);
 const SCREENSHOT_STREAM = { fps: 30, bitrate: 3_500_000 };
 const SCREENSHOT_STREAM_FALLBACK = { fps: 15, bitrate: 2_500_000 };
 const DECODER_ARGS = [
@@ -531,12 +548,765 @@ function connectWithRetry(host, port, signal) {
 }
 
 function stopDecoder(child) {
-  child.stdin.destroy();
-  child.stdout.destroy();
+  if (!child) return;
+  try {
+    child.stdin?.destroy();
+  } catch {}
+  try {
+    child.stdout?.destroy();
+  } catch {}
   if (child.exitCode !== null || child.signalCode !== null) return;
-  child.kill("SIGTERM");
-  const force = setTimeout(() => child.kill("SIGKILL"), DECODER_KILL_MS);
-  child.once("exit", () => clearTimeout(force));
+  try {
+    child.kill("SIGTERM");
+  } catch {
+    return;
+  }
+  const force = setTimeout(() => {
+    if (child.exitCode === null && child.signalCode === null) {
+      try {
+        child.kill("SIGKILL");
+      } catch {}
+    }
+  }, DECODER_KILL_MS);
+  force.unref?.();
+  child.once?.("exit", () => clearTimeout(force));
+}
+
+function isExecutableFile(candidate) {
+  try {
+    if (!statSync(candidate).isFile()) return false;
+    accessSync(candidate, fsConstants.X_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function resolveFfmpegPath(env = process.env) {
+  const pathEnv = env?.PATH;
+  if (typeof pathEnv !== "string" || !pathEnv) return null;
+  for (const dir of pathEnv.split(delimiter)) {
+    if (!dir) continue;
+    const candidate = join(dir, "ffmpeg");
+    if (isExecutableFile(candidate)) return candidate;
+  }
+  return null;
+}
+
+export function hasAnnexBStartCode(payload) {
+  if (!payload || payload.byteLength < 4) return false;
+  if (payload.byteLength >= 5 && payload[0] === 0 && payload[1] === 0 && payload[2] === 0 && payload[3] === 1) {
+    return true;
+  }
+  return payload[0] === 0 && payload[1] === 0 && payload[2] === 1;
+}
+
+export function hasAnnexBParameterSet(payload) {
+  if (!payload) return false;
+  let i = 0;
+  while (i + 3 < payload.byteLength) {
+    if (
+      i + 4 < payload.byteLength
+      && payload[i] === 0 && payload[i + 1] === 0 && payload[i + 2] === 0 && payload[i + 3] === 1
+    ) {
+      const nalType = payload[i + 4] & 0x1f;
+      if (nalType === 7 || nalType === 8) return true;
+      i += 4;
+      continue;
+    }
+    if (payload[i] === 0 && payload[i + 1] === 0 && payload[i + 2] === 1) {
+      const nalType = payload[i + 3] & 0x1f;
+      if (nalType === 7 || nalType === 8) return true;
+      i += 3;
+      continue;
+    }
+    i += 1;
+  }
+  return false;
+}
+
+export function parseCloudRelayPackets(bytes) {
+  if (!bytes || bytes.byteLength < PACKET_HEADER_BYTES) return null;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const out = [];
+  let offset = 0;
+  while (offset < bytes.byteLength) {
+    if (offset + PACKET_HEADER_BYTES > bytes.byteLength) return null;
+    const flags = view.getBigUint64(offset, false);
+    const length = view.getUint32(offset + 8, false);
+    if (length > MAX_PACKET_BYTES) return null;
+    const payloadStart = offset + PACKET_HEADER_BYTES;
+    const payloadEnd = payloadStart + length;
+    if (payloadEnd > bytes.byteLength) return null;
+    const payload = bytes.subarray(payloadStart, payloadEnd);
+    const isControl = (flags & CONTROL_FLAG) !== 0n;
+    const isAudio = !isControl && (flags & AUDIO_FLAG) !== 0n;
+    const isConfig = !isControl && !isAudio && (flags & CONFIG_FLAG) !== 0n;
+    const isKeyframe = !isControl && !isAudio && (flags & KEY_FRAME_FLAG) !== 0n;
+    if (isControl) {
+      out.push({ kind: "control", payload, text: UTF8_DECODER.decode(payload) });
+    } else if (isAudio) {
+      out.push({ kind: "audio", payload });
+    } else if (isConfig && !isKeyframe) {
+      out.push({ kind: "config", payload });
+    } else {
+      out.push({ kind: "video", keyframe: isKeyframe, hasConfig: isConfig, payload });
+    }
+    offset = payloadEnd;
+  }
+  return out;
+}
+
+export function createCloudRelayH264Feeder({ onPayload, onControl, onMalformed }) {
+  let config = null;
+  let started = false;
+
+  const reset = () => {
+    config = null;
+    started = false;
+  };
+
+  const push = (bytes) => {
+    const packets = parseCloudRelayPackets(bytes);
+    if (packets === null) {
+      onMalformed?.();
+      return;
+    }
+    for (const packet of packets) {
+      if (packet.kind === "control") {
+        if (!packet.text) continue;
+        try {
+          const parsed = JSON.parse(packet.text);
+          if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+            const action = typeof parsed.action === "string"
+              ? parsed.action
+              : typeof parsed.type === "string"
+                ? parsed.type
+                : "";
+            if (action === "video_stopped" || (action === "live_locked" && parsed.reason !== "secret_hidden")) {
+              reset();
+            }
+            if (action) onControl?.(action, parsed);
+          }
+        } catch {}
+        continue;
+      }
+      if (packet.kind === "audio") continue;
+      if (packet.kind === "config") {
+        if (packet.payload.byteLength === 0) continue;
+        if (!hasAnnexBStartCode(packet.payload)) {
+          onMalformed?.();
+          return;
+        }
+        config = Buffer.from(packet.payload);
+        if (started) onPayload(config, false);
+        continue;
+      }
+      if (packet.payload.byteLength === 0) continue;
+      if (!hasAnnexBStartCode(packet.payload)) {
+        onMalformed?.();
+        return;
+      }
+      const inlineParamSets = packet.hasConfig || hasAnnexBParameterSet(packet.payload);
+      if (!started) {
+        if (!packet.keyframe) continue;
+        if (!config && !inlineParamSets) continue;
+        started = true;
+        if (config && !inlineParamSets) {
+          onPayload(config, false);
+        }
+      }
+      onPayload(Buffer.concat([Buffer.from(packet.payload), ACCESS_UNIT_DELIMITER]), true);
+    }
+  };
+
+  return { push, reset };
+}
+
+function sleepAbortable(ms, signal) {
+  if (ms <= 0 || signal?.aborted) return Promise.resolve();
+  return new Promise((resolve) => {
+    const done = () => {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", done);
+      resolve();
+    };
+    const timer = setTimeout(done, ms);
+    timer.unref?.();
+    signal?.addEventListener("abort", done, { once: true });
+  });
+}
+
+function formatCloudCloseReason(reason) {
+  switch (reason) {
+    case "device_moved":
+      return "Phone moved to another workspace. Reload to reconnect.";
+    case "device_resetting":
+      return "Cloud phone is resetting. Reload once it is back online.";
+    case "live_view_refused":
+    case "revoked":
+    case "live_view_revoked":
+      return "Live video session was closed by the server.";
+    case "ticket_unsupported_version":
+      return "Live video stream version is not supported by the server.";
+    case "ticket_invalid":
+    case "ticket_malformed":
+      return "Live video authentication was rejected.";
+    default:
+      return null;
+  }
+}
+
+export class CloudFrameStream {
+  constructor(target, {
+    credentials,
+    onFrame,
+    onGeometry,
+    onStatus,
+    onMeta,
+    onDecoderUnavailable = null,
+    preferPng = false,
+    env = process.env,
+    ffmpegPath,
+    spawnImpl = spawn,
+    WebSocketImpl = globalThis.WebSocket,
+    mintTicketImpl = mintCloudStreamTicket,
+    fetchImpl,
+    firstFrameTimeoutMs = CLOUD_FIRST_FRAME_MS,
+    decoderStallMs = DECODER_STALL_MS,
+    reconnectBaseMs = CLOUD_RECONNECT_BASE_MS,
+    reconnectMaxMs = CLOUD_RECONNECT_MAX_MS,
+    maxReconnectAttempts = CLOUD_MAX_RECONNECT_ATTEMPTS,
+  }) {
+    this.target = target;
+    this.credentials = credentials;
+    this.onFrame = onFrame;
+    this.onGeometry = onGeometry;
+    this.onStatus = onStatus;
+    this.onMeta = onMeta;
+    this.onDecoderUnavailable = onDecoderUnavailable;
+    this.preferPng = Boolean(preferPng);
+    this.env = env;
+    this.ffmpegPath = ffmpegPath !== undefined ? ffmpegPath : resolveFfmpegPath(env);
+    this.spawnImpl = spawnImpl;
+    this.WebSocketImpl = WebSocketImpl;
+    this.mintTicketImpl = mintTicketImpl;
+    this.fetchImpl = fetchImpl;
+    this.firstFrameTimeoutMs = firstFrameTimeoutMs;
+    this.decoderStallMs = decoderStallMs;
+    this.reconnectBaseMs = reconnectBaseMs;
+    this.reconnectMaxMs = reconnectMaxMs;
+    this.maxReconnectAttempts = maxReconnectAttempts;
+
+    this.running = false;
+    this.stopping = false;
+    this.abortController = new AbortController();
+    this.loopPromise = null;
+    this.activeWs = null;
+    this.liveChildren = new Set();
+    this.geometrySeq = 0;
+    this.frameSeq = 0;
+    this.decoderGen = 0;
+    this.activeDecoder = null;
+  }
+
+  start() {
+    if (this.running || this.stopping) return;
+    this.running = true;
+    this.loopPromise = this.run().catch(() => {}).finally(() => {
+      this.running = false;
+    });
+  }
+
+  trackChild(child) {
+    this.liveChildren.add(child);
+    const untrack = () => {
+      this.liveChildren.delete(child);
+    };
+    child.once?.("exit", untrack);
+    child.once?.("close", untrack);
+  }
+
+  async waitForChildrenExit(timeoutMs = DECODER_KILL_MS + 300) {
+    const remaining = Array.from(this.liveChildren).filter(
+      (child) => child.exitCode === null && child.signalCode === null,
+    );
+    if (remaining.length === 0) return;
+    await Promise.race([
+      Promise.all(
+        remaining.map(
+          (child) =>
+            new Promise((resolve) => {
+              if (child.exitCode !== null || child.signalCode !== null) return resolve();
+              child.once?.("exit", resolve);
+              child.once?.("close", resolve);
+            }),
+        ),
+      ),
+      sleep(timeoutMs),
+    ]);
+    for (const child of this.liveChildren) {
+      if (child.exitCode === null && child.signalCode === null) {
+        try {
+          child.kill("SIGKILL");
+        } catch {}
+      }
+    }
+  }
+
+  async stop() {
+    this.stopping = true;
+    this.abortController.abort();
+    const ws = this.activeWs;
+    this.activeWs = null;
+    if (ws) {
+      try {
+        ws.close();
+      } catch {}
+    }
+    this.decoderGen++;
+    if (this.activeDecoder) {
+      stopDecoder(this.activeDecoder.child);
+      this.activeDecoder = null;
+    }
+    for (const child of this.liveChildren) {
+      stopDecoder(child);
+    }
+    if (this.loopPromise) {
+      await Promise.race([this.loopPromise, sleep(2_000)]);
+    }
+    await this.waitForChildrenExit();
+  }
+
+  async run() {
+    const signal = this.abortController.signal;
+    if (!this.ffmpegPath) {
+      if (typeof this.onDecoderUnavailable === "function") {
+        this.onDecoderUnavailable();
+        return;
+      }
+      this.onStatus?.(
+        "error",
+        "ffmpeg is required for Lusor Cloud live video. Install ffmpeg (e.g. brew install ffmpeg) and reload.",
+      );
+      return;
+    }
+    if (typeof this.WebSocketImpl !== "function") {
+      this.onStatus?.("error", "Node.js 22+ WebSocket support is required for Lusor Cloud live video.");
+      return;
+    }
+
+    let attempts = 0;
+    while (!this.stopping && !signal.aborted) {
+      this.onStatus?.("connecting", attempts === 0 ? `Connecting to ${this.target.name}...` : `Reconnecting to ${this.target.name}...`);
+      let minted;
+      try {
+        minted = await this.mintTicketImpl({
+          deviceId: this.target.id,
+          apiKey: this.credentials?.apiKey,
+          apiUrl: this.credentials?.apiUrl,
+          signal,
+          ...(this.fetchImpl ? { fetchImpl: this.fetchImpl } : {}),
+        });
+      } catch (error) {
+        if (this.stopping || signal.aborted) return;
+        const msg = formatLusorError(error, [this.credentials?.apiKey]);
+        const status = error?.status;
+        if (status === 401 || status === 402 || status === 403 || status === 404 || status === 409 || error instanceof LusorRefusal) {
+          this.onGeometry?.({ geometry: null, geometrySeq: null });
+          this.onStatus?.("error", msg);
+          return;
+        }
+        attempts++;
+        if (attempts > this.maxReconnectAttempts) {
+          this.onGeometry?.({ geometry: null, geometrySeq: null });
+          this.onStatus?.("error", msg);
+          return;
+        }
+        const delay = Math.min(this.reconnectMaxMs, this.reconnectBaseMs * 2 ** (attempts - 1));
+        await sleepAbortable(delay, signal);
+        continue;
+      }
+
+      if (this.stopping || signal.aborted) return;
+      this.onMeta?.({
+        workspaceId: minted.workspaceId,
+        watchOnly: minted.watchOnly,
+        viewerId: minted.viewerId,
+      });
+
+      const outcome = await this.runSocketSession(minted, signal);
+      this.onGeometry?.({ geometry: null, geometrySeq: null });
+      if (this.stopping || signal.aborted) return;
+
+      if (outcome.decoderUnavailable && typeof this.onDecoderUnavailable === "function") {
+        this.onDecoderUnavailable();
+        return;
+      }
+
+      if (outcome.fatal) {
+        this.onStatus?.("error", outcome.message || "Cloud live video stopped.");
+        return;
+      }
+
+      if (outcome.streamed) {
+        attempts = 0;
+      }
+      attempts++;
+      if (attempts > this.maxReconnectAttempts) {
+        this.onStatus?.("error", outcome.message || "Cloud live video disconnected. Reload to reconnect.");
+        return;
+      }
+      const delay = Math.min(this.reconnectMaxMs, this.reconnectBaseMs * 2 ** (attempts - 1));
+      this.onStatus?.("connecting", `Reconnecting to ${this.target.name}...`);
+      await sleepAbortable(delay, signal);
+    }
+  }
+
+  runSocketSession(minted, signal) {
+    const wsEndpoint = `${minted.wsUrl}/v1/workspaces/${encodeURIComponent(minted.workspaceId)}/devices/${encodeURIComponent(this.target.id)}/stream`;
+    const secrets = [this.credentials?.apiKey, minted.ticket];
+    const redact = (text) => sanitizeCloudText(text, secrets);
+
+    return new Promise((resolve) => {
+      let settled = false;
+      let streamed = false;
+      let sawLiveStart = false;
+      let locked = false;
+      let suspendedForReset = false;
+      let currentGeometry = null;
+      let activeGeometrySeq = null;
+      let ws = null;
+      let firstFrameTimer = null;
+      let watchTimer = null;
+
+      const suspendDecoder = () => {
+        this.decoderGen++;
+        const prev = this.activeDecoder;
+        this.activeDecoder = null;
+        if (prev) stopDecoder(prev.child);
+      };
+
+      const finish = (outcome) => {
+        if (settled) return;
+        settled = true;
+        signal.removeEventListener("abort", onAbort);
+        clearTimeout(firstFrameTimer);
+        clearInterval(watchTimer);
+        suspendDecoder();
+        if (this.activeWs === ws) this.activeWs = null;
+        if (ws) {
+          try {
+            ws.onopen = null;
+            ws.onmessage = null;
+            ws.onerror = null;
+            ws.onclose = null;
+            ws.close();
+          } catch {}
+          ws = null;
+        }
+        resolve({ streamed, ...outcome });
+      };
+
+      const onAbort = () => finish({ fatal: false, message: "" });
+      if (signal.aborted || this.stopping) {
+        finish({ fatal: false, message: "" });
+        return;
+      }
+      signal.addEventListener("abort", onAbort, { once: true });
+
+      const resetFirstFrameTimer = () => {
+        clearTimeout(firstFrameTimer);
+        if (settled || locked || !(this.firstFrameTimeoutMs > 0)) return;
+        firstFrameTimer = setTimeout(() => {
+          if (!settled && !locked && !streamed) {
+            finish({ fatal: false, message: "Timed out waiting for Cloud video frames." });
+          }
+        }, this.firstFrameTimeoutMs);
+        firstFrameTimer.unref?.();
+      };
+
+      const ensureDecoder = () => {
+        if (settled || this.stopping || signal.aborted) return null;
+        if (this.activeDecoder) return this.activeDecoder;
+        const gen = ++this.decoderGen;
+        const boundGeometry = currentGeometry ? { ...currentGeometry } : null;
+        const boundGeometrySeq = activeGeometrySeq;
+        let child;
+        try {
+          child = this.spawnImpl(this.ffmpegPath, decoderArgs(this.preferPng), {
+            stdio: ["pipe", "pipe", "ignore"],
+            env: sanitizedChildEnv(this.env),
+          });
+        } catch (error) {
+          if (error?.code === "ENOENT") {
+            finish({
+              fatal: true,
+              decoderUnavailable: true,
+              message: "ffmpeg is required for Lusor Cloud live video. Install ffmpeg (e.g. brew install ffmpeg) and reload.",
+            });
+          } else {
+            finish({ fatal: false, message: redact(`Could not start video decoder: ${error?.message ?? error}`) });
+          }
+          return null;
+        }
+        this.trackChild(child);
+        const state = {
+          gen,
+          child,
+          geometry: boundGeometry,
+          geometrySeq: boundGeometrySeq,
+          unanswered: 0,
+          unansweredSince: 0,
+        };
+        this.activeDecoder = state;
+
+        child.on("error", (error) => {
+          if (settled || this.decoderGen !== gen) return;
+          if (error?.code === "ENOENT") {
+            finish({
+              fatal: true,
+              decoderUnavailable: true,
+              message: "ffmpeg is required for Lusor Cloud live video. Install ffmpeg (e.g. brew install ffmpeg) and reload.",
+            });
+            return;
+          }
+          finish({ fatal: false, message: redact(`Cloud video decoder error: ${error?.message ?? error}`) });
+        });
+        child.on("exit", () => {
+          if (settled || this.decoderGen !== gen) return;
+          finish({ fatal: false, message: "Cloud video decoder exited." });
+        });
+        child.stdin?.on("error", () => {
+          if (settled || this.decoderGen !== gen) return;
+          finish({ fatal: false, message: "Cloud video decoder pipe closed." });
+        });
+
+        const onDecoded = (frame) => {
+          if (settled || this.stopping || signal.aborted || this.decoderGen !== gen || locked) return;
+          if (!(this.preferPng ? isPng(frame) : isJpeg(frame))) return;
+          const dims = imageSize(frame);
+          if (!dims) return;
+          if (!streamed) {
+            streamed = true;
+            clearTimeout(firstFrameTimer);
+          }
+          state.unanswered = 0;
+          state.unansweredSince = 0;
+          const frameSeq = ++this.frameSeq;
+          this.onFrame?.({
+            bytes: frame,
+            dims,
+            frameSeq,
+            geometry: state.geometry,
+            geometrySeq: state.geometrySeq,
+          });
+        };
+
+        const parser = this.preferPng
+          ? createPngFrameParser(onDecoded, () => {
+            if (!settled && this.decoderGen === gen) {
+              finish({ fatal: false, message: "Cloud video decoder produced corrupt PNG output." });
+            }
+          })
+          : createJpegFrameParser(onDecoded, () => {
+            if (!settled && this.decoderGen === gen) {
+              finish({ fatal: false, message: "Cloud video decoder produced corrupt JPEG output." });
+            }
+          });
+        child.stdout?.on("data", parser);
+        return state;
+      };
+
+      const clearAndResetEncoder = (nextStatus, nextMessage) => {
+        sawLiveStart = false;
+        suspendedForReset = true;
+        currentGeometry = null;
+        activeGeometrySeq = null;
+        suspendDecoder();
+        feeder.reset();
+        this.onGeometry?.({ geometry: null, geometrySeq: null });
+        if (nextStatus) this.onStatus?.(nextStatus, nextMessage ?? "");
+      };
+
+      const handleControl = (action, message) => {
+        if (settled || this.stopping || signal.aborted) return;
+        if (action === "live_locked") {
+          if (message.reason === "secret_hidden") return;
+          locked = true;
+          clearTimeout(firstFrameTimer);
+          clearAndResetEncoder("waiting", "Phone screen is locked. Unlock it to resume live video.");
+          return;
+        }
+        if (action === "live_unlocked") {
+          if (!locked) return;
+          locked = false;
+          if (!streamed) resetFirstFrameTimer();
+          this.onStatus?.("connecting", "Phone unlocked. Resuming live video...");
+          return;
+        }
+        if (action === "live_unavailable") {
+          const reason = typeof message.reason === "string" && message.reason ? ` (${message.reason})` : "";
+          finish({
+            fatal: false,
+            message: redact(`Cloud video stream is unavailable${reason}.`),
+          });
+          return;
+        }
+        if (action === "video_stopped") {
+          clearAndResetEncoder(
+            locked ? null : "connecting",
+            locked ? "" : "Video stream paused. Waiting for phone...",
+          );
+          return;
+        }
+        if (action === "live_start" || action === "video_format") {
+          if (locked) return;
+          const nextGeo = parseCloudDisplayGeometry(message);
+          const isHandoff = action === "live_start" && sawLiveStart;
+          if (action === "live_start") sawLiveStart = true;
+
+          if (!nextGeo) {
+            suspendedForReset = true;
+            currentGeometry = null;
+            activeGeometrySeq = null;
+            suspendDecoder();
+            feeder.reset();
+            this.onGeometry?.({ geometry: null, geometrySeq: null });
+            return;
+          }
+
+          const wasSuspended = suspendedForReset;
+          suspendedForReset = false;
+          const geoChanged = !cloudGeometryEqual(currentGeometry, nextGeo);
+          if (geoChanged || isHandoff) {
+            const hadPrior = currentGeometry !== null || this.activeDecoder !== null || isHandoff || wasSuspended;
+            currentGeometry = nextGeo;
+            this.geometrySeq += 1;
+            activeGeometrySeq = this.geometrySeq;
+            if (hadPrior) {
+              suspendDecoder();
+              feeder.reset();
+            }
+            this.onGeometry?.({ geometry: nextGeo, geometrySeq: activeGeometrySeq });
+          }
+        }
+      };
+
+      const feeder = createCloudRelayH264Feeder({
+        onPayload: (payload, isPicture) => {
+          if (settled || this.stopping || signal.aborted || locked || suspendedForReset) return;
+          const dec = ensureDecoder();
+          if (!dec || !dec.child.stdin || dec.child.stdin.destroyed) return;
+          if ((dec.child.stdin.writableLength ?? 0) > MAX_DECODER_BACKLOG) {
+            suspendDecoder();
+            feeder.reset();
+            return;
+          }
+          if (isPicture) {
+            if (dec.unanswered === 0) dec.unansweredSince = Date.now();
+            dec.unanswered += 1;
+          }
+          try {
+            dec.child.stdin.write(payload);
+          } catch {
+            if (!settled && this.decoderGen === dec.gen) {
+              finish({ fatal: false, message: "Cloud video decoder write failed." });
+            }
+          }
+        },
+        onControl: handleControl,
+        onMalformed: () => {
+          if (!settled) {
+            finish({ fatal: false, message: "Malformed Cloud video packet received." });
+          }
+        },
+      });
+
+      watchTimer = setInterval(() => {
+        if (settled || this.stopping || signal.aborted) {
+          finish({ fatal: false, message: "" });
+          return;
+        }
+        const dec = this.activeDecoder;
+        if (dec && dec.unanswered >= 2 && Date.now() - dec.unansweredSince > this.decoderStallMs) {
+          finish({ fatal: false, message: "Cloud video decoder stalled." });
+        }
+      }, 500);
+      watchTimer.unref?.();
+
+      resetFirstFrameTimer();
+
+      try {
+        ws = new this.WebSocketImpl(wsEndpoint);
+      } catch (error) {
+        finish({ fatal: false, message: redact(`Could not open Cloud video socket: ${error?.message ?? error}`) });
+        return;
+      }
+      this.activeWs = ws;
+      ws.binaryType = "arraybuffer";
+
+      let blobQueue = Promise.resolve();
+      const handleBinary = (bytes) => {
+        if (settled || this.stopping || signal.aborted) return;
+        feeder.push(bytes);
+      };
+
+      ws.onopen = () => {
+        if (settled || this.stopping || signal.aborted || !ws) return;
+        try {
+          ws.send(JSON.stringify({ type: "auth", ticket: minted.ticket }));
+        } catch (error) {
+          finish({ fatal: false, message: redact(`Could not authenticate Cloud video socket: ${error?.message ?? error}`) });
+        }
+      };
+
+      ws.onmessage = (event) => {
+        if (settled || this.stopping || signal.aborted) return;
+        const data = event?.data;
+        if (typeof data === "string") {
+          try {
+            const parsed = JSON.parse(data);
+            if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+              const action = typeof parsed.action === "string"
+                ? parsed.action
+                : typeof parsed.type === "string"
+                  ? parsed.type
+                  : "";
+              if (action) handleControl(action, parsed);
+            }
+          } catch {}
+          return;
+        }
+        if (data instanceof ArrayBuffer) {
+          handleBinary(new Uint8Array(data));
+        } else if (ArrayBuffer.isView(data)) {
+          handleBinary(new Uint8Array(data.buffer, data.byteOffset, data.byteLength));
+        } else if (data && typeof data.arrayBuffer === "function") {
+          blobQueue = blobQueue
+            .then(() => data.arrayBuffer())
+            .then((ab) => handleBinary(new Uint8Array(ab)))
+            .catch(() => {});
+        }
+      };
+
+      ws.onerror = () => {
+        if (settled) return;
+        finish({ fatal: false, message: "Cloud video WebSocket connection error." });
+      };
+
+      ws.onclose = (event) => {
+        if (settled) return;
+        const reason = typeof event?.reason === "string" ? event.reason.trim() : "";
+        const friendly = formatCloudCloseReason(reason);
+        const fatal = TERMINAL_WS_CLOSE_REASONS.has(reason);
+        finish({
+          fatal,
+          message: friendly ?? (reason ? redact(`Cloud video closed (${reason}).`) : "Cloud video connection closed."),
+        });
+      };
+    });
+  }
 }
 
 export class FrameProducer {

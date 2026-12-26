@@ -10,7 +10,7 @@ bundle_id: co.catchtable.m
 # 캐치테이블 (CatchTable)
 
 ## 앱 실행 및 이동
-- Android에서는 `device_openApp({app: "co.kr.catchtable.android.catchtable_app"})`, iPhone에서는 `device_openApp({app: "co.catchtable.m"})`로 앱을 엽니다.
+- Android에서는 `phone_open({app: "co.kr.catchtable.android.catchtable_app"})`, iPhone에서는 `phone_open({app: "co.catchtable.m"})`로 앱을 엽니다.
 - 하단 바에는 홈, 검색, 웨이팅, 내 예약, 마이 등의 탭이 표시됩니다. 위치가 아니라 탭 라벨을 보고 선택합니다.
 - 앱을 열면 이벤트 팝업이나 프로모션 시트가 자주 뜹니다. 닫기 또는 오늘 보지 않기를 탭해 닫습니다.
 

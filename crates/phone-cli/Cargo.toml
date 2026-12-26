@@ -1,0 +1,35 @@
+[package]
+name = "phone-cli"
+version = "0.1.1"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository = "https://github.com/lusor-ai/phone-cli"
+description = "Unified zero-LLM-key CLI and MCP server for controlling real iPhones and Android devices locally or on Lusor Cloud."
+keywords = ["phone", "cli", "ios", "android", "mcp"]
+categories = ["command-line-utilities"]
+
+[[bin]]
+name = "phone"
+path = "src/main.rs"
+
+[[bin]]
+name = "phone-cli"
+path = "src/bin/phone-cli.rs"
+
+[dependencies]
+lusor-drivers.workspace = true
+lusor-format.workspace = true
+lusor-ios-native = { path = "../lusor-ios-native" }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "time"] }
+ureq.workspace = true
+url.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { chmodSync, copyFileSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { chmodSync, copyFileSync, cpSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { builtinModules } from "node:module";
 import { join, resolve } from "node:path";
 import type { BunPlugin } from "bun";
@@ -48,6 +48,12 @@ const result = await Bun.build({
 if (!result.success) fail(result.logs.join("\n"));
 
 copyFileSync(join(harness, "config.toml"), join(dist, "config.toml"));
+cpSync(join(harness, "skills"), join(dist, "skills"), { recursive: true });
+for (const file of ["agent-guidelines.md", "platform/android.md", "platform/ios.md"]) {
+  if (!statSync(join(dist, "skills", file), { throwIfNoEntry: false })?.isFile()) {
+    fail(`dist/skills/${file} is missing`);
+  }
+}
 chmodSync(join(dist, "cli.js"), 0o755);
 
 const allowed = new Set([...dependencies, ...builtinModules]);

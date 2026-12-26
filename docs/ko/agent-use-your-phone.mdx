@@ -44,13 +44,17 @@ npx lusor-ai scrape app://settings --formats markdown
 
 ## 휴대폰 연결
 
-**iPhone.** iOS 27에서는 [Lusor iPhone 앱](/ko/help/install-the-iphone-app)(TestFlight 베타)을 설치하면 컴퓨터 없이 Wi-Fi로 페어링할 수 있습니다(Lusor 계정 필요). 또는 아래의 Mac 경로를 Xcode 없이 사용할 수도 있습니다. iOS 17부터 26까지는 Apple silicon Mac에서 전체 Xcode, Apple ID, 첫 연결용 USB 케이블, iPhone의 개발자 모드를 갖춘 상태에서 Lusor Mac 앱을 통해 iPhone을 페어링합니다.
+**iPhone.** 설정은 iOS 버전에 따라 다릅니다.
+
+- **iOS 27+(Wi-Fi):** [Lusor AI](/ko/help/install-the-iphone-app)(TestFlight 베타)를 설치하고 **Workspace VPN**을 켜면 케이블이나 컴퓨터 없이 Wi-Fi로 페어링할 수 있습니다(Lusor 계정 필요, 선택 사항인 **Lusor Link**로 모바일 데이터 지원, **Lusor for Mac**도 Xcode 없이 동작).
+- **iOS 26(iOS 26.4+):** Mac이나 Xcode가 필요 없습니다. [Lusor AI](/ko/help/install-the-iphone-app)(TestFlight)를 설치하고 로그인한 뒤 Wi-Fi에서 **Workspace VPN**을 켜고 **Chrome 또는 Edge**(브라우저 WebUSB)에서 **Lusor Link**와 함께 일회성 유선 USB 페어링을 마치세요(선택적 대안으로 **Lusor for Mac** 사용 가능). iOS 26에서는 셀룰러가 아직 지원되지 않습니다(현재 Wi-Fi 전용).
+- **iOS 17부터 25(26 이전 iOS):** Apple silicon Mac에서 전체 Xcode, Apple ID, 첫 설정용 USB 케이블, iPhone의 개발자 모드를 갖춘 상태에서 **Lusor Mac 앱**(**Lusor for Mac**)을 통해 iPhone을 페어링합니다.
 
 1. [Lusor Mac 앱](/ko/help/install-the-mac-app)을 설치하고 로그인합니다.
 2. iPhone을 연결하고 **신뢰**를 탭한 다음 개발자 모드를 켭니다.
-3. iOS 17부터 26까지는 **빌드 및 설치**를 선택해 iPhone에 Lusor Link 드라이버를 설치합니다. iOS 27에서는 Lusor가 서명과 드라이버 빌드를 건너뜁니다.
+3. iOS 17부터 25에서는 **빌드 및 설치**를 선택해 iPhone에 Lusor Link 드라이버를 설치합니다. iOS 27+에서는 Lusor가 서명과 드라이버 빌드를 건너뜁니다.
 
-설정이 끝나면 iPhone은 Mac과 같은 네트워크에서 Wi-Fi로 동작합니다. [iPhone 연결](/ko/help/connect-your-iphone)을 참고하세요. Lusor 계정 없이 `npx lusor-ai`로 iPhone을 로컬에서 제어하려면, Xcode가 설치된 Mac에서 격리된 터널(`--wda-url`), USB `iproxy`, 또는 iOS 시뮬레이터를 통해 Lusor WebDriverAgent 러너를 실행하세요. [로컬 CLI](/ko/core/local-cli)를 참고하세요.
+Mac 경로 설정이 끝나면 iPhone은 Mac과 같은 네트워크에서 Wi-Fi로 동작합니다. [iPhone 연결](/ko/help/connect-your-iphone)을 참고하세요. Lusor 계정 없이 `npx lusor-ai`로 iPhone을 로컬에서 제어하려면, Xcode가 설치된 Mac에서 격리된 터널(`--wda-url`), USB `iproxy`, 또는 iOS 시뮬레이터를 통해 Lusor WebDriverAgent 러너를 실행하세요. [로컬 CLI](/ko/core/local-cli)를 참고하세요.
 
 **Android.** Android 휴대폰은 Android 12 이상에서 Lusor Launcher를 통해 Lusor Cloud에 페어링되며, Mac이 필요하지 않습니다.
 
@@ -97,7 +101,7 @@ OAuth로 Lusor에 로그인하면 AI 앱은 다음을 수행할 수 있는 19개
 
 ### ChatGPT가 내 iPhone을 제어할 수 있나요?
 
-네. iOS 27에서는 [Lusor iPhone 앱](/ko/help/install-the-iphone-app)(TestFlight 베타)이 Lusor 계정을 사용해 컴퓨터 없이 Wi-Fi로 iPhone을 페어링합니다. iOS 17부터 26까지는 전체 Xcode가 설치된 Apple silicon Mac에서 [Lusor Mac 앱](/ko/help/connect-your-iphone)을 통해 페어링합니다(첫 설정은 USB 케이블, 이후 Wi-Fi). 그런 다음 앱 디렉터리에서 [ChatGPT의 Lusor](https://chatgpt.com/plugins/plugin_asdk_app_6af6a18c77cc8191a124ebf654ef9a91)를 설치하고 Lusor에 로그인하세요.
+네. iOS 27+에서는 [Lusor AI](/ko/help/install-the-iphone-app)(TestFlight 베타)가 Lusor 계정을 사용해 케이블이나 컴퓨터 없이 Wi-Fi로 iPhone을 페어링합니다. iOS 26(iOS 26.4+)에서는 **Lusor AI**를 설치하고 Wi-Fi에서 **Workspace VPN**을 켠 뒤 Chrome 또는 Edge에서 **Lusor Link**와 함께 일회성 유선 USB 페어링을 마칩니다(Mac 및 Xcode 불필요, 현재 Wi-Fi 전용, **Lusor for Mac** 선택 가능). iOS 17부터 25에서는 전체 Xcode가 설치된 Apple silicon Mac에서 [Lusor for Mac](/ko/help/connect-your-iphone)을 통해 페어링합니다(첫 설정은 USB 케이블, 이후 Wi-Fi). 그런 다음 앱 디렉터리에서 [ChatGPT의 Lusor](https://chatgpt.com/plugins/plugin_asdk_app_6af6a18c77cc8191a124ebf654ef9a91)를 설치하고 Lusor에 로그인하세요.
 
 ### Cursor나 Codex가 Mac이나 Lusor 계정 없이 내 Android 휴대폰을 제어할 수 있나요?
 

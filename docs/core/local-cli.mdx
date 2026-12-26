@@ -64,7 +64,7 @@ For multi-line `code` scripts, pass `--code-file <path>` (or `--code-file -` for
 
 ```bash
 npx lusor-ai interact --id "$ID" --code-file ./steps.js
-printf 'const snap = await page.snapshot();\nreturn snap.elements.map((e) => e.text);\n' | npx lusor-ai interact --id "$ID" --code-file -
+printf 'const snap = await phone.snapshot();\nreturn snap.elements.map((e) => e.text);\n' | npx lusor-ai interact --id "$ID" --code-file -
 ```
 
 To run an AI agent task locally and save `recording.mp4` and `steps.json`, load `DEEPSEEK_API_KEY` (or your chosen provider's key for `--model`) from a secret manager or an untracked `.env` file rather than pasting keys into shell history:
@@ -72,6 +72,14 @@ To run an AI agent task locally and save `recording.mp4` and `steps.json`, load 
 ```bash
 npx lusor-ai run "Open Settings and tell me which OS version this phone runs." --record
 ```
+
+To test an app skill you are writing, pass its folder with `--skill`. It loads next to the built-in skills and replaces a built-in skill of the same name. Repeat the flag for more skills:
+
+```bash
+npx lusor-ai run "Text Anna I'm on my way" --skill ./google-messages
+```
+
+A wrong path, a `SKILL.md` that cannot be loaded, or a skill for another platform stops the command with exit code 2 before the run starts.
 
 Leave out `--device` when only one phone is connected. Always inspect the returned snapshot elements before tapping a ref so you do not act on an unintended control on another phone, and end the interact session with `--stop` when done.
 
@@ -104,7 +112,7 @@ Every command prints one JSON document to stdout and writes progress logs to std
 | Command | Local (your own phone, no account) | With `--cloud` (Lusor Cloud, `LUSOR_API_KEY`) |
 | --- | --- | --- |
 | `devices` | Lists attached `adb` Android phones and any responding WDA iPhone (`--wda-url`) | Lists phones in your Lusor workspace |
-| `run "<task>"` | Runs the agent (`--device`, `--wda-url`, `--read`, `--record`, `--watch`, `--model`, `--artifacts`) | Runs the agent on a workspace phone (`--device`, `--watch`) |
+| `run "<task>"` | Runs the agent (`--device`, `--wda-url`, `--read`, `--skill`, `--record`, `--watch`, `--model`, `--artifacts`) | Runs the agent on a workspace phone (`--device`, `--watch`) |
 | `scrape <app://address>` | Reads one page as Markdown, screenshot, or single-phone `--formats video` (`--max-screens`, `--max-seconds`, `--prompt`, `--read`, `--record`, `--watch`, `--model`, `--artifacts`) | Reads one page as Markdown or screenshot (`--formats`, `--read`, `--max-screens`, `--watch`; refuses `--formats video` and `--record`) |
 | `crawl <app://address>` | Reads the start page and its list rows (`--limit`, `--max-depth`) or watches up to `--limit` feed videos with `--formats video` (`--max-seconds`, `--prompt`, `--record`, `--watch`, `--artifacts`) | Crawls rows and tabs on a workspace phone (`--formats`, `--read`, `--limit`, `--max-depth`, `--watch`; refuses `--formats video` and `--record`) |
 | `interact [<app://address>]` | Turn-by-turn `--direct`, `--code`, `--code-file`, or `--prompt` (`--id`, `--formats`, `--read`, `--max-seconds`, `--video-prompt`, `--fresh-launch`, `--stop`, `--record` on first turn, `--watch`, `--model`, `--artifacts`) | Same turns on a workspace phone (`--id`, `--formats`, `--read`, `--fresh-launch`, `--stop`, `--watch`) |

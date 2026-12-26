@@ -4,7 +4,7 @@ sidebarTitle: "Chrome over CDP"
 description: "Connect Playwright or Puppeteer to Chrome on a real Android phone through the Chrome DevTools Protocol. Use the phone's own Chrome profile, cookies and open tabs."
 ---
 
-Each Android phone in your workspace has a Chrome DevTools Protocol (CDP) endpoint. Playwright, Puppeteer and any other CDP client can connect to it and drive the Chrome that runs on the phone. For native apps with Playwright-style locators, see [Playwright on real phones](/playwright).
+Each Android phone in your workspace has a Chrome DevTools Protocol (CDP) endpoint. Playwright, Puppeteer and any other CDP client can connect to it and drive the Chrome that runs on the phone. To script native iPhone and Android apps with flat `phone.*` verbs, see [Code turns](/interact/code).
 
 ```
 wss://device.lusor.ai/v1/devices/{deviceId}/browser/cdp
@@ -128,12 +128,12 @@ Several CDP clients can connect to the same phone at once. Each WebSocket gets i
 
 <CardGroup cols={2}>
   <Card title="Code turns" icon="code" href="/interact/code">
-    Drive any app on a phone with Playwright-style locators.
+    Drive any native app on a phone with flat phone.* scripts.
   </Card>
   <Card title="Phones overview" icon="mobile" href="/phones/overview">
     List the phones in your workspace and find a phone's id.
   </Card>
-  <Card title="Playwright on real phones" icon="code" href="/playwright">
-    Compare Playwright over CDP with Playwright-style code turns on native apps.
+  <Card title="Playwright on Android Chrome" icon="code" href="/playwright">
+    Quickstart for connecting Playwright and Puppeteer to Chrome on Android over CDP.
   </Card>
 </CardGroup>

@@ -5,7 +5,7 @@ description: "Lusor의 원격 MCP 서버를 통해 Claude와 Claude Code를 실�
 
 Claude가 실제 iPhone 또는 Android 휴대폰을 제어하게 하려면 휴대폰을 Lusor와 페어링하고 `https://mcp.lusor.ai/mcp`의 Lusor 원격 MCP 서버를 추가하세요. 웹, Desktop 또는 모바일의 Claude에서 커스텀 커넥터로 Lusor 계정에 로그인하거나, 아래의 [Claude Code](#claude-code) 명령을 실행하세요.
 
-iOS 27에서는 [Lusor iPhone 앱](/ko/help/install-the-iphone-app)으로 Wi-Fi를 통해 컴퓨터 없이 iPhone을 페어링하거나 Mac 경로를 사용하세요. iOS 17부터 26까지는 전체 Xcode가 설치된 Apple silicon Mac에서 [Lusor Mac 앱](/ko/help/connect-your-iphone)으로 첫 설정 시 USB 케이블을 사용하고 이후 Wi-Fi로 페어링하세요. Android 12 이상에서는 컴퓨터에서 일회성 로그인 코드 승인을 통해 [Lusor Launcher](/ko/help/connect-your-android)로 페어링하거나, 클라우드 [Lusor Phone](/ko/help/lusor-phones)을 추가하세요.
+iOS 27+에서는 [Lusor AI](/ko/help/install-the-iphone-app)(TestFlight)와 **Workspace VPN**으로 케이블이나 컴퓨터 없이 Wi-Fi로 iPhone을 페어링하세요(선택 사항인 **Lusor Link**로 모바일 데이터 지원, **Lusor for Mac**도 Xcode 없이 동작). iOS 26(iOS 26.4+)에서는 **Lusor AI**를 설치하고 Wi-Fi에서 **Workspace VPN**을 켠 뒤 Chrome 또는 Edge에서 **Lusor Link**와 함께 일회성 유선 USB 페어링을 마치세요(Mac 및 Xcode 불필요, 현재 Wi-Fi 전용, **Lusor for Mac** 선택 가능). iOS 17부터 25에서는 전체 Xcode가 설치된 Apple silicon Mac에서 [Lusor for Mac](/ko/help/connect-your-iphone)으로 첫 설정 시 USB 케이블을 사용하고 이후 Wi-Fi로 페어링하세요. Android 12 이상에서는 컴퓨터에서 일회성 로그인 코드 승인을 통해 [Lusor Launcher](/ko/help/connect-your-android)로 페어링하거나, 클라우드 [Lusor Phone](/ko/help/lusor-phones)을 추가하세요.
 
 커스텀 커넥터는 Claude의 Free, Pro, Max, Team, Enterprise 요금제에서 웹, Claude Desktop, 모바일 앱 모두에서 작동합니다. Free 요금제에서는 커스텀 커넥터를 하나 추가할 수 있습니다.
 
@@ -13,8 +13,9 @@ iOS 27에서는 [Lusor iPhone 앱](/ko/help/install-the-iphone-app)으로 Wi-Fi�
 
 | 휴대폰 옵션 | 설정 요구 사항 | 계정 및 비용 | 적합한 용도 |
 | --- | --- | --- | --- |
-| **내 iPhone (iOS 27)** | [Lusor iPhone 앱](/ko/help/install-the-iphone-app)(TestFlight 베타)을 설치하고 컴퓨터 없이 Wi-Fi로 페어링하거나 Mac 경로를 사용합니다. | Lusor 계정에서 무료로 페어링(요금제 휴대폰 슬롯 사용). | iOS 27의 개인 iOS 앱과 로그인된 계정. |
-| **내 iPhone (iOS 17부터 26)** | 전체 Xcode가 설치된 Apple silicon Mac에서 [Lusor Mac 앱](/ko/help/connect-your-iphone)으로 첫 설정 시 USB 케이블을 사용하고 이후 Wi-Fi로 페어링합니다. | Lusor 계정에서 무료로 페어링(요금제 휴대폰 슬롯 사용). | iOS 17부터 26까지의 개인 iOS 앱. |
+| **내 iPhone (iOS 27+)** | [Lusor AI](/ko/help/install-the-iphone-app)(TestFlight 베타)를 설치하고 **Workspace VPN**으로 컴퓨터 없이 Wi-Fi 페어링합니다(모바일 데이터용 **Lusor Link** 선택, **Lusor for Mac**도 Xcode 없이 동작). | Lusor 계정에서 무료로 페어링(요금제 휴대폰 슬롯 사용). | iOS 27+의 개인 iOS 앱과 로그인된 계정. |
+| **내 iPhone (iOS 26)** | [Lusor AI](/ko/help/install-the-iphone-app)(TestFlight)를 설치하고 Wi-Fi에서 **Workspace VPN**을 켠 뒤 Chrome 또는 Edge에서 **Lusor Link**와 일회성 USB 페어링을 마칩니다(iOS 26.4+, Mac 및 Xcode 불필요, Wi-Fi 전용, **Lusor for Mac** 선택). | Lusor 계정에서 무료로 페어링(요금제 휴대폰 슬롯 사용). | Mac 없이 사용하는 iOS 26의 개인 iOS 앱. |
+| **내 iPhone (iOS 17부터 25)** | 전체 Xcode가 설치된 Apple silicon Mac에서 [Lusor for Mac](/ko/help/connect-your-iphone)으로 첫 설정 시 USB 케이블을 사용하고 이후 Wi-Fi로 페어링합니다. | Lusor 계정에서 무료로 페어링(요금제 휴대폰 슬롯 사용). | iOS 17부터 25까지의 개인 iOS 앱. |
 | **내 Android (Android 12+)** | 휴대폰에 [Lusor Launcher](/ko/help/connect-your-android)를 설치하고 컴퓨터에서 일회성 로그인 코드를 승인합니다. Mac이 필요 없습니다. | Lusor 계정에서 무료로 페어링(요금제 휴대폰 슬롯 사용). | 개인 Android 앱과 로그인된 계정. |
 | **Lusor Cloud Android** | [Lusor 앱](https://app.lusor.ai)의 **Phones** 페이지 또는 API로 Cloud Android 휴대폰을 추가합니다. 하드웨어나 페어링이 필요 없습니다. | Lusor 계정 및 요금제, Cloud Android 휴대폰당 월 $40. | 상시 실행, 깨끗한 초기화, 지역 IP/GPS, 병렬 작업. |
 
@@ -88,7 +89,7 @@ Claude는 사용자의 컴퓨터가 아니라 Anthropic의 클라우드에서 Lu
 
 ### Claude가 iPhone을 제어하려면 Mac이 필요한가요?
 
-iOS 버전과 설정 경로에 따라 다릅니다. iOS 27에서는 [Lusor iPhone 앱](/ko/help/install-the-iphone-app)(TestFlight 베타)이 Lusor 계정을 사용하여 컴퓨터 없이 Wi-Fi로 페어링합니다. iOS 17부터 26까지 Lusor Cloud를 통한 페어링은 전체 Xcode와 [Lusor Mac 앱](/ko/help/connect-your-iphone)이 설치된 Apple silicon Mac이 필요합니다(첫 설정 시 USB 케이블, 이후 Wi-Fi). 오픈소스 `npx lusor-ai` CLI를 iPhone에 대해 로컬로 실행하는 경우에도 WebDriverAgent를 실행하는 Xcode가 설치된 Mac이 필요합니다.
+iOS 버전과 설정 경로에 따라 다릅니다. iOS 27+에서는 [Lusor AI](/ko/help/install-the-iphone-app)(TestFlight 베타)가 Lusor 계정을 사용하여 케이블이나 컴퓨터 없이 Wi-Fi로 페어링합니다. iOS 26(iOS 26.4+)에서는 Mac이나 Xcode가 필요 없으며, **Lusor AI**를 설치하고 Wi-Fi에서 **Workspace VPN**을 켠 뒤 Chrome 또는 Edge에서 **Lusor Link**와 함께 일회성 유선 USB 페어링을 마칩니다(현재 Wi-Fi 전용, **Lusor for Mac** 선택 가능). iOS 17부터 25에서 Lusor Cloud를 통한 페어링은 전체 Xcode와 [Lusor for Mac](/ko/help/connect-your-iphone)이 설치된 Apple silicon Mac이 필요합니다(첫 설정 시 USB 케이블, 이후 Wi-Fi). 오픈소스 `npx lusor-ai` CLI를 iPhone에 대해 로컬로 실행하는 경우에도 WebDriverAgent를 실행하는 Xcode가 설치된 Mac이 필요합니다.
 
 ### Cloud Phone 없이 Claude가 내 Android 휴대폰을 제어할 수 있나요?
 

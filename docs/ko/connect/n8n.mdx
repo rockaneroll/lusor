@@ -53,7 +53,7 @@ Lusor 노드는 7개 리소스를 제공하며, 비동기 작업에 내장 **Wai
 | **Search** | Search Videos, Get Status | 활성화된 워크스페이스에서 실제 모바일 앱 내부의 TikTok, Instagram, 또는 YouTube를 검색하고 비디오 요약, 캡션, 스크립트를 반환합니다. **Additional Fields**에서 선택적 HTTPS **Callback URL**(`callbackUrl`)을 지원합니다. 폴링을 건너뛰고 접수된 작업 `id`를 즉시 반환하려는 경우에만 **Wait for Completion**을 비활성화하세요. |
 | **Crawl** | Crawl App, Get Status, Get Errors | 깊이 제한, 경로 포함/제외 필터, `continueFrom` 재개 핸들로 여러 화면을 순회합니다. **Additional Fields**에서 선택적 HTTPS **Callback URL**(`callbackUrl`)을 지원합니다. 폴링을 건너뛰고 접수된 작업 `id`를 즉시 반환하려는 경우에만 **Wait for Completion**을 비활성화하세요. |
 | **Map** | Map App Screens | 휴대폰을 건드리지 않고 알려진 `app://` 화면 주소를 동기적으로 나열합니다. |
-| **Interact** | Start Turn, Continue Turn, Get State, Stop | 0 기반 주소 지정만 사용해 `prompt`, `code`, 또는 `direct` 턴을 실행합니다: 스냅샷 참조(`e0..eN`, 선택적 `seq`), 0 기반 선언적 선택자(`text`, `desc`, 또는 선택적 `index`가 있는 `res`), `code` 모드의 시각적 설명(`page.getByDescription`), `{ x, y }` 좌표. 레거시 1 기반 단독 `index`는 지원되지 않습니다. **Interact**는 `callbackUrl`을 받지 않으며 실행 웹훅을 내보내지 않습니다. |
+| **Interact** | Start Turn, Continue Turn, Get State, Stop | 0 기반 주소 지정만 사용해 `prompt`, `code`, 또는 `direct` 턴을 실행합니다: 스냅샷 참조(`e0..eN`, 선택적 `seq`), 0 기반 선언적 선택자(`text`, `desc`, `id`, 또는 선택적 `index`가 있는 `res`), 시각적 설명(플랫 `phone.*` `code` 모드의 `{ describe }`), `{ x, y }` 좌표. 레거시 1 기반 단독 `index`는 지원되지 않습니다. **Interact**는 `callbackUrl`을 받지 않으며 실행 웹훅을 내보내지 않습니다. |
 | **Agent** | Run, Get Status, Stop | 실제 iPhone 또는 Android 휴대폰에서 자율 작업을 실행하며, 선택적 JSON Schema 출력과 `maxCredits` 지출 상한을 지원합니다. **Additional Fields**에서 선택적 HTTPS **Callback URL**(`callbackUrl`)을 지원합니다. 폴링을 건너뛰고 접수된 작업 `id`를 즉시 반환하려는 경우에만 **Wait for Completion**을 비활성화하세요. |
 | **Device** | List, Get | 워크스페이스 휴대폰을 나열하거나 기기 ID로 휴대폰 하나를 조회합니다. |
 

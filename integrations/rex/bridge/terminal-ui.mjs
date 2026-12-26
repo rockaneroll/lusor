@@ -319,6 +319,7 @@ export class TerminalPhoneUI {
     onToolbar,
     onPickerSelect,
     onPickerRefresh,
+    onImageRendered = null,
     now = () => Date.now(),
     escTimeoutMs = 25,
     coordMode = "auto",
@@ -328,6 +329,7 @@ export class TerminalPhoneUI {
     this.onToolbar = onToolbar;
     this.onPickerSelect = onPickerSelect;
     this.onPickerRefresh = onPickerRefresh;
+    this.onImageRendered = onImageRendered;
     this.now = now;
     this.escTimeoutMs = escTimeoutMs;
     this.coordMode = coordMode;
@@ -344,6 +346,9 @@ export class TerminalPhoneUI {
 
     this.latestFrame = null;
     this.latestFrameSize = null;
+    this.latestFrameMeta = null;
+    this.paintedFrameMeta = null;
+    this.pendingBufferedImage = null;
     this.layout = null;
     this.hasRenderedImage = false;
     this.lastPlacementKey = "";
@@ -361,6 +366,11 @@ export class TerminalPhoneUI {
     if (size) this.applySize(size);
     this.opened = true;
     this.closed = false;
+    this.layout = null;
+    this.paintedFrameMeta = null;
+    this.pendingBufferedImage = null;
+    this.hasRenderedImage = false;
+    this.lastPlacementKey = "";
     this.inputDecoder = new StringDecoder("utf8");
     this.inputBuf = "";
     this.inPaste = false;
@@ -377,6 +387,11 @@ export class TerminalPhoneUI {
     this.clearTimers();
     this.drag = null;
     this.picker = null;
+    this.layout = null;
+    this.paintedFrameMeta = null;
+    this.pendingBufferedImage = null;
+    this.hasRenderedImage = false;
+    this.lastPlacementKey = "";
     this.inputDecoder = new StringDecoder("utf8");
     this.inputBuf = "";
     this.inPaste = false;
@@ -401,8 +416,11 @@ export class TerminalPhoneUI {
   }
 
   emit(text) {
-    if (!text || !this.write) return;
-    this.write(text);
+    if (!text || !this.write) return false;
+    const result = this.write(text);
+    if (result === false) return false;
+    if (result === "buffered") return "buffered";
+    return true;
   }
 
   applySize(size) {
@@ -445,6 +463,7 @@ export class TerminalPhoneUI {
   openPickerLoading({ activeKey = null } = {}) {
     const prevSelectedKey = this.picker?.phones?.[this.picker.selectedIndex]?.key ?? null;
     this.drag = null;
+    this.pendingBufferedImage = null;
     this.picker = {
       loading: true,
       phones: [],
@@ -516,6 +535,13 @@ export class TerminalPhoneUI {
     this.onPickerSelect?.(picked);
   }
 
+  clearFrameMeta() {
+    this.latestFrameMeta = null;
+    this.paintedFrameMeta = null;
+    this.pendingBufferedImage = null;
+    this.drag = null;
+  }
+
   setMeta({ title, status, message } = {}) {
     if (typeof title === "string" && title.trim()) this.title = title.trim();
     if (typeof status === "string" && status) this.status = status;
@@ -523,6 +549,10 @@ export class TerminalPhoneUI {
     if (this.status !== "live") {
       this.latestFrame = null;
       this.latestFrameSize = null;
+      this.latestFrameMeta = null;
+      this.paintedFrameMeta = null;
+      this.pendingBufferedImage = null;
+      this.drag = null;
     }
     if (!this.opened || this.closed || !this.watched) return;
     if (this.picker) {
@@ -550,10 +580,11 @@ export class TerminalPhoneUI {
     this.emitToolbarOnly();
   }
 
-  pushFrame(frameBytes) {
+  pushFrame(frameBytes, frameMeta = null) {
     if (!isPng(frameBytes)) {
       this.latestFrame = null;
       this.latestFrameSize = null;
+      this.latestFrameMeta = null;
       this.message = "Non-PNG frame received; waiting for PNG frame.";
       if (this.opened && !this.closed && this.watched && !this.picker) {
         this.redraw(true);
@@ -565,11 +596,11 @@ export class TerminalPhoneUI {
     const prevStatus = this.status;
     this.latestFrame = frameBytes;
     this.latestFrameSize = dims;
+    this.latestFrameMeta = frameMeta && typeof frameMeta === "object" ? { ...frameMeta } : null;
     this.status = "live";
     this.message = "";
-    if (!this.opened || this.closed || !this.watched || this.picker) return true;
-    this.redraw(prevStatus !== "live");
-    return true;
+    if (!this.opened || this.closed || !this.watched || this.picker) return false;
+    return this.redraw(prevStatus !== "live");
   }
 
   toolbarOutput() {
@@ -591,25 +622,33 @@ export class TerminalPhoneUI {
   }
 
   redraw(clearBody = false) {
-    if (!this.opened || this.closed || !this.watched) return;
+    if (!this.opened || this.closed || !this.watched) return false;
     const parts = [SYNC_BEGIN, HIDE_CURSOR, this.toolbarOutput()];
 
     if (this.picker) {
       if (this.hasRenderedImage || clearBody) {
         parts.push(KITTY_DELETE);
-        this.hasRenderedImage = false;
-        this.lastPlacementKey = "";
       }
-      this.layout = null;
       const rendered = renderPickerBody({
         columns: this.size.columns,
         rows: this.size.rows,
         picker: this.picker,
       });
+      parts.push(rendered.output, "\x1b[1;1H", HIDE_CURSOR, SYNC_END);
+      if (this.emit(parts.join("")) === false) return false;
+      this.pendingBufferedImage = null;
+      if (this.hasRenderedImage || clearBody) {
+        this.hasRenderedImage = false;
+        this.lastPlacementKey = "";
+      }
+      this.layout = null;
+      this.paintedFrameMeta = null;
       this.picker.rowMap = rendered.rowMap;
       this.picker.scrollOffset = rendered.scrollOffset;
-      parts.push(rendered.output);
-    } else if (this.latestFrame && this.latestFrameSize) {
+      return false;
+    }
+
+    if (this.latestFrame && this.latestFrameSize) {
       const nextLayout = computeImageLayout({
         columns: this.size.columns,
         rows: this.size.rows,
@@ -620,34 +659,79 @@ export class TerminalPhoneUI {
       });
       const placementKey = `${nextLayout.startCol}:${nextLayout.startRow}:${nextLayout.imgCols}:${nextLayout.imgRows}:${nextLayout.columns}:${nextLayout.rows}`;
       const geometryChanged = placementKey !== this.lastPlacementKey;
+      const nextMeta = this.latestFrameMeta ? { ...this.latestFrameMeta } : null;
+      const metaGeometryChanged = Boolean(
+        nextMeta?.geometrySeq !== undefined
+        && nextMeta.geometrySeq !== this.paintedFrameMeta?.geometrySeq
+      );
+      const transitionChanged = geometryChanged || metaGeometryChanged;
       if (clearBody || geometryChanged) {
         parts.push(KITTY_DELETE);
         for (let r = 2; r <= this.size.rows; r++) {
           parts.push(`\x1b[${r};1H\x1b[2K`);
         }
       }
+      parts.push(encodeKittyPng(this.latestFrame, nextLayout), "\x1b[1;1H", HIDE_CURSOR, SYNC_END);
+      const emitted = this.emit(parts.join(""));
+      if (emitted === false) return false;
+      if (emitted === "buffered") {
+        if (transitionChanged) this.drag = null;
+        this.pendingBufferedImage = {
+          layout: nextLayout,
+          placementKey,
+          frameMeta: nextMeta,
+          geometryChanged: transitionChanged,
+        };
+        return false;
+      }
+      if (transitionChanged) this.drag = null;
+      this.pendingBufferedImage = null;
       this.layout = nextLayout;
       this.lastPlacementKey = placementKey;
       this.hasRenderedImage = true;
-      parts.push(encodeKittyPng(this.latestFrame, nextLayout));
-    } else {
-      if (this.hasRenderedImage || clearBody) {
-        parts.push(KITTY_DELETE);
-        this.hasRenderedImage = false;
-        this.lastPlacementKey = "";
-      }
-      this.layout = null;
-      parts.push(renderFallbackBody({
+      this.paintedFrameMeta = nextMeta;
+      this.onImageRendered?.(this.paintedFrameMeta);
+      return true;
+    }
+
+    if (this.hasRenderedImage || clearBody) {
+      parts.push(KITTY_DELETE);
+    }
+    parts.push(
+      renderFallbackBody({
         columns: this.size.columns,
         rows: this.size.rows,
         title: this.title,
         status: this.status,
         message: this.message,
-      }));
+      }),
+      "\x1b[1;1H",
+      HIDE_CURSOR,
+      SYNC_END,
+    );
+    if (this.emit(parts.join("")) === false) return false;
+    this.pendingBufferedImage = null;
+    if (this.hasRenderedImage || clearBody) {
+      this.hasRenderedImage = false;
+      this.lastPlacementKey = "";
     }
+    this.layout = null;
+    this.paintedFrameMeta = null;
+    return false;
+  }
 
-    parts.push("\x1b[1;1H", HIDE_CURSOR, SYNC_END);
-    this.emit(parts.join(""));
+  commitBufferedRender() {
+    const pending = this.pendingBufferedImage;
+    if (!pending) return false;
+    this.pendingBufferedImage = null;
+    if (!this.opened || this.closed || !this.watched || this.picker) return false;
+    if (pending.geometryChanged) this.drag = null;
+    this.layout = pending.layout;
+    this.lastPlacementKey = pending.placementKey;
+    this.hasRenderedImage = true;
+    this.paintedFrameMeta = pending.frameMeta ? { ...pending.frameMeta } : null;
+    this.onImageRendered?.(this.paintedFrameMeta);
+    return true;
   }
 
   usePixelCoords() {
@@ -745,6 +829,11 @@ export class TerminalPhoneUI {
       return;
     }
 
+    if (this.pendingBufferedImage?.geometryChanged) {
+      this.drag = null;
+      return;
+    }
+
     if (isWheel && kind === "M") {
       const pt = this.mapToNormalizedImage(x, y, false);
       if (!pt) return;
@@ -752,6 +841,7 @@ export class TerminalPhoneUI {
       const dy = scrollUp ? WHEEL_SWIPE_FRACTION : -WHEEL_SWIPE_FRACTION;
       const endY = clamp(pt.y + dy, 0.04, 0.96);
       if (Math.abs(endY - pt.y) >= DRAG_NORM_THRESHOLD) {
+        const meta = this.paintedFrameMeta;
         this.onAction?.({
           type: "swipe",
           startX: pt.x,
@@ -759,6 +849,8 @@ export class TerminalPhoneUI {
           endX: pt.x,
           endY,
           durationMs: 260,
+          ...(meta?.geometrySeq ? { geometrySeq: meta.geometrySeq } : {}),
+          ...(meta?.frameSeq ? { frameSeq: meta.frameSeq } : {}),
         });
       }
       return;
@@ -777,6 +869,7 @@ export class TerminalPhoneUI {
         lastNorm: pt,
         startedAt: this.now(),
         moved: false,
+        frameMeta: this.paintedFrameMeta ? { ...this.paintedFrameMeta } : null,
       };
       return;
     }
@@ -803,6 +896,11 @@ export class TerminalPhoneUI {
       const rawDist = Math.hypot(x - drag.startRawX, y - drag.startRawY);
       const isSwipe = drag.moved
         || (this.usePixelCoords() ? (rawDist >= DRAG_PIXEL_THRESHOLD && normDist >= DRAG_NORM_THRESHOLD) : normDist >= DRAG_NORM_THRESHOLD);
+      const meta = drag.frameMeta;
+      const seqFields = {
+        ...(meta?.geometrySeq ? { geometrySeq: meta.geometrySeq } : {}),
+        ...(meta?.frameSeq ? { frameSeq: meta.frameSeq } : {}),
+      };
       if (isSwipe) {
         this.onAction?.({
           type: "swipe",
@@ -811,6 +909,7 @@ export class TerminalPhoneUI {
           endX: endPt.x,
           endY: endPt.y,
           durationMs: Math.round(clamp(elapsed, 120, 2_000)),
+          ...seqFields,
         });
       } else {
         this.onAction?.({
@@ -818,6 +917,7 @@ export class TerminalPhoneUI {
           x: drag.startNorm.x,
           y: drag.startNorm.y,
           longPress: elapsed >= LONG_PRESS_MS,
+          ...seqFields,
         });
       }
     }

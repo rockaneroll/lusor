@@ -10,7 +10,7 @@ bundle_id: com.etsy.etsyforios
 # Etsy
 
 ## Opening and moving around
-- Open it with `device_openApp({app: "com.etsy.android"})` on Android or `device_openApp({app: "com.etsy.etsyforios"})` on iPhone.
+- Open it with `phone_open({app: "com.etsy.android"})` on Android or `phone_open({app: "com.etsy.etsyforios"})` on iPhone.
 - Searching and reading listings work without signing in.
 - The bottom bar holds Home, Shop, Favorites, You and Cart. Pick tabs by label, not position.
 

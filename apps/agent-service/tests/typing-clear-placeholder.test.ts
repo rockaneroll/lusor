@@ -4,6 +4,7 @@ import type { MobileSession } from "../src/extensions/mobile-use/session.js";
 import {
   classifyClearedField,
   createTyping,
+  matchesWithClearedPlaceholder,
   normalizeFieldText,
   typedDisplayMatches,
   type TypeMismatch,
@@ -32,10 +33,12 @@ interface DispatchedCall {
 function makeTypingHarness(opts: {
   captures: IndexedElement[][];
   stealthInput?: boolean;
+  dispatchResults?: Array<{ ok: true } | { ok: false; error_message: string; status?: number }>;
 }) {
   const dispatched: DispatchedCall[] = [];
   const logs: string[] = [];
   let captureIdx = 0;
+  let dispatchIdx = 0;
 
   const session = {
     config: {
@@ -64,7 +67,9 @@ function makeTypingHarness(opts: {
       els.find((e) => e.resource_id === target.resource_id && e.class_name === target.class_name),
     dispatchTypedVerb: async (verb: string, params: Record<string, unknown>) => {
       dispatched.push({ verb, params });
-      return { ok: true as const };
+      const result = opts.dispatchResults?.[dispatchIdx] ?? { ok: true as const };
+      dispatchIdx++;
+      return result;
     },
     maybeCapture: async () => {
       const next = opts.captures[captureIdx] ?? opts.captures[opts.captures.length - 1] ?? [];
@@ -438,5 +443,363 @@ describe("retypeAndReadBack clear flag behavior", () => {
     expect(mismatch?.actual).toBe("existing text");
     expect(dispatched.map((c) => c.verb)).toEqual(["clear"]);
     expect(logs.some((l) => l.includes('"clear":"not_empty"'))).toBe(true);
+  });
+});
+
+describe("matchesWithClearedPlaceholder", () => {
+  test("matches glued and separator-separated placeholder on the proven edge", () => {
+    expect(matchesWithClearedPlaceholder("ZprávaAhoj", "Zpráva", "Ahoj", "prefix")).toBe(true);
+    expect(matchesWithClearedPlaceholder("Zpráva Ahoj", "Zpráva", "Ahoj", "prefix")).toBe(true);
+    expect(matchesWithClearedPlaceholder("Zpráva: Ahoj", "Zpráva", "Ahoj", "prefix")).toBe(true);
+    expect(matchesWithClearedPlaceholder("Zpráva · Ahoj", "Zpráva", "Ahoj", "prefix")).toBe(true);
+    expect(matchesWithClearedPlaceholder("AhojZpráva", "Zpráva", "Ahoj", "suffix")).toBe(true);
+    expect(matchesWithClearedPlaceholder("Ahoj - Zpráva", "Zpráva", "Ahoj", "suffix")).toBe(true);
+    expect(matchesWithClearedPlaceholder("ZprávaAhoj", "Zpráva", "Ahoj", "either")).toBe(true);
+    expect(matchesWithClearedPlaceholder("AhojZpráva", "Zpráva", "Ahoj", "either")).toBe(true);
+  });
+
+  test("handles non-ASCII diacritics, CJK, Korean, typographic punctuation, and internal joiners", () => {
+    const familyEmoji = "\u{1F468}\u200D\u{1F469}\u200D\u{1F467}\u200D\u{1F466}";
+    const persianWord = "می\u200Cخواهم";
+
+    expect(matchesWithClearedPlaceholder("ZprávaPříliš žluťoučký", "Zpráva", "Příliš žluťoučký", "prefix")).toBe(true);
+    expect(matchesWithClearedPlaceholder("搜索天气预报", "搜索", "天气预报", "prefix")).toBe(true);
+    expect(matchesWithClearedPlaceholder("안녕하세요메시지", "메시지", "안녕하세요", "suffix")).toBe(true);
+    expect(matchesWithClearedPlaceholder("Don’t missIt’s ready — now", "Don't miss", "It's ready - now", "prefix")).toBe(true);
+    expect(matchesWithClearedPlaceholder(`Zpráva${familyEmoji}`, "Zpráva", familyEmoji, "prefix")).toBe(true);
+    expect(matchesWithClearedPlaceholder(`Zpráva${persianWord}`, "Zpráva", persianWord, "prefix")).toBe(true);
+    expect(matchesWithClearedPlaceholder("Zprávaمیخواهم", "Zpráva", persianWord, "prefix")).toBe(false);
+  });
+
+  test("rejects wrong edge, bare placeholder, empty inputs, and wrong or partial remainder", () => {
+    expect(matchesWithClearedPlaceholder("AhojZpráva", "Zpráva", "Ahoj", "prefix")).toBe(false);
+    expect(matchesWithClearedPlaceholder("ZprávaAhoj", "Zpráva", "Ahoj", "suffix")).toBe(false);
+    expect(matchesWithClearedPlaceholder("Zpráva", "Zpráva", "Ahoj", "prefix")).toBe(false);
+    expect(matchesWithClearedPlaceholder("Zpráva: ", "Zpráva", "Ahoj", "prefix")).toBe(false);
+    expect(matchesWithClearedPlaceholder("ZprávaAho", "Zpráva", "Ahoj", "prefix")).toBe(false);
+    expect(matchesWithClearedPlaceholder("ZprávaOther", "Zpráva", "Ahoj", "prefix")).toBe(false);
+    expect(matchesWithClearedPlaceholder("ZprávaoldAhoj", "Zpráva", "Ahoj", "prefix")).toBe(false);
+    expect(matchesWithClearedPlaceholder("ZprávaAhoj", "", "Ahoj", "prefix")).toBe(false);
+    expect(matchesWithClearedPlaceholder("ZprávaAhoj", "Zpráva", "   ", "prefix")).toBe(false);
+  });
+});
+
+describe("classifyClearedField prefilled draft and inherited hint handling", () => {
+  test("recognizes unflagged prefix or suffix placeholder cleared from a prefilled draft", () => {
+    const prePrefixOld = makeField({ text: "Zprávaold draft" });
+    const beforePrefix = makeField({ text: "Zprávanew reply" });
+    const afterPrefix = makeField({ text: "Zpráva" });
+
+    expect(
+      classifyClearedField({
+        afterField: afterPrefix,
+        first: { actual: beforePrefix.text, moved: false, field: beforePrefix },
+        typed: "new reply",
+        preTypeField: prePrefixOld,
+      }),
+    ).toBe("placeholder");
+
+    const prePrefixSame = makeField({ text: "Zprávanew reply" });
+    expect(
+      classifyClearedField({
+        afterField: afterPrefix,
+        first: { actual: beforePrefix.text, moved: false, field: beforePrefix },
+        typed: "new reply",
+        preTypeField: prePrefixSame,
+      }),
+    ).toBe("placeholder");
+
+    const preSuffixOld = makeField({ text: "old draft메시지" });
+    const beforeSuffix = makeField({ text: "새 답장메시지" });
+    const afterSuffix = makeField({ text: "메시지" });
+
+    expect(
+      classifyClearedField({
+        afterField: afterSuffix,
+        first: { actual: beforeSuffix.text, moved: false, field: beforeSuffix },
+        typed: "새 답장",
+        preTypeField: preSuffixOld,
+      }),
+    ).toBe("placeholder");
+
+    const preTypo = makeField({ text: "Don’t missold" });
+    const beforeTypo = makeField({ text: "Don't missIt’s fine" });
+    const afterTypo = makeField({ text: "Don't miss" });
+    expect(
+      classifyClearedField({
+        afterField: afterTypo,
+        first: { actual: beforeTypo.text, moved: false, field: beforeTypo },
+        typed: "It's fine",
+        preTypeField: preTypo,
+      }),
+    ).toBe("placeholder");
+  });
+
+  test("recognizes placeholder when hint is present on preTypeField or first.field", () => {
+    const afterField = makeField({ text: "Zpráva" });
+    const beforeField = makeField({ text: "Zpráva" });
+
+    expect(
+      classifyClearedField({
+        afterField,
+        first: { actual: beforeField.text, moved: false, field: beforeField },
+        typed: "Ahoj",
+        preTypeField: makeField({ text: "Zpráva", hint: "Zpráva" }),
+      }),
+    ).toBe("placeholder");
+
+    expect(
+      classifyClearedField({
+        afterField,
+        first: { actual: beforeField.text, moved: false, field: makeField({ text: "Zpráva", hint: "Zpráva" }) },
+        typed: "Ahoj",
+      }),
+    ).toBe("placeholder");
+  });
+
+  test("rejects numeric/symbol/single-char shards and mismatched preNorm on prefilled draft clear", () => {
+    expect(
+      classifyClearedField({
+        afterField: makeField({ text: "9" }),
+        first: { actual: "9123", moved: false, field: makeField({ text: "9123" }) },
+        typed: "123",
+        preTypeField: makeField({ text: "9456" }),
+      }),
+    ).toBe("not_empty");
+
+    expect(
+      classifyClearedField({
+        afterField: makeField({ text: "90" }),
+        first: { actual: "90123", moved: false, field: makeField({ text: "90123" }) },
+        typed: "123",
+        preTypeField: makeField({ text: "90456" }),
+      }),
+    ).toBe("not_empty");
+
+    expect(
+      classifyClearedField({
+        afterField: makeField({ text: "---" }),
+        first: { actual: "---new", moved: false, field: makeField({ text: "---new" }) },
+        typed: "new",
+        preTypeField: makeField({ text: "---old" }),
+      }),
+    ).toBe("not_empty");
+
+    expect(
+      classifyClearedField({
+        afterField: makeField({ text: "a" }),
+        first: { actual: "anew", moved: false, field: makeField({ text: "anew" }) },
+        typed: "new",
+        preTypeField: makeField({ text: "aold" }),
+      }),
+    ).toBe("not_empty");
+
+    expect(
+      classifyClearedField({
+        afterField: makeField({ text: "Message" }),
+        first: { actual: "MessageHello", moved: false, field: makeField({ text: "MessageHello" }) },
+        typed: "Hello",
+        preTypeField: makeField({ text: "Other draft" }),
+      }),
+    ).toBe("not_empty");
+
+    expect(
+      classifyClearedField({
+        afterField: makeField({ text: "Message" }),
+        first: { actual: "MessageHello", moved: false, field: makeField({ text: "MessageHello" }) },
+        typed: "Hello",
+        preTypeField: makeField({ text: "oldMessage" }),
+      }),
+    ).toBe("not_empty");
+  });
+});
+
+describe("retypeAndReadBack persistent cleared placeholder affix", () => {
+  test("accepts persistent Czech prefix placeholder on retry while Attempt 1 still flags mismatch", async () => {
+    const preTypeField = makeField({ text: "Zpráva" });
+    const afterFirstFill = makeField({ text: "ZprávaAhoj světe" });
+    const afterClearField = makeField({ text: "Zpráva" });
+    const afterRetypeField = makeField({ text: "ZprávaAhoj světe" });
+
+    const { typing, dispatched, logs } = makeTypingHarness({
+      captures: [[afterFirstFill], [afterClearField], [afterRetypeField]],
+    });
+
+    const firstMismatch = await typing.typedFieldMismatch(preTypeField, "Ahoj světe", undefined);
+    expect(firstMismatch).not.toBeNull();
+    expect(firstMismatch?.actual).toBe("ZprávaAhoj světe");
+
+    const retryMismatch = await typing.retypeAndReadBack(
+      firstMismatch!,
+      "Ahoj světe",
+      undefined,
+      {},
+      undefined,
+      preTypeField,
+    );
+
+    expect(retryMismatch).toBeNull();
+    expect(dispatched.map((c) => c.verb)).toEqual(["clear", "type"]);
+    expect(dispatched[1]?.params.clear).toBe(true);
+    expect(logs.some((l) => l.includes('"ok":true') && l.includes('"clear":"placeholder"'))).toBe(true);
+  });
+
+  test("accepts persistent suffix placeholder with CJK/Korean and typographic punctuation", async () => {
+    const preTypeField = makeField({ text: "메시지" });
+    const afterFirstFill = makeField({ text: "It’s ready메시지" });
+    const afterClearField = makeField({ text: "메시지" });
+    const afterRetypeField = makeField({ text: "It’s ready메시지" });
+
+    const { typing, dispatched, logs } = makeTypingHarness({
+      captures: [[afterFirstFill], [afterClearField], [afterRetypeField]],
+    });
+
+    const firstMismatch = await typing.typedFieldMismatch(preTypeField, "It's ready", undefined);
+    expect(firstMismatch).not.toBeNull();
+
+    const retryMismatch = await typing.retypeAndReadBack(
+      firstMismatch!,
+      "It's ready",
+      undefined,
+      {},
+      undefined,
+      preTypeField,
+    );
+
+    expect(retryMismatch).toBeNull();
+    expect(dispatched.map((c) => c.verb)).toEqual(["clear", "type"]);
+    expect(logs.some((l) => l.includes('"ok":true') && l.includes('"clear":"placeholder"'))).toBe(true);
+  });
+
+  test("completes full retypeAndReadBack when clearing a prefilled draft leaves a persistent placeholder", async () => {
+    const preTypeField = makeField({ text: "Zprávaold draft" });
+    const afterFirstFill = makeField({ text: "Zprávaupdated reply" });
+    const afterClearField = makeField({ text: "Zpráva" });
+    const afterRetypeField = makeField({ text: "Zprávaupdated reply" });
+
+    const { typing, dispatched, logs } = makeTypingHarness({
+      captures: [[afterClearField], [afterRetypeField]],
+    });
+
+    const retryMismatch = await typing.retypeAndReadBack(
+      { actual: afterFirstFill.text, moved: false, field: afterFirstFill },
+      "updated reply",
+      undefined,
+      {},
+      undefined,
+      preTypeField,
+    );
+
+    expect(retryMismatch).toBeNull();
+    expect(dispatched.map((c) => c.verb)).toEqual(["clear", "type"]);
+    expect(dispatched[1]?.params.clear).toBe(true);
+    expect(logs.some((l) => l.includes('"ok":true') && l.includes('"clear":"placeholder"'))).toBe(true);
+  });
+
+  test("rejects persistent placeholder when post-retype remainder is wrong, partial, or bare placeholder", async () => {
+    const preTypeField = makeField({ text: "Zpráva" });
+    const beforeField = makeField({ text: "ZprávaAhoj" });
+    const afterClearField = makeField({ text: "Zpráva" });
+
+    for (const badAfter of ["ZprávaWrong", "ZprávaAh", "Zpráva", "AhojZpráva"]) {
+      const { typing, logs } = makeTypingHarness({
+        captures: [[afterClearField], [makeField({ text: badAfter })]],
+      });
+      const mismatch = await typing.retypeAndReadBack(
+        { actual: beforeField.text, moved: false, field: beforeField },
+        "Ahoj",
+        undefined,
+        {},
+        undefined,
+        preTypeField,
+      );
+      expect(mismatch).not.toBeNull();
+      expect(mismatch?.actual).toBe(badAfter);
+      expect(logs.some((l) => l.includes('"ok":false'))).toBe(true);
+    }
+  });
+
+  test("never accepts persistent placeholder when target field moved to another input", async () => {
+    const preTypeField = makeField({ text: "Zpráva" });
+    const beforeField = makeField({ text: "ZprávaAhoj" });
+    const afterClearField = makeField({ text: "Zpráva" });
+    const movedField = makeField({
+      text: "ZprávaAhoj",
+      resource_id: "com.example.app:id/other_input",
+    });
+
+    const { typing } = makeTypingHarness({
+      captures: [[afterClearField], [movedField]],
+    });
+    const mismatch = await typing.retypeAndReadBack(
+      { actual: beforeField.text, moved: false, field: beforeField },
+      "Ahoj",
+      undefined,
+      {},
+      undefined,
+      preTypeField,
+    );
+    expect(mismatch).not.toBeNull();
+    expect(mismatch?.actual).toBe("ZprávaAhoj");
+  });
+
+  test("never accepts persistent placeholder when target field is gone after retype", async () => {
+    const preTypeField = makeField({ text: "Zpráva" });
+    const beforeField = makeField({ text: "ZprávaAhoj" });
+    const afterClearField = makeField({ text: "Zpráva" });
+
+    const { typing } = makeTypingHarness({
+      captures: [[afterClearField], []],
+    });
+    const mismatch = await typing.retypeAndReadBack(
+      { actual: beforeField.text, moved: false, field: beforeField },
+      "Ahoj",
+      undefined,
+      {},
+      undefined,
+      preTypeField,
+    );
+    expect(mismatch).not.toBeNull();
+    expect(mismatch?.gone).toBe(true);
+  });
+
+  test("never accepts persistent placeholder when post-retype field is secret", async () => {
+    const preTypeField = makeField({ text: "Zpráva" });
+    const afterClearField = makeField({ text: "Zpráva" });
+    const maskedField = makeField({ text: "ZprávaAhoj", field_text: "••••••" });
+
+    const { typing } = makeTypingHarness({
+      captures: [[afterClearField], [maskedField]],
+    });
+    const mismatch = await typing.retypeAndReadBack(
+      { actual: "ZprávaAhoj", moved: false, untargeted: true },
+      "Ahoj",
+      undefined,
+      {},
+      undefined,
+      preTypeField,
+    );
+    expect(mismatch).not.toBeNull();
+    expect(mismatch?.actual).toBe("ZprávaAhoj");
+  });
+
+  test("never accepts persistent placeholder when retype dispatch fails", async () => {
+    const preTypeField = makeField({ text: "Zpráva" });
+    const beforeField = makeField({ text: "ZprávaAhoj" });
+    const afterClearField = makeField({ text: "Zpráva" });
+
+    const { typing } = makeTypingHarness({
+      captures: [[afterClearField], [makeField({ text: "ZprávaAhoj" })]],
+      dispatchResults: [{ ok: true }, { ok: false, error_message: "dispatch failed" }],
+    });
+    const mismatch = await typing.retypeAndReadBack(
+      { actual: beforeField.text, moved: false, field: beforeField },
+      "Ahoj",
+      undefined,
+      {},
+      undefined,
+      preTypeField,
+    );
+    expect(mismatch).not.toBeNull();
   });
 });

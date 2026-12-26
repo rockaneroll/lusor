@@ -104,6 +104,10 @@ export function normalizeWdaUrl(raw) {
   return `${url.origin}${url.pathname.replace(/\/+$/, "")}`;
 }
 
+export function isValidWdaUdid(raw) {
+  return typeof raw === "string" && raw.length > 0 && !/[\x00-\x20\x7f?#]/.test(raw);
+}
+
 export function parseWdaStatus(url, status) {
   const value = status?.value;
   const ios = value?.ios && typeof value.ios === "object" ? value.ios : null;
@@ -112,11 +116,12 @@ export function parseWdaStatus(url, status) {
   const host = parsed.hostname;
   const loopback = host === "127.0.0.1" || host === "localhost" || host === "[::1]";
   const version = typeof value.os?.version === "string" ? value.os.version : null;
-  const udid = typeof value.udid === "string" && value.udid.trim()
+  const rawUdid = typeof value.udid === "string" && value.udid.trim()
     ? value.udid.trim()
     : typeof ios.udid === "string" && ios.udid.trim()
       ? ios.udid.trim()
       : null;
+  const udid = isValidWdaUdid(rawUdid) ? rawUdid : null;
   const isSim = Boolean(ios.simulatorVersion);
   const link = isSim ? "simulator" : loopback ? "usb" : "tunnel";
   return {

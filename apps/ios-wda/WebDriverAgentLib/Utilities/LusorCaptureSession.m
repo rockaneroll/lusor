@@ -4,7 +4,7 @@
 #include <string.h>
 
 #import "FBLogger.h"
-#import "LusorBroadcastPipeline.h"
+#import "lusor_ios_runner.h"
 #import "LusorScreenshotSource.h"
 
 NSErrorDomain const LusorCaptureSessionErrorDomain = @"ai.lusor.capture.session";

@@ -35,7 +35,7 @@ Never ask the user to paste the key into the chat.
 | Many pages under one screen | `lusor_crawl` with a start address, `limit` and `max_depth`. |
 | Videos found by a search in TikTok, Instagram or YouTube | `lusor_search` with `query` and `app`. |
 | Exact steps on one screen: reading refs, tapping, filling, swiping, typing or taking a screenshot | `lusor_interact` with `direct`. |
-| A short script against the screen | `lusor_interact` with `code`, a JavaScript script that uses `page`, such as `await page.getByText("Search").tap()` or `await page.snapshot()` with `page.tap({ ref })`. |
+| A short script against the screen | `lusor_interact` with `code`, a JavaScript script that uses `phone`, such as `await phone.tap({ text: "Search" })` or `const snap = await phone.snapshot(); await phone.tap({ ref: "e0", seq: snap.seq });`. |
 | A few steps on one screen, described in words | `lusor_interact` with `prompt`. |
 | A job with many steps or judgment calls, across apps | `lusor_agent` with a self-contained `prompt`. |
 | The plan and the credits left | `lusor_account` with `action: "balance"`. |
@@ -53,7 +53,7 @@ Both Lusor Cloud and local mode expose the same snapshot-ref and selector surfac
 
 - **Direct `state` and generational refs.** `{type:"state"}` returns a monotonic `seq` and an `elements` array where each element carries a generational `ref` (`e0`, `e1`, ...). Pass `{type:"tap",ref:"e0",seq:1}` or `{type:"fill",ref:"e1",seq:1,text:"Wi-Fi",clear:true}` to act directly on an element from the current snapshot.
 - **Direct selectors and coordinates.** `tap` also accepts declarative `{type:"tap",text:"General"}` (or `desc` or `res`, with optional 0-based `index`) and raw coordinates `{type:"tap",x,y}`. `fill` also accepts `{type:"fill",selector:{text|desc|res,index?},text,clear?}`.
-- **Code scripts.** Inside `code`, call `await page.snapshot()` to read `{ seq, elements }`, then use `page.getByRef(ref, seq?)`, `page.tap({ ref, seq? })`, `page.longTap({ ref, seq? })`, or `page.fill({ ref, seq? }, value)` for current-screen controls, and declarative locators (`page.getByText()`, `page.getByLabel()`, `page.getByTestId()`) for later screens.
+- **Code scripts.** Inside `code`, call `const snap = await phone.snapshot()` to read `{ seq, elements }`, then pass target objects directly to `phone.tap(target)`, `phone.longTap(target)`, `phone.type(target, text)`, `phone.wait(target)`, `phone.text(target)`, `phone.visible(target)`, or `phone.count(target)` using `{ ref, seq? }` for current-screen controls and `{ text, index? }`, `{ desc, index? }`, `{ res, index? }`, or `{ describe }` for later screens (`{ x, y }` coordinates apply to `phone.tap` and `phone.longTap` only), plus `phone.press(key)`, `phone.back()`, `phone.home()`, `phone.scroll(direction)`, `phone.swipe(...)`, `phone.open(appOrUrl)`, and `phone.screenshot()`.
 - **Recovering from `stale_ref`.** If the screen changes between turns or a ref names an older `seq`, a `direct` `tap` or `fill` by `ref` taps and types nothing, fails with `stale_ref`, and returns the failed action JSON in `output` (`code: "stale_ref"`, `expectedSeq`, `currentSeq`, and the fresh `screen` with updated refs). Pick the updated `ref` and `seq` from `output` and retry in the next turn without calling `state` again.
 
 ## Phones on this computer

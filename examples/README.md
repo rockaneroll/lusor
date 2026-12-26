@@ -10,7 +10,7 @@ For complete real-app workflows with declared capabilities, pause gates, JSON Sc
 | --- | --- |
 | [`run-agent`](run-agent) | Calls `lusor.agent()` to run a task on a phone, then prints the answer, credits used, and recording link. |
 | [`structured-output`](structured-output) | Calls `lusor.agent({ schema })` and validates the returned JSON object against a typed domain parser. |
-| [`direct-control`](direct-control) | Calls `lusor.interact()` with `direct` actions (`state` with `seq` and generational `e0..eN` refs, `tap` with `stale_ref` recovery, `screenshot`) followed by a `page.*` code turn. |
+| [`direct-control`](direct-control) | Calls `lusor.interact()` with `direct` actions (`state` with `seq` and generational `e0..eN` refs, `tap` with `stale_ref` recovery, `screenshot`) followed by a `phone.*` code turn. |
 | [`openai-agents-sdk`](openai-agents-sdk) | Connects an OpenAI Agents SDK `Agent` to `https://mcp.lusor.ai/mcp` over Streamable HTTP alongside a typed `@lusor/sdk` scrape tool. |
 | [`claude-agent-sdk`](claude-agent-sdk) | Connects the Claude Agent SDK `query()` loop to `https://mcp.lusor.ai/mcp` alongside an in-process `@lusor/sdk` MCP tool. |
 | [`mastra`](mastra) | Connects a Mastra `Agent` to `https://mcp.lusor.ai/mcp` via `@mastra/mcp` alongside a typed `@lusor/sdk` `createTool` action. |

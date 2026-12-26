@@ -22,6 +22,7 @@ export type DoneResult = {
 
 export type TaskTimeline = {
   prompt?: string;
+  promptContainsKey: boolean;
   deviceId?: string;
   plan: string[];
   activeNext?: string;
@@ -96,6 +97,60 @@ function isValidHttpsUrl(value: unknown): value is string {
 
 function isSafeId(value: unknown): value is string {
   return typeof value === "string" && /^[\w-]{1,128}$/.test(value);
+}
+
+const SKILL_FRONTMATTER_PATTERN = /^\s*(?:---\s*\r?\n)?name:\s*\S+[\s\S]*?\r?\ndescription:\s*\S+/i;
+const MAX_COMPACT_TABLE_COLUMNS = 2;
+const MAX_COMPACT_CELL_LENGTH = 28;
+const MAX_COMPACT_ROW_LENGTH = 48;
+
+function isInternalSkillRead(tool: string, args: unknown, rawResult?: string): boolean {
+  if (tool !== "read") return false;
+  if (isRecord(args)) {
+    const filePath = nonEmptyString(args.path);
+    if (filePath && filePath.toLowerCase().startsWith("skill://")) return true;
+  }
+  if (rawResult && SKILL_FRONTMATTER_PATTERN.test(rawResult)) return true;
+  return false;
+}
+
+function isRejectedDoneCompletion(data: Record<string, unknown>, rawResult: string | undefined): boolean {
+  if (data.is_error === true) return true;
+  if (isRecord(data.result_data) && data.result_data.accepted === false) return true;
+  if (rawResult && /^done\(\)\s+rejected/i.test(rawResult)) return true;
+  return false;
+}
+
+function dedupeFinishSteps(rawSteps: readonly TaskStep[]): TaskStep[] {
+  let lastDoneIndex = -1;
+  let mergedPreview: string | undefined;
+  for (let i = 0; i < rawSteps.length; i += 1) {
+    const step = rawSteps[i];
+    if (step && step.tool === "done") {
+      lastDoneIndex = i;
+      if (step.preview) mergedPreview = step.preview;
+    }
+  }
+
+  const normalized: TaskStep[] = [];
+  for (let i = 0; i < rawSteps.length; i += 1) {
+    const step = rawSteps[i];
+    if (!step) continue;
+    if (step.tool === "done") {
+      if (i !== lastDoneIndex) continue;
+      normalized.push({
+        ...step,
+        index: normalized.length + 1,
+        preview: step.preview ?? mergedPreview,
+      });
+      continue;
+    }
+    normalized.push({
+      ...step,
+      index: normalized.length + 1,
+    });
+  }
+  return normalized;
 }
 
 function humanizeKey(key: string): string {
@@ -191,11 +246,11 @@ export function formatActionLabel(tool: string, args: unknown, secret = ""): str
     case "done":
       return "Finish";
     default:
-      return humanizeKey(tool);
+      return humanizeKey(redact(tool, secret));
   }
 }
 
-function extractDoneResult(source: unknown): DoneResult | undefined {
+function extractDoneResult(source: unknown, secret = ""): DoneResult | undefined {
   if (!isRecord(source)) return undefined;
   const title = nonEmptyString(source.title);
   const summary = nonEmptyString(source.summary);
@@ -209,14 +264,18 @@ function extractDoneResult(source: unknown): DoneResult | undefined {
       if (!isRecord(item)) continue;
       const key = nonEmptyString(item.key);
       if (!key) continue;
-      parsed.push({ key, label: nonEmptyString(item.label) ?? humanizeKey(key) });
+      const explicitLabel = nonEmptyString(item.label);
+      parsed.push({
+        key,
+        label: explicitLabel ? redact(explicitLabel, secret) : humanizeKey(redact(key, secret)),
+      });
     }
     if (parsed.length > 0) columns = parsed;
   } else if (Array.isArray(source.schema)) {
     const parsed: DoneColumn[] = [];
     for (const item of source.schema) {
       const key = nonEmptyString(item);
-      if (key) parsed.push({ key, label: humanizeKey(key) });
+      if (key) parsed.push({ key, label: humanizeKey(redact(key, secret)) });
     }
     if (parsed.length > 0) columns = parsed;
   }
@@ -240,6 +299,28 @@ function extractProgress(data: Record<string, unknown>): { plan?: string[]; next
   return { plan, next };
 }
 
+function removeTrackedStep(
+  steps: TaskStep[],
+  stepByCallId: Map<string, TaskStep>,
+  tool: string,
+  callId: string | undefined,
+): void {
+  const existing = callId ? stepByCallId.get(callId) : undefined;
+  if (existing) {
+    const existingIndex = steps.indexOf(existing);
+    if (existingIndex >= 0) steps.splice(existingIndex, 1);
+    if (callId) stepByCallId.delete(callId);
+    return;
+  }
+  for (let i = steps.length - 1; i >= 0; i -= 1) {
+    const candidate = steps[i];
+    if (candidate && candidate.tool === tool && candidate.status === "running") {
+      steps.splice(i, 1);
+      return;
+    }
+  }
+}
+
 export function parseTaskEvents(events: readonly Lusor.SessionEvent[], secret = ""): TaskTimeline {
   let prompt: string | undefined;
   let promptFromExecuting = false;
@@ -250,6 +331,7 @@ export function parseTaskEvents(events: readonly Lusor.SessionEvent[], secret = 
 
   const steps: TaskStep[] = [];
   const stepByCallId = new Map<string, TaskStep>();
+  const hiddenCallIds = new Set<string>();
 
   for (const event of events) {
     const data = isRecord(event.data) ? event.data : undefined;
@@ -279,6 +361,10 @@ export function parseTaskEvents(events: readonly Lusor.SessionEvent[], secret = 
       const tool = nonEmptyString(data.tool);
       if (!tool) continue;
       const callId = nonEmptyString(data.call_id);
+      if (isInternalSkillRead(tool, data.args)) {
+        if (callId) hiddenCallIds.add(callId);
+        continue;
+      }
       const step: TaskStep = {
         index: steps.length + 1,
         tool,
@@ -291,8 +377,21 @@ export function parseTaskEvents(events: readonly Lusor.SessionEvent[], secret = 
       const tool = nonEmptyString(data.tool);
       if (!tool) continue;
       const callId = nonEmptyString(data.call_id);
+      if (callId && hiddenCallIds.has(callId)) continue;
       const isError = data.is_error === true;
       const rawResult = nonEmptyString(data.result);
+
+      if (isInternalSkillRead(tool, data.args, rawResult)) {
+        if (callId) hiddenCallIds.add(callId);
+        removeTrackedStep(steps, stepByCallId, tool, callId);
+        continue;
+      }
+
+      if (tool === "done" && isRejectedDoneCompletion(data, rawResult)) {
+        removeTrackedStep(steps, stepByCallId, tool, callId);
+        continue;
+      }
+
       const preview = tool !== "done" && rawResult ? collapseLine(redact(rawResult, secret), 110) : undefined;
 
       let step = callId ? stepByCallId.get(callId) : undefined;
@@ -318,21 +417,25 @@ export function parseTaskEvents(events: readonly Lusor.SessionEvent[], secret = 
         });
       }
 
-      if (tool === "done" && !doneResult) {
-        doneResult = extractDoneResult(data.result_data) ?? extractDoneResult(data.args);
+      if (tool === "done") {
+        const parsed = extractDoneResult(data.result_data, secret) ?? extractDoneResult(data.args, secret);
+        if (parsed) doneResult = parsed;
       }
     } else if (event.type === "done") {
-      const parsed = extractDoneResult(data);
+      const parsed = extractDoneResult(data, secret);
       if (parsed) doneResult = parsed;
     }
   }
 
+  const promptContainsKey = Boolean(secret && prompt && prompt.includes(secret));
+
   return {
     prompt: prompt ? redact(prompt, secret) : undefined,
+    promptContainsKey,
     deviceId,
     plan: plan.map((item) => redact(item, secret)),
     activeNext: activeNext ? redact(activeNext, secret) : undefined,
-    steps,
+    steps: dedupeFinishSteps(steps),
     doneResult,
   };
 }
@@ -347,11 +450,145 @@ export function fencedText(value: unknown, empty: string, secret = ""): string {
   return `${fence}\n${safe}\n${fence}`;
 }
 
-function cellValue(value: unknown, secret: string): string {
+function ownRowValue(row: Record<string, unknown>, key: string): unknown {
+  return Object.hasOwn(row, key) ? row[key] : undefined;
+}
+
+function plainCellValue(value: unknown, secret: string): string {
   if (value == null) return "";
-  if (typeof value === "string") return escapeTableCell(redact(value, secret));
-  if (typeof value === "number" || typeof value === "boolean") return escapeTableCell(String(value));
-  return escapeTableCell(redact(JSON.stringify(value), secret));
+  if (typeof value === "string") return redact(value, secret).replace(/\s+/g, " ").trim();
+  if (typeof value === "number" || typeof value === "boolean") return String(value);
+  const serialized = JSON.stringify(value);
+  return serialized ? redact(serialized, secret).replace(/\s+/g, " ").trim() : "";
+}
+
+function cellValue(value: unknown, secret: string): string {
+  const plain = plainCellValue(value, secret);
+  return plain ? escapeTableCell(plain) : "";
+}
+
+function hasNonEmptyValue(value: unknown): boolean {
+  if (value == null) return false;
+  if (typeof value === "string") return value.trim().length > 0;
+  if (Array.isArray(value)) return value.length > 0;
+  return true;
+}
+
+function isValidDoneColumn(value: unknown): boolean {
+  if (!isRecord(value)) return false;
+  if (!nonEmptyString(value.key)) return false;
+  for (const [key, entry] of Object.entries(value)) {
+    if (key === "key") continue;
+    if (key === "label") {
+      if (hasNonEmptyValue(entry) && !nonEmptyString(entry)) return false;
+      continue;
+    }
+    if (hasNonEmptyValue(entry)) return false;
+  }
+  return true;
+}
+
+function extractLosslessTaskDoneResult(value: unknown, secret = ""): DoneResult | undefined {
+  if (!isRecord(value)) return undefined;
+  const entries = Object.entries(value);
+  if (entries.length === 0) return undefined;
+
+  const parsed = extractDoneResult(value, secret);
+  if (!parsed) return undefined;
+  const hasRows = Boolean(parsed.rows && parsed.rows.length > 0);
+  const usesColumns = Array.isArray(value.columns) && value.columns.length > 0;
+
+  for (const [key, entry] of entries) {
+    if (!hasNonEmptyValue(entry)) continue;
+    switch (key) {
+      case "summary":
+        if (!nonEmptyString(entry)) return undefined;
+        break;
+      case "rows":
+        if (!Array.isArray(entry) || !entry.every(isRecord)) return undefined;
+        break;
+      case "columns":
+        if (!hasRows || !Array.isArray(entry) || !entry.every(isValidDoneColumn)) return undefined;
+        break;
+      case "schema":
+        if (
+          !hasRows ||
+          usesColumns ||
+          !Array.isArray(entry) ||
+          !entry.every((item) => nonEmptyString(item) !== undefined)
+        ) {
+          return undefined;
+        }
+        break;
+      default:
+        return undefined;
+    }
+  }
+
+  return parsed;
+}
+
+function resolveColumns(
+  rows: Record<string, unknown>[],
+  columns: DoneColumn[] | undefined,
+  secret: string,
+): DoneColumn[] {
+  const resolved: DoneColumn[] = [];
+  const seen = new Set<string>();
+  if (columns) {
+    for (const col of columns) {
+      if (seen.has(col.key)) continue;
+      seen.add(col.key);
+      resolved.push({ key: col.key, label: redact(col.label, secret) });
+    }
+  }
+  for (const row of rows) {
+    for (const key of Object.keys(row)) {
+      if (seen.has(key)) continue;
+      seen.add(key);
+      resolved.push({ key, label: humanizeKey(redact(key, secret)) });
+    }
+  }
+  return resolved;
+}
+
+function fitsCompactTable(rows: Record<string, unknown>[], columns: DoneColumn[], secret: string): boolean {
+  if (columns.length > MAX_COMPACT_TABLE_COLUMNS) return false;
+  for (const col of columns) {
+    if (redact(col.label, secret).trim().length > MAX_COMPACT_CELL_LENGTH) return false;
+  }
+  for (const row of rows) {
+    let rowWidth = 0;
+    for (const col of columns) {
+      const text = plainCellValue(ownRowValue(row, col.key), secret);
+      if (text.length > MAX_COMPACT_CELL_LENGTH) return false;
+      rowWidth += text.length;
+    }
+    if (rowWidth > MAX_COMPACT_ROW_LENGTH) return false;
+  }
+  return true;
+}
+
+function formatRowsAsCards(rows: Record<string, unknown>[], columns: DoneColumn[], secret: string): string {
+  const cards: string[] = [];
+  for (let i = 0; i < rows.length; i += 1) {
+    const row = rows[i];
+    if (!row) continue;
+    const lines: string[] = [];
+    for (const col of columns) {
+      const value = cellValue(ownRowValue(row, col.key), secret);
+      if (!value) continue;
+      const label = escapeMarkdownInline(redact(col.label, secret).trim());
+      lines.push(`- **${label}:** ${value}`);
+    }
+    if (lines.length === 0) continue;
+    if (rows.length > 1) {
+      cards.push(`#### Item ${i + 1}\n\n${lines.join("\n")}`);
+    } else {
+      cards.push(lines.join("\n"));
+    }
+  }
+  return cards.join("\n\n");
 }
 
 function formatRowsMarkdown(
@@ -359,61 +596,231 @@ function formatRowsMarkdown(
   columns: DoneColumn[] | undefined,
   secret: string,
 ): string {
-  let resolvedColumns = columns;
-  if (!resolvedColumns || resolvedColumns.length === 0) {
-    const keys: string[] = [];
-    for (const row of rows) {
-      for (const key of Object.keys(row)) {
-        if (!keys.includes(key)) keys.push(key);
-        if (keys.length >= 6) break;
-      }
-      if (keys.length >= 6) break;
-    }
-    resolvedColumns = keys.map((key) => ({ key, label: humanizeKey(key) }));
-  }
+  const resolvedColumns = resolveColumns(rows, columns, secret);
 
   if (resolvedColumns.length === 0) return "";
   if (resolvedColumns.length === 1) {
     const col = resolvedColumns[0];
     if (!col) return "";
     return rows
-      .map((row) => `- ${cellValue(row[col.key], secret)}`)
+      .map((row) => `- ${cellValue(ownRowValue(row, col.key), secret)}`)
       .filter((line) => line !== "- ")
       .join("\n");
   }
 
+  if (!fitsCompactTable(rows, resolvedColumns, secret)) {
+    return formatRowsAsCards(rows, resolvedColumns, secret);
+  }
+
   const header = `| ${resolvedColumns.map((col) => escapeTableCell(redact(col.label, secret))).join(" | ")} |`;
   const divider = `| ${resolvedColumns.map(() => "---").join(" | ")} |`;
-  const body = rows.map((row) => `| ${resolvedColumns.map((col) => cellValue(row[col.key], secret)).join(" | ")} |`);
+  const body = rows.map(
+    (row) => `| ${resolvedColumns.map((col) => cellValue(ownRowValue(row, col.key), secret)).join(" | ")} |`,
+  );
   return [header, divider, ...body].join("\n");
 }
 
+export function formatDoneResult(doneResult: DoneResult, secret = ""): string {
+  const sections: string[] = [];
+  if (doneResult.summary) {
+    const safeSummary = escapeMarkdownBlock(doneResult.summary, secret);
+    if (safeSummary) sections.push(safeSummary);
+  }
+  if (doneResult.rows && doneResult.rows.length > 0) {
+    const formattedRows = formatRowsMarkdown(doneResult.rows, doneResult.columns, secret);
+    if (formattedRows) sections.push(formattedRows);
+  }
+  return sections.join("\n\n");
+}
+
+function mergePureDoneResults(
+  doneResult: DoneResult | undefined,
+  taskDoneResult: DoneResult,
+  secret: string,
+): { summaries: string[]; rows?: Record<string, unknown>[]; columns?: DoneColumn[] } {
+  const summaries: string[] = [];
+  const addSummary = (raw: string | undefined) => {
+    if (!raw) return;
+    const safe = redact(raw, secret).trim();
+    if (safe && !summaries.includes(safe)) summaries.push(safe);
+  };
+  addSummary(doneResult?.summary);
+  addSummary(taskDoneResult.summary);
+  const rows = taskDoneResult.rows ?? doneResult?.rows;
+  const columns = taskDoneResult.rows ? (taskDoneResult.columns ?? doneResult?.columns) : doneResult?.columns;
+  return { summaries, rows, columns };
+}
+
 export function formatMarkdownResult(taskData: unknown, doneResult: DoneResult | undefined, secret = ""): string {
-  const structured = doneResult ?? extractDoneResult(taskData);
-  if (structured) {
-    const sections: string[] = [];
-    if (structured.summary) {
-      const safeSummary = escapeMarkdownBlock(structured.summary, secret);
-      if (safeSummary) sections.push(safeSummary);
-    }
-    if (structured.rows && structured.rows.length > 0) {
-      const table = formatRowsMarkdown(structured.rows, structured.columns, secret);
-      if (table) sections.push(table);
+  const taskDoneResult = extractLosslessTaskDoneResult(taskData, secret);
+  if (taskDoneResult) {
+    const merged = mergePureDoneResults(doneResult, taskDoneResult, secret);
+    const sections: string[] = merged.summaries.map((summary) => escapeMarkdownBlock(summary, secret)).filter(Boolean);
+    if (merged.rows && merged.rows.length > 0) {
+      const formattedRows = formatRowsMarkdown(merged.rows, merged.columns, secret);
+      if (formattedRows) sections.push(formattedRows);
     }
     if (sections.length > 0) return sections.join("\n\n");
   }
 
+  const sections: string[] = [];
+  if (doneResult) {
+    const rendered = formatDoneResult(doneResult, secret);
+    if (rendered) sections.push(rendered);
+  }
+
+  const doneSummaryOnly =
+    doneResult?.summary && (!doneResult.rows || doneResult.rows.length === 0)
+      ? redact(doneResult.summary, secret).trim()
+      : undefined;
+
   if (Array.isArray(taskData) && taskData.length > 0 && taskData.every(isRecord)) {
-    const table = formatRowsMarkdown(taskData, undefined, secret);
-    if (table) return table;
+    const formattedRows = formatRowsMarkdown(taskData, undefined, secret);
+    if (formattedRows) sections.push(formattedRows);
+  } else if (typeof taskData === "string" && taskData.trim()) {
+    const plainTaskText = redact(taskData.trim(), secret);
+    if (plainTaskText && plainTaskText !== doneSummaryOnly) {
+      const safeText = escapeMarkdownBlock(taskData, secret);
+      if (safeText) sections.push(safeText);
+    }
+  } else if (taskData != null) {
+    const fenced = fencedText(taskData, "", secret);
+    if (fenced) sections.push(fenced);
+  }
+
+  return sections.length > 0 ? sections.join("\n\n") : "The task finished without returning a result.";
+}
+
+function formatRowsPlainText(
+  rows: Record<string, unknown>[],
+  columns: DoneColumn[] | undefined,
+  secret: string,
+): string {
+  const resolvedColumns = resolveColumns(rows, columns, secret);
+  if (resolvedColumns.length === 0) return "";
+  const blocks: string[] = [];
+  for (let i = 0; i < rows.length; i += 1) {
+    const row = rows[i];
+    if (!row) continue;
+    const lines: string[] = [];
+    for (const col of resolvedColumns) {
+      const value = plainCellValue(ownRowValue(row, col.key), secret);
+      if (!value) continue;
+      lines.push(`${redact(col.label, secret).trim()}: ${value}`);
+    }
+    if (lines.length === 0) continue;
+    blocks.push(rows.length > 1 ? `Item ${i + 1}\n${lines.join("\n")}` : lines.join("\n"));
+  }
+  return blocks.join("\n\n");
+}
+
+function formatTaskDataPlainText(taskData: unknown, secret: string): string {
+  if (Array.isArray(taskData) && taskData.length > 0 && taskData.every(isRecord)) {
+    const rowsText = formatRowsPlainText(taskData, undefined, secret);
+    if (rowsText) return rowsText;
   }
 
   if (typeof taskData === "string" && taskData.trim()) {
-    const safeText = escapeMarkdownBlock(taskData, secret);
-    if (safeText) return safeText;
+    return redact(taskData.trim(), secret);
   }
 
-  return fencedText(taskData, "The task finished without returning a result.", secret);
+  if (taskData != null) {
+    const json = JSON.stringify(taskData, null, 2);
+    if (json?.trim()) return redact(json, secret);
+  }
+
+  return "";
+}
+
+export function formatPlainResult(taskData: unknown, doneResult: DoneResult | undefined, secret = ""): string {
+  const taskDoneResult = extractLosslessTaskDoneResult(taskData, secret);
+  if (taskDoneResult) {
+    const merged = mergePureDoneResults(doneResult, taskDoneResult, secret);
+    const sections = [...merged.summaries];
+    if (merged.rows && merged.rows.length > 0) {
+      const rowsText = formatRowsPlainText(merged.rows, merged.columns, secret);
+      if (rowsText) sections.push(rowsText);
+    }
+    if (sections.length > 0) return sections.join("\n\n");
+  }
+
+  const doneSections: string[] = [];
+  if (doneResult) {
+    if (doneResult.summary) {
+      const safeSummary = redact(doneResult.summary, secret).trim();
+      if (safeSummary) doneSections.push(safeSummary);
+    }
+    if (doneResult.rows && doneResult.rows.length > 0) {
+      const rowsText = formatRowsPlainText(doneResult.rows, doneResult.columns, secret);
+      if (rowsText) doneSections.push(rowsText);
+    }
+  }
+
+  const dataText = formatTaskDataPlainText(taskData, secret);
+  if (doneSections.length > 0 && dataText) {
+    if (doneSections.length === 1 && doneSections[0] === dataText) {
+      return doneSections[0];
+    }
+    return [...doneSections, dataText].join("\n\n");
+  }
+  if (dataText) return dataText;
+  if (doneSections.length > 0) return doneSections.join("\n\n");
+
+  return "";
+}
+
+export function formatTaskOutputForClipboard(input: {
+  task?: Lusor.AgentTaskStatus;
+  errorMessage?: string;
+  timeline: TaskTimeline;
+  secret?: string;
+}): string {
+  const secret = input.secret ?? "";
+  const { task, errorMessage, timeline } = input;
+
+  if (task !== undefined) {
+    switch (task.status) {
+      case "completed":
+        return (
+          formatPlainResult(task.data, timeline.doneResult, secret) || "The task finished without returning a result."
+        );
+      case "failed": {
+        if (typeof task.error === "string" && task.error.trim()) {
+          return redact(task.error.trim(), secret);
+        }
+        if (task.error != null) {
+          return redact(JSON.stringify(task.error, null, 2), secret);
+        }
+        return "The task failed without returning a reason.";
+      }
+      case "cancelled":
+        return "The task stopped before it finished.";
+      case "processing":
+      case "awaiting_human": {
+        const parts: string[] = [`Status: ${taskTitles[task.status]}`];
+        if (timeline.prompt) parts.push(`Task: ${redact(timeline.prompt, secret)}`);
+        if (timeline.activeNext) parts.push(`Next: ${redact(timeline.activeNext, secret)}`);
+        if (timeline.steps.length > 0) {
+          const stepLines = timeline.steps.map(
+            (step) =>
+              `${step.index}. ${redact(step.label, secret)}${step.preview ? `: ${redact(step.preview, secret)}` : ""}`,
+          );
+          parts.push(`Steps:\n${stepLines.join("\n")}`);
+        }
+        return parts.join("\n\n");
+      }
+      default: {
+        const _exhaustive: never = task.status;
+        return _exhaustive;
+      }
+    }
+  }
+
+  if (errorMessage !== undefined) {
+    return redact(errorMessage, secret);
+  }
+
+  return "";
 }
 
 export type ReplayTarget = {

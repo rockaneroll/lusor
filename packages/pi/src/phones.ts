@@ -150,7 +150,7 @@ export function registerPhones(pi: ExtensionAPI): void {
     name: "lusor_interact",
     label: "Lusor interact",
     description:
-      "Work on a phone screen turn by turn. Start from url with a prompt (for the agent), code (a JavaScript script that uses page) or direct (exact phone actions run in order, no model); or send direct alone to act on the screen the phone shows now. A direct state action returns seq and generational element refs (e0, e1, ...) for tap and fill, and a stale ref fails with stale_ref carrying a fresh screen in output for one-turn recovery. Continue the same task with id and the next prompt, code or direct; id alone reads the last turn. formats returns the screen the turn ends on. Finish with id and stop: true. In local mode each turn runs to its end in the call, and the task's id starts with local-.",
+      "Work on a phone screen turn by turn. Start from url with a prompt (for the agent), code (a JavaScript script that uses phone) or direct (exact phone actions run in order, no model); or send direct alone to act on the screen the phone shows now. A direct state action returns seq and generational element refs (e0, e1, ...) for tap and fill, and a stale ref fails with stale_ref carrying a fresh screen in output for one-turn recovery. Continue the same task with id and the next prompt, code or direct; id alone reads the last turn. formats returns the screen the turn ends on. Finish with id and stop: true. In local mode each turn runs to its end in the call, and the task's id starts with local-.",
     promptSnippet: "Drive one phone screen turn by turn with a prompt, a script or exact actions",
     parameters: Type.Object({
       url: Type.Optional(Type.String({ description: "The app address to open first, app://<app>/<path>, or an https page on Android." })),
@@ -160,7 +160,7 @@ export function registerPhones(pi: ExtensionAPI): void {
         Type.String({
           minLength: 1,
           description:
-            'JavaScript run with page: declarative locators like await page.getByText("Search").tap(), or snapshot refs via await page.snapshot(), page.getByRef(ref, seq?), page.tap({ ref, seq? }), page.longTap({ ref, seq? }), and page.fill({ ref, seq? }, value).',
+            'JavaScript run with phone: call const snap = await phone.snapshot() for { seq, elements }, then pass targets directly to phone.tap(), phone.longTap(), phone.type(), phone.wait(), phone.text(), phone.visible(), or phone.count() using { ref, seq? }, { text | desc | res, index? }, or { describe } ({ x, y } coordinates apply to phone.tap() and phone.longTap() only), plus phone.press(key), phone.back(), phone.home(), phone.scroll(direction), phone.swipe(...), phone.open(appOrUrl), and phone.screenshot().',
         }),
       ),
       direct: Type.Optional(

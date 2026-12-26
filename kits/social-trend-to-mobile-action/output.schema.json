@@ -1,0 +1,104 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "SocialTrendToMobileActionReport",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "app",
+    "query",
+    "videosAnalyzed",
+    "discoveredVideos",
+    "selectedCreator",
+    "mobileAction"
+  ],
+  "properties": {
+    "app": {
+      "type": "string",
+      "enum": ["youtube", "tiktok", "instagram"]
+    },
+    "query": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "videosAnalyzed": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "discoveredVideos": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "handle",
+          "caption",
+          "likes",
+          "likesApprox",
+          "comments",
+          "scenes"
+        ],
+        "properties": {
+          "handle": { "type": "string", "minLength": 1 },
+          "caption": { "type": "string" },
+          "likes": { "type": "string" },
+          "likesApprox": { "type": "integer", "minimum": 0 },
+          "comments": { "type": "string" },
+          "scenes": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 }
+          }
+        }
+      }
+    },
+    "selectedCreator": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["handle", "selectionReason"],
+      "properties": {
+        "handle": { "type": "string", "minLength": 1 },
+        "selectionReason": { "type": "string", "minLength": 1 }
+      }
+    },
+    "mobileAction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "app",
+        "actionTaken",
+        "writeActionExecuted",
+        "channelName",
+        "handle",
+        "subscribers",
+        "videoCount",
+        "bio",
+        "topTitles"
+      ],
+      "properties": {
+        "app": {
+          "type": "string",
+          "enum": ["youtube", "tiktok", "instagram"]
+        },
+        "actionTaken": {
+          "type": "string",
+          "enum": ["inspected_profile"]
+        },
+        "writeActionExecuted": {
+          "type": "boolean",
+          "const": false,
+          "description": "Always false in this read-only runner. Reflects the read-only Stage 2 prompt constraint and no runner-initiated write actions, not a server-audited trace of UI taps."
+        },
+        "channelName": { "type": "string", "minLength": 1 },
+        "handle": { "type": "string", "minLength": 1 },
+        "subscribers": { "type": "string", "minLength": 1 },
+        "videoCount": { "type": "string" },
+        "bio": { "type": "string" },
+        "topTitles": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        }
+      }
+    }
+  }
+}

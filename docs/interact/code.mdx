@@ -1,10 +1,10 @@
 ---
-title: "Playwright-style code turns"
+title: "Code turns"
 sidebarTitle: "Code turns"
-description: "Run a Playwright-style JavaScript script on the page handle for native iPhone and Android apps, with no agent model. Find an element with a locator, then tap it, fill it or read it."
+description: "Run a JavaScript script on the flat phone handle for native iPhone and Android apps, with no agent model. Pass a snapshot ref, target selector, description, or point directly to each phone verb."
 ---
 
-A `code` turn runs JavaScript on the `page` handle, with no agent model. It uses Playwright-style locators on native apps: find an element, then tap it, fill it or read it. Native apps have no DOM, so Lusor matches the locators against the accessibility tree and the screen. See [Playwright on real phones](/playwright) for running Playwright itself against Chrome on Android. A script that returns a value answers it as `output`, rendered as text.
+A `code` turn runs JavaScript on the flat `phone` handle, with no agent model. Pass a snapshot ref, declarative target, description, or coordinate directly to phone-native verbs such as `phone.tap`, `phone.type`, `phone.wait`, and `phone.text`. Native apps have no DOM, so Lusor matches targets against the accessibility tree and the screen. To run Playwright itself against Chrome on Android over CDP, see [Playwright on Android Chrome](/playwright). A script that returns a value answers it as `output`, rendered as text.
 
 ## Run a script
 
@@ -19,7 +19,7 @@ curl "https://api.lusor.ai/v1/interact" \
   -d @- <<'EOF'
 {
   "url": "app://settings",
-  "code": "await page.getByTestId(\"com.android.settings:id/search_action_bar\").tap();\nawait page.getByText(\"Search settings\").fill(\"battery\");\nawait page.keyboard.press(\"Enter\");\nawait page.getByText(\"Battery\").first().tap();\nreturn await page.getByDescription(\"the battery percentage at the top\").textContent();"
+  "code": "await phone.tap({ id: \"com.android.settings:id/search_action_bar\" });\nawait phone.type({ text: \"Search settings\" }, \"battery\");\nawait phone.press(\"Enter\");\nawait phone.tap({ text: \"Battery\", index: 0 });\nreturn await phone.text({ describe: \"the battery percentage at the top\" });"
 }
 EOF
 ```
@@ -31,11 +31,11 @@ const lusor = new LusorClient({ apiKey: process.env.LUSOR_API_KEY! });
 
 const battery = await lusor.interact("app://settings", {
   code: `
-    await page.getByTestId("com.android.settings:id/search_action_bar").tap();
-    await page.getByText("Search settings").fill("battery");
-    await page.keyboard.press("Enter");
-    await page.getByText("Battery").first().tap();
-    return await page.getByDescription("the battery percentage at the top").textContent();
+    await phone.tap({ id: "com.android.settings:id/search_action_bar" });
+    await phone.type({ text: "Search settings" }, "battery");
+    await phone.press("Enter");
+    await phone.tap({ text: "Battery", index: 0 });
+    return await phone.text({ describe: "the battery percentage at the top" });
   `,
 });
 console.log(battery.output);
@@ -43,7 +43,7 @@ console.log(battery.output);
 
 </CodeGroup>
 
-Send the next script to the same task with `POST /v1/interact/{id}`. It starts on the screen the last turn ended on. Here it opens Settings again, scrolls to About phone and reads the Android version:
+Send the next script to the same task with `POST /v1/interact/{id}`. It starts on the screen the last turn ended on. Here it opens Settings again, scrolls to About phone, and reads the Android version:
 
 <CodeGroup>
 
@@ -53,7 +53,7 @@ curl "https://api.lusor.ai/v1/interact/$TASK_ID" \
   -H "Content-Type: application/json" \
   -d @- <<'EOF'
 {
-  "code": "await page.goto(\"app://settings\");\nawait page.scroll(\"down\");\nawait page.getByLabel(\"About phone\").tap();\nreturn await page.getByDescription(\"the Android version number\").textContent();",
+  "code": "await phone.open(\"app://settings\");\nawait phone.scroll(\"down\");\nawait phone.tap({ desc: \"About phone\" });\nreturn await phone.text({ describe: \"the Android version number\" });",
   "formats": ["markdown"]
 }
 EOF
@@ -62,10 +62,10 @@ EOF
 ```ts TypeScript
 const about = await lusor.interact(battery.id, {
   code: `
-    await page.goto("app://settings");
-    await page.scroll("down");
-    await page.getByLabel("About phone").tap();
-    return await page.getByDescription("the Android version number").textContent();
+    await phone.open("app://settings");
+    await phone.scroll("down");
+    await phone.tap({ desc: "About phone" });
+    return await phone.text({ describe: "the Android version number" });
   `,
   formats: ["markdown"],
 });
@@ -80,80 +80,83 @@ From the CLI, `npx lusor-ai interact` accepts `--code-file <path>` (or `--code-f
 
 ```bash
 npx lusor-ai interact --cloud --id "$TASK_ID" --code-file ./steps.js
-printf 'const snap = await page.snapshot();\nreturn snap.elements.map((e) => e.text);\n' | npx lusor-ai interact --cloud --id "$TASK_ID" --code-file -
+printf 'const snap = await phone.snapshot();\nreturn snap.elements.map((e) => e.text);\n' | npx lusor-ai interact --cloud --id "$TASK_ID" --code-file -
 ```
 
-## The `page` handle
+## The `phone` handle
 
-Find an element with one of five locators:
+Every script receives the flat `phone` handle. There is no `page` object and no chained locator API.
 
-| Locator | Finds |
+### Target forms
+
+Pass a target directly to targeting verbs (`phone.tap`, `phone.longTap`, `phone.type`, `phone.press`, `phone.wait`, `phone.text`, `phone.visible`, and `phone.count`):
+
+| Target | Matches |
 | --- | --- |
-| `page.getByRef(ref, seq?)` | An element by its generational snapshot `ref` (`"e0"`, `"@e0"`, `"s1:e0"` or `{ ref, seq }`) from `page.snapshot()`. |
-| `page.getByText(text)` | The words drawn on the screen. |
-| `page.getByLabel(label)` | An accessibility label. On Android, an element's text, or its content description when it shows no text. |
-| `page.getByTestId(id)` | An element id: an Android resource id or an iPhone accessibility identifier. On Android, only the part after the last `/` is compared. |
-| `page.getByDescription(words)` | An element described in plain words, such as `"the search field at the top"`. The screen checker finds it. |
+| `"e4"` or `{ ref, seq? }` | An element by its generational snapshot `ref` (`"e0"`, `"@e0"`, `"s1:e0"`, or `{ ref, seq }`) from `phone.snapshot()`. |
+| `{ text, index? }` | Visible text drawn on the screen. Optional 0-based `index` picks one match when several exist. |
+| `{ desc, index? }` | An accessibility label. On Android, an element's text or its content description when it shows no text. Supports 0-based `index`. |
+| `{ id, index? }` | An element id: an Android resource id or an iPhone accessibility identifier. On Android, only the part after the last `/` is compared. Supports 0-based `index`. `{ res, index? }` is accepted as an input alias, and passing both `id` and `res` together is rejected. |
+| `{ describe }` | An element described in plain words, such as `"the search field at the top"`. Does not take `index`. |
+| `{ x, y }` | Screen coordinates in pixels. Supported on `phone.tap` and `phone.longTap`. |
 
-A locator has these methods:
+### Verbs
 
 | Method | What it does |
 | --- | --- |
-| `tap()`, `click()` | Taps the element. |
-| `longTap({ duration })` | Holds a tap on the element. `duration` is in milliseconds. |
-| `fill(value)` | Replaces text in a text field, or sets a supported slider (for example `"30%"`) or an iPhone picker wheel (for example `"35"`). |
-| `press(key)` | Presses a key with the element focused. |
-| `textContent()` | Returns the element's text. |
-| `isVisible()` | Returns `true` when the element is on the screen. |
-| `count()` | Returns how many elements match. |
-| `waitFor({ state })` | Waits until the element is `"visible"`, the default, or `"hidden"` (or `"detached"`). On a `getByRef` locator, checks visibility once against that snapshot ref, throwing `TimeoutError` if visibility does not match or `StaleRefError` if the ref is stale. |
-| `scrollIntoViewIfNeeded()` | Scrolls until the element is on the screen. See [Scrolling to an element](#scrolling-to-an-element). |
-| `first()`, `nth(i)` | Picks the first match, or the match at 0-based index `i`, on `getByText`, `getByLabel`, and `getByTestId` locators for `text`, `desc`, and `res` selectors. Not supported on `getByRef` or `getByDescription`. |
+| `phone.snapshot(options?)` | Reads the current screen and returns `{ seq, app, title, elements }` with a monotonic `seq`. Each element uses `{ ref, type, text, desc, res, box }` with a generational `ref` such as `"e0"`, `"e1"`, ... (note `type`, `box`, and `res` here versus `class`, `frame`, and `id` in `direct` `state`). On iPhone, pass `{ full: true }` to include the full accessibility tree when an element is missing from the default filtered tree. |
+| `phone.screenshot()` | Captures a screenshot of the current screen. |
+| `phone.tap(target, opts?)` | Taps a target (`"e4"`, `{ ref, seq? }`, `{ text, index? }`, `{ desc, index? }`, `{ id, index? }`, `{ describe }`, or `{ x, y }`). Optional `{ timeout }` sets the wait timeout in milliseconds. |
+| `phone.longTap(target, opts?)` | Holds a tap on a target. Optional `{ duration, timeout }` are in milliseconds. |
+| `phone.type(target, text, opts?)` | Focuses a target and replaces text in a text field, or sets a supported slider (for example `"30%"`) or an iPhone picker wheel (for example `"35"`). Optional `{ timeout }` is in milliseconds. |
+| `phone.press(key, target?, opts?)` | Presses a key such as `"Enter"`. When `target` is given, focuses that target first. Optional `{ timeout }` is in milliseconds. |
+| `phone.back()` | Goes back one screen. |
+| `phone.home()` | Returns to the home screen. |
+| `phone.scroll(direction)` | Scrolls half a screen. `direction` is `"up"`, `"down"`, `"left"`, or `"right"` and names the content to show, so `"down"` shows lower rows. |
+| `phone.swipe(from, to)` | Swipes across the screen. Accepts `(from, to)`, `{ from, to }`, `{ startX, startY, endX, endY }`, or a direction string. |
+| `phone.open(target, opts?)` | Opens an `app://...` address, `https://...` URL, or custom scheme/intent (`{ app?, action?, extras?, freshLaunch? }`). `freshLaunch: true` stops the app and launches it cold first. See [Open the app cold](/interact#open-the-app-cold). |
+| `phone.wait(msOrTarget, opts?)` | Waits `ms` milliseconds (`phone.wait(500)`), or waits for a target (`phone.wait(target, { state, scroll?, timeout? })`, where `state` is `"visible"` or `"gone"`). Pass `scroll: true` to scroll the list while waiting for an off-screen target. |
+| `phone.text(target)` | Returns the matching element's text. |
+| `phone.visible(target)` | Returns `true` when the matching element is on the screen. |
+| `phone.count(target)` | Returns how many elements match the target. |
 
-`tap`, `click`, `longTap`, `fill`, `press`, `waitFor` and `scrollIntoViewIfNeeded` take a `timeout` in milliseconds.
-
-`page` itself has these methods:
+### OS shortcuts
 
 | Method | What it does |
 | --- | --- |
-| `page.snapshot(options?)` | Reads the current screen and returns `{ seq, app, title, elements }` with a monotonic `seq`. Each element uses `{ ref, type, text, desc, res, box }` with a generational `ref` such as `"e0"`, `"e1"`, ... (note `type`, `box`, and `res` here versus `class`, `frame`, and `id` in `direct` `state`). On iPhone, pass `{ full: true }` to include the full accessibility tree when an element is missing from the default filtered tree. |
-| `page.tap(target, { timeout }?)` | Taps a snapshot ref such as `"e0"` or `{ ref, seq? }`, a declarative target such as `{ text }`, `{ desc }`, `{ res }`, or `{ describe }`, or `{ x, y }` coordinates. Optional 0-based `index` applies to `{ text }`, `{ desc }`, and `{ res }` selectors, not `{ ref }` or `{ describe }`. |
-| `page.longTap(target, { duration, timeout }?)` | Holds a tap on a snapshot ref or target. `duration` is in milliseconds. |
-| `page.fill(target, value, { timeout }?)` | Focuses a snapshot ref or target and replaces text in a text field, or sets a supported slider (for example `"30%"`) or an iPhone picker wheel (for example `"35"`). |
-| `page.goto(url, { app, freshLaunch })` | Opens an address the way a start from an address does. `app` names the app that opens a web address. `freshLaunch: true` stops the app and launches it cold first. When the phone cannot stop the app, or the stop fails or is refused, the open backs out as by default. See [Open the app cold](/interact#open-the-app-cold). |
-| `page.goBack()` | Goes back one screen. |
-| `page.keyboard.press(key)` | Presses a key, such as `"Enter"`. |
-| `page.scroll(direction)` | Scrolls half a screen. `direction` is `"up"`, `"down"`, `"left"` or `"right"` and names the content to show, so `"down"` shows lower rows. |
-| `page.swipe({ from: { x, y }, to: { x, y } })` | Swipes between two points on the screen. |
-| `page.waitForTimeout(ms)` | Waits `ms` milliseconds. |
+| `phone.clipboard.get()` | Reads the current clipboard text. |
+| `phone.clipboard.set(text)` | Writes `text` to the phone's clipboard. |
+| `phone.notifications.list()` | Lists current notifications on the phone. |
+| `phone.files.push(remotePath, contentBase64)` | Writes base64-encoded file bytes to `remotePath` on the phone. Android-only. |
+| `phone.files.pull(remotePath)` | Reads a file from `remotePath` on the phone. Android-only. |
 
 ## Snapshot refs and StaleRefError
 
-Call `await page.snapshot()` to inspect the current screen. It returns `{ seq, app, title, elements }`, where each element uses `{ ref, type, text, desc, res, box }` with a generational `ref` (`"e0"`, `"e1"`, ...). Unlike `direct` `state`, which uses `class`, `frame`, and `id`, `page.snapshot()` uses `type`, `box`, and `res`. Pass a ref directly to `page.tap`, `page.longTap`, `page.fill`, or `page.getByRef(ref, seq?)`:
+Call `await phone.snapshot()` to inspect the current screen. It returns `{ seq, app, title, elements }`, where each element uses `{ ref, type, text, desc, res, box }` with a generational `ref` (`"e0"`, `"e1"`, ...). Unlike `direct` `state`, which uses `class`, `frame`, and `id`, `phone.snapshot()` uses `type`, `box`, and `res`. Pass a ref directly to `phone.tap`, `phone.longTap`, `phone.type`, `phone.press`, `phone.wait`, `phone.text`, `phone.visible`, or `phone.count`:
 
 ```js
-const snap = await page.snapshot();
+const snap = await phone.snapshot();
 const search = snap.elements.find((el) => el.text === "Search settings");
-await page.fill({ ref: search.ref, seq: snap.seq }, "battery");
-await page.keyboard.press("Enter");
+await phone.type({ ref: search.ref, seq: snap.seq }, "battery");
+await phone.press("Enter");
 
-const results = await page.snapshot();
+const results = await phone.snapshot();
 const battery = results.elements.find((el) => el.text === "Battery");
-await page.getByRef(battery.ref, results.seq).tap();
+await phone.tap({ ref: battery.ref, seq: results.seq });
 ```
 
-Each `ref` is tied to its snapshot `seq`. Any screen-changing action invalidates earlier refs, so call `await page.snapshot()` again after a tap, fill, scroll or navigation before targeting another ref.
+Each `ref` is tied to its snapshot `seq`. Any screen-changing action invalidates earlier refs, so call `await phone.snapshot()` again after a tap, type, scroll, or navigation before targeting another ref.
 
-If your script targets a ref from an older or invalidated snapshot, or a ref from an earlier turn after the phone changed, nothing is tapped or typed. The call throws an error whose message starts with `StaleRefError:` and may include fresh screen text rather than a structured snapshot object. Catch it and call `page.snapshot()` for structured recovery inside the same script:
+If your script targets a ref from an older or invalidated snapshot, or a ref from an earlier turn after the phone changed, nothing is tapped or typed. The call throws an error whose message starts with `StaleRefError:` and may include fresh screen text rather than a structured snapshot object. Catch it and call `phone.snapshot()` for structured recovery inside the same script:
 
 ```js
 try {
-  await page.tap({ ref: target.ref, seq: snap.seq });
+  await phone.tap({ ref: target.ref, seq: snap.seq });
 } catch (err) {
   if (String(err?.message ?? "").startsWith("StaleRefError:")) {
-    const fresh = await page.snapshot();
+    const fresh = await phone.snapshot();
     const updated = fresh.elements.find((el) => el.text === "Battery");
-    if (updated) await page.tap({ ref: updated.ref, seq: fresh.seq });
+    if (updated) await phone.tap({ ref: updated.ref, seq: fresh.seq });
   } else {
     throw err;
   }
@@ -162,21 +165,22 @@ try {
 
 If a `StaleRefError` is not caught, the turn ends as `failed` and `error` holds the `StaleRefError:` message.
 
-## Methods and options the runner doesn't know
+## Waiting and scrolling to a target
 
-A method that `page`, a locator or `page.keyboard` doesn't have fails the turn with `is not supported in interact code yet`, for example `page.mouse` or `locator.dblclick()`.
+Pass `{ scroll: true }` to `phone.wait(target, { state: "visible", scroll: true })` to scroll a list until the target appears. How it scrolls depends on the turn's `read`:
 
-Options are different. A method reads only the options listed above and ignores any other property in its options object. `tap({ force: true })` taps as `tap()` does, and `click({ button: "right" })` is an ordinary tap. Don't rely on an unsupported option to fail the turn. Two options are refused:
+- **`"hybrid"`, the default, and `"tree"`.** Every declarative target scrolls the list until the element shows.
+- **`"screen"`.** Targets with `{ text }`, `{ desc }`, or `{ id }` scroll the screen pictures to find the element. A `{ describe }` target only waits for the element to appear and does not scroll. Call `phone.scroll("down")` first when the described element is off the screen.
 
-- `page.scroll(direction, { behavior })` fails the turn. A scroll has no `behavior`.
-- `page.swipe({ from, to, duration })` fails the turn. A swipe has no `duration`.
+On a snapshot `{ ref, seq }` target, `phone.wait(target, { state })` checks visibility once against that snapshot ref, throwing `TimeoutError` if visibility does not match or `StaleRefError` if the ref is stale.
 
-## Scrolling to an element
+## Unknown methods and options
 
-`scrollIntoViewIfNeeded()` waits for the element and scrolls the list to find it. How it scrolls depends on the turn's `read`:
+Calling a method that `phone` does not define fails the turn. Unknown option keys in an options object are ignored unless explicitly rejected:
 
-- **`"hybrid"`, the default, and `"tree"`.** Every locator scrolls the list until the element shows.
-- **`"screen"`.** A locator made with `getByText`, `getByLabel` or `getByTestId` scrolls the screen pictures to find the element. A `getByDescription` locator only waits for the element to appear and does not scroll. Call `page.scroll()` first when the element described is off the screen.
+- `phone.scroll(direction, { behavior })` fails the turn. A scroll has no `behavior`.
+- `phone.swipe` with a `duration` option fails the turn. A swipe has no `duration`.
+- Passing both `id` and `res` in the same target object fails the turn.
 
 ## What a code turn costs
 
@@ -191,7 +195,7 @@ A `code` turn costs 2 credits per started minute of the script's runner, so at l
   <Card title="Turns and sessions" icon="layer-group" href="/interact/sessions">
     Continue a task, stop a turn, and retry safely.
   </Card>
-  <Card title="Playwright on real phones" icon="code" href="/playwright">
-    Connect Playwright to Chrome on Android or use Playwright-style locators on native apps.
+  <Card title="Playwright on Android Chrome" icon="chrome" href="/playwright">
+    Connect Playwright or Puppeteer to Chrome on an Android phone over CDP.
   </Card>
 </CardGroup>

@@ -23,7 +23,7 @@ export function parseIphoneApps(outcome: VerbOutcome): IphoneAppsResult {
   return { ok: true, apps: apps.slice(0, MAX_APPS), truncated: apps.length > MAX_APPS };
 }
 
-export function iphoneAppsText(result: IphoneAppsResult, openTool: "open_app" | "device_openApp"): string {
+export function iphoneAppsText(result: IphoneAppsResult, openTool: "open_app" | "phone_open"): string {
   const onScreen = "Find the app on the home screen or with search (swipe down on the home screen) instead.";
   if (!result.ok) {
     return "unavailable" in result

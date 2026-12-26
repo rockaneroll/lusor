@@ -73,16 +73,18 @@ export function registerToolEvents(mobile: MobileSession): void {
     if (deviceStop) return { block: true, reason: deviceStop.message };
     const pageScript = pageScriptRefusal(event.toolName, event.input);
     if (pageScript) return { block: true, reason: pageScript };
-    if (event.toolName === "type" || event.toolName === "type_text" || event.toolName === "set_value" || event.toolName === "device_fill") {
+    if (event.toolName === "type" || event.toolName === "type_text" || event.toolName === "set_value" || event.toolName === "phone_type") {
       try {
-        readEvidence.noteTyped(event.toolName === "device_fill"
-          ? { text: (event.input as { value?: unknown } | null)?.value }
+        const inp = event.input as { text?: unknown; value?: unknown } | null;
+        readEvidence.noteTyped(event.toolName === "phone_type"
+          ? { text: inp?.text ?? inp?.value }
           : event.input);
       } catch {}
     }
     try {
-      const texts = event.toolName === "device_fill"
-        ? typedTexts("type", { text: (event.input as { value?: unknown } | null)?.value })
+      const inp = event.input as { text?: unknown; value?: unknown } | null;
+      const texts = event.toolName === "phone_type"
+        ? typedTexts("type", { text: inp?.text ?? inp?.value })
         : typedTexts(event.toolName, event.input);
       for (const t of texts) { provenance.noteTyped(t); sourceCorpus.typed(t); }
     } catch {}
@@ -92,7 +94,7 @@ export function registerToolEvents(mobile: MobileSession): void {
         block: true,
         reason:
           `'${event.toolName}' cannot be called inside codemode; call '${event.toolName}' directly as a top-level tool outside codemode. ` +
-          `Inside codemode, use page.* or script tools: ${[...DEVICE_SCRIPT_TOOLS].join(", ")}.`,
+          `Inside codemode, use phone.* or script tools: ${[...DEVICE_SCRIPT_TOOLS].join(", ")}.`,
       };
     }
     return undefined;
@@ -330,9 +332,9 @@ export function registerToolEvents(mobile: MobileSession): void {
     };
     appMap.endSteps();
     const appMapVerbName: Record<string, string> = {
-      device_tap: "tap", device_longTap: "tap", device_fill: "type", device_scroll: "swipe",
-      device_swipe: "swipe", device_openApp: "open_app", device_back: "back",
-      device_pressHome: "home", device_press: "key",
+      phone_tap: "tap", phone_longTap: "tap", phone_type: "type", phone_scroll: "swipe",
+      phone_swipe: "swipe", phone_open: "open_app", phone_back: "back",
+      phone_home: "home", phone_press: "key",
     };
     appMap.noteAction(metadata?.screenBefore, appMapAction(appMapVerbName[toolName] ?? toolName, (metadata?.args ?? {}) as Record<string, unknown>, metadata?.appMapTarget ?? ""),
       metadata && mobile.screenReadSeq !== metadata.screenSeq ? mobile.currentScreen : null);

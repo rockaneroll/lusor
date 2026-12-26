@@ -60,7 +60,7 @@ describe("readInteractCodeFile", () => {
   test("reads a multi-line CRLF script and strips a single leading UTF-8 BOM", async () => {
     const dir = makeTempDir();
     const file = join(dir, "steps.js");
-    const script = 'const snap = await page.snapshot();\r\nreturn snap.elements.map((e) => e.text);\r\n';
+    const script = 'const snap = await phone.snapshot();\r\nreturn snap.elements.map((e) => e.text);\r\n';
     writeFileSync(file, `\uFEFF${script}`, "utf8");
 
     const result = await readInteractCodeFile(file);
@@ -228,7 +228,7 @@ describe("lusor-local interact --code-file", () => {
     const dir = makeTempDir();
     const artifacts = join(dir, "artifacts");
     const scriptPath = join(dir, "valid.js");
-    writeFileSync(scriptPath, "\uFEFFconst snap = await page.snapshot();\r\nreturn snap.seq;\r\n", "utf8");
+    writeFileSync(scriptPath, "\uFEFFconst snap = await phone.snapshot();\r\nreturn snap.seq;\r\n", "utf8");
 
     const fileRun = await runMainCaptured([
       "interact",
@@ -247,7 +247,7 @@ describe("lusor-local interact --code-file", () => {
       ["bun", "run", "src/lusor-local.ts", "interact", "--id", FAKE_SESSION_ID, "--artifacts", artifacts, "--code-file", "-"],
       {
         cwd: AGENT_SERVICE_DIR,
-        stdin: Buffer.from("const snap = await page.snapshot();\nreturn snap.elements.length;\n", "utf8"),
+        stdin: Buffer.from("const snap = await phone.snapshot();\nreturn snap.elements.length;\n", "utf8"),
       },
     );
     expect(okStdin.exitCode).toBe(2);
@@ -267,11 +267,13 @@ describe("lusor-local interact --code-file", () => {
     expect(emptyStdinJson.error).toContain("--code-file");
   });
 
-  test("--help documents --code-file and direct state vs page.snapshot() fields", async () => {
+  test("--help documents --code-file and direct state vs phone.snapshot() fields", async () => {
     const { code, stdout } = await runMainCaptured(["--help"]);
     expect(code).toBe(0);
     expect(stdout).toContain("--code-file <path");
     expect(stdout).toContain("Windows .cmd");
+    expect(stdout).toContain("phone.snapshot()");
+    expect(stdout).not.toContain("page.snapshot()");
     expect(stdout).toContain("{ref, frame, text, desc, id, class, value}");
     expect(stdout).toContain("{seq, app, title, elements}");
     expect(stdout).toContain("{ref, type, text, desc, res, box}");

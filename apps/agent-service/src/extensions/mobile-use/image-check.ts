@@ -21,21 +21,21 @@ export function registerImageCheck(mobile: MobileSession): void {
     promptSnippet: toolSnippet("check_image"),
     description: toolSnippet("check_image") + " The check does not act on the device. Act on the most probable answer rather than asking the same question again in other words. " +
       `images: up to ${IMAGE_CHECK_MAX_IMAGES}, name → \"screen\" (the whole screen), ` +
-      "{ref: \"e2\"} (or {ref: \"e2\", seq: 3} from the latest device_snapshot), or {box: [x1, y1, x2, y2]} (in tap coordinates). All are cut from one new capture. Each is fitted to the checker: larger than 540×1200 is shrunk, " +
+      "{ref: \"e2\"} (or {ref: \"e2\", seq: 3} from the latest phone_snapshot), or {box: [x1, y1, x2, y2]} (in tap coordinates). All are cut from one new capture. Each is fitted to the checker: larger than 540×1200 is shrunk, " +
       `a shorter side under 280 pixels is enlarged pixel-for-pixel or padded with grey. checks: up to ${IMAGE_CHECK_MAX_CHECKS}, id → {instructions, criteria?}; name the images ` +
       `in the instructions in backticks (\`ref\`). Without criteria (or with {}) a check returns the probability of yes; with 2–${IMAGE_CHECK_MAX_CRITERIA} criteria (id → description) it returns ` +
       "the chosen id and every criterion's probability. A check that uses an unusable image is refused with the fix; the other checks still run. " +
       "To find which of several look-alike options matches a reference, give the reference and each " +
-      "candidate its own image (by {ref} from the current snapshot, then act on the winner with device_tap({selector: {ref}})) and ask which candidate matches the reference; never ask about a position inside one full-screen image. " +
+      "candidate its own image (by {ref} from the current snapshot, then act on the winner with phone_tap({selector: {ref}})) and ask which candidate matches the reference; never ask about a position inside one full-screen image. " +
       "Screenshots are refused after credential entry or while secure entry is pending.",
     parameters: Type.Object({
       images: Type.Record(Type.String(), Type.Union([
         Type.Literal("screen"),
         Type.Object({
-          ref: Type.String({ description: 'A snapshot ref from the latest device_snapshot (e.g. "e2", "@e2", or "s3:e2").' }),
+          ref: Type.String({ description: 'A snapshot ref from the latest phone_snapshot (e.g. "e2", "@e2", or "s3:e2").' }),
           seq: Type.Optional(Type.Number({ description: "Optional snapshot seq to guard against stale refs." })),
         }),
-        Type.Object({ element: Type.Number({ description: "Legacy 1-based element index (prefer {ref} from device_snapshot)." }) }),
+        Type.Object({ element: Type.Number({ description: "Legacy 1-based element index (prefer {ref} from phone_snapshot)." }) }),
         Type.Object({ box: Type.Array(Type.Number(), { minItems: 4, maxItems: 4, description: "[x1, y1, x2, y2] in tap coordinates." }) }),
       ]), { description: "Image name (letters, digits, _) → region of the one fresh capture." }),
       checks: Type.Record(Type.String(), Type.Object({
@@ -77,12 +77,12 @@ export function registerImageCheck(mobile: MobileSession): void {
             const detail = region.seq !== undefined && curSeq !== undefined && region.seq !== curSeq
               ? `snapshot ref "${region.ref}" belongs to snapshot seq ${region.seq}, but current snapshot seq is ${curSeq}`
               : `snapshot ref "${region.ref}" is not valid on the active snapshot${curSeq !== undefined ? ` (seq ${curSeq})` : ""}`;
-            parsed.badImages[name] = `StaleRefError: ${detail}; call device_snapshot and use a current ref`;
+            parsed.badImages[name] = `StaleRefError: ${detail}; call phone_snapshot and use a current ref`;
           }
         } else {
           const frame = mobile.imageCheckElement(region.element);
           if (frame) rects[name] = frame;
-          else parsed.badImages[name] = `element ${region.element} is not in the latest device_snapshot; call device_snapshot and pass a current {ref}`;
+          else parsed.badImages[name] = `element ${region.element} is not in the latest phone_snapshot; call phone_snapshot and pass a current {ref}`;
         }
       }
       refuseChecksUsing(parsed);

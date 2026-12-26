@@ -6,10 +6,12 @@ pub mod uiautomator;
 pub mod wda;
 
 pub use adb::{
-    adb_recovery_hint, adb_recovery_steps, android_keycode_for_name, android_keycode_for_press_key,
-    classify_adb_connection, clipboard_unsupported_reason, encode_adb_text_args, parse_adb_devices,
-    parse_wm_size, validate_activity_name, validate_package_name, validate_text, AdbClient,
-    AdbConnection, AdbDevice, AdbDeviceState, AdbError, AndroidUiCapture, MAX_TEXT_CHARS,
+    adb_install_hint, adb_recovery_hint, adb_recovery_steps, android_keycode_for_name,
+    android_keycode_for_press_key, classify_adb_connection, clipboard_unsupported_reason,
+    encode_adb_text_args, parse_adb_devices, parse_wm_size, resolve_android_app_alias,
+    validate_activity_name, validate_open_url, validate_package_name, validate_text, AdbClient,
+    AdbConnection, AdbDevice, AdbDeviceState, AdbError, AndroidDeviceProbe, AndroidDoctorReport,
+    AndroidUiCapture, SwipeDirection, MAX_TEXT_CHARS,
 };
 pub use interact::{
     is_picker_wheel, match_elements, parse_snapshot_ref, FillDispatch, Frame, InteractBackend,

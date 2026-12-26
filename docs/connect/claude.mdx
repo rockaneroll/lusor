@@ -5,7 +5,7 @@ description: "Connect Claude and Claude Code to your real iPhone, Android, or cl
 
 To let Claude control your real iPhone or Android phone, pair the phone with Lusor and add Lusor's remote MCP server at `https://mcp.lusor.ai/mcp`. Sign in with your Lusor account through a custom connector in Claude on the web, Desktop or mobile, or run the [Claude Code](#claude-code) command below.
 
-On iOS 27, pair your iPhone over Wi-Fi with the [Lusor iPhone app](/help/install-the-iphone-app) and no computer, or use the Mac path. On iOS 17 to 26, pair through the [Lusor Mac app](/help/connect-your-iphone) on an Apple silicon Mac with full Xcode and a USB cable for first setup, then Wi-Fi. On Android 12 or later, pair through [Lusor Launcher](/help/connect-your-android) with one-time sign-in code approval on a computer, or add a cloud [Lusor Phone](/help/lusor-phones).
+On iOS 27+, pair your iPhone over Wi-Fi with [Lusor AI](/help/install-the-iphone-app) (TestFlight) and **Workspace VPN** with no cable or computer (optional **Lusor Link** adds mobile data; **Lusor for Mac** also works without Xcode). On iOS 26 (iOS 26.4+), install **Lusor AI**, turn on **Workspace VPN** on Wi-Fi, and finish a one-time wired USB pair in Chrome or Edge with **Lusor Link** (no Mac or Xcode; Wi-Fi only for now; **Lusor for Mac** optional). On iOS 17 to 25, pair through [Lusor for Mac](/help/connect-your-iphone) on an Apple silicon Mac with full Xcode and a USB cable for initial setup, then Wi-Fi. On Android 12 or later, pair through [Lusor Launcher](/help/connect-your-android) with one-time sign-in code approval on a computer, or add a cloud [Lusor Phone](/help/lusor-phones).
 
 Custom connectors work on Claude's Free, Pro, Max, Team and Enterprise plans, on the web, Claude Desktop and the mobile apps. On the Free plan you can add one custom connector.
 
@@ -13,8 +13,9 @@ Custom connectors work on Claude's Free, Pro, Max, Team and Enterprise plans, on
 
 | Phone option | Setup requirement | Account and cost | Best for |
 | --- | --- | --- | --- |
-| **Your own iPhone (iOS 27)** | Install the [Lusor iPhone app](/help/install-the-iphone-app) (TestFlight beta) and pair over Wi-Fi with no computer, or use the Mac path. | Free to pair in a Lusor account (uses a plan phone slot). | Personal iOS apps and signed-in accounts on iOS 27. |
-| **Your own iPhone (iOS 17 to 26)** | Pair through the [Lusor Mac app](/help/connect-your-iphone) on an Apple silicon Mac with full Xcode and a USB cable for first setup, then Wi-Fi. | Free to pair in a Lusor account (uses a plan phone slot). | Personal iOS apps on iOS 17 to 26. |
+| **Your own iPhone (iOS 27+)** | Install [Lusor AI](/help/install-the-iphone-app) (TestFlight beta) and pair over Wi-Fi with **Workspace VPN** and no computer (optional **Lusor Link** for mobile data; **Lusor for Mac** works without Xcode). | Free to pair in a Lusor account (uses a plan phone slot). | Personal iOS apps and signed-in accounts on iOS 27+. |
+| **Your own iPhone (iOS 26)** | Install [Lusor AI](/help/install-the-iphone-app) (TestFlight), turn on **Workspace VPN** on Wi-Fi, and finish a one-time USB pair in Chrome or Edge with **Lusor Link** (iOS 26.4+; no Mac or Xcode; Wi-Fi only; **Lusor for Mac** optional). | Free to pair in a Lusor account (uses a plan phone slot). | Personal iOS apps on iOS 26 without a Mac. |
+| **Your own iPhone (iOS 17 to 25)** | Pair through [Lusor for Mac](/help/connect-your-iphone) on an Apple silicon Mac with full Xcode and a USB cable for initial setup, then Wi-Fi. | Free to pair in a Lusor account (uses a plan phone slot). | Personal iOS apps on iOS 17 to 25. |
 | **Your own Android (Android 12+)** | Install [Lusor Launcher](/help/connect-your-android) on the phone and approve the one-time sign-in code on a computer. No Mac required. | Free to pair in a Lusor account (uses a plan phone slot). | Personal Android apps and signed-in accounts. |
 | **Lusor Cloud Android** | Add a Cloud Android phone on the **Phones** page in the [Lusor app](https://app.lusor.ai) or over the API. No hardware or pairing. | Lusor account and plan; $40/month per Cloud Android phone. | Always-on runs, clean wipes, regional IP/GPS, and parallel tasks. |
 
@@ -88,7 +89,7 @@ On the 9 November 2026 production Lusor build (DeepSeek V4.1 Flash, low reasonin
 
 ### Does Claude need a Mac to control an iPhone?
 
-It depends on your iOS version and setup path. On iOS 27, the [Lusor iPhone app](/help/install-the-iphone-app) (TestFlight beta) pairs over Wi-Fi with no computer, using a Lusor account. On iOS 17 to 26, pairing through Lusor Cloud requires an Apple silicon Mac with full Xcode and the [Lusor Mac app](/help/connect-your-iphone) (USB cable for first setup, then Wi-Fi). Running the open-source `npx lusor-ai` CLI locally against an iPhone also requires a Mac with Xcode running WebDriverAgent.
+It depends on your iOS version and setup path. On iOS 27+, [Lusor AI](/help/install-the-iphone-app) (TestFlight beta) pairs over Wi-Fi with no cable or computer, using a Lusor account. On iOS 26 (iOS 26.4+), no Mac or Xcode is needed: install **Lusor AI**, turn on **Workspace VPN** on Wi-Fi, and finish a one-time wired USB pair in Chrome or Edge with **Lusor Link** (Wi-Fi only for now; **Lusor for Mac** optional). On iOS 17 to 25, pairing through Lusor Cloud requires an Apple silicon Mac with full Xcode and [Lusor for Mac](/help/connect-your-iphone) (USB cable for initial setup, then Wi-Fi). Running the open-source `npx lusor-ai` CLI locally against an iPhone also requires a Mac with Xcode running WebDriverAgent.
 
 ### Can Claude control my Android phone without a Cloud Phone?
 

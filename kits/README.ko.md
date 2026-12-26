@@ -9,7 +9,7 @@
 이 저장소는 모바일 자동화 지식을 두 개의 레이어로 나눕니다.
 
 - [`../skills/`](../skills/): 한 앱 안에서 조작 요소가 어디에 있는지, 어떤 단계가 동작하는지, 어떤 함정을 피해야 하는지를 에이전트에 알려주는 간결한 앱별 내비게이션 매뉴얼입니다.
-- `kits/`: 정해진 순서대로 실행되는 `page.*` 스크립트, 화면이 예상과 달라졌을 때 대신 이어받는 AI 에이전트, 선언된 권한과 멈추는 조건, JSON Schema, 실제 폰에서 검증된 출력을 하나로 묶은 결과 중심 모바일 자동화 작업입니다.
+- `kits/`: 정해진 순서대로 실행되는 `phone.*` 스크립트, 화면이 예상과 달라졌을 때 대신 이어받는 AI 에이전트, 선언된 권한과 멈추는 조건, JSON Schema, 실제 폰에서 검증된 출력을 하나로 묶은 결과 중심 모바일 자동화 작업입니다.
 
 ## 제공되는 Kits
 
@@ -21,6 +21,7 @@
 | [`amazon-price-compare`](amazon-price-compare/SKILL.ko.md) | `read` | 읽기 전용. 명시적 요청 없이는 장바구니 담기나 주문을 하지 않음 | Buy Box 가격, 정가, 평점, 리뷰 수, 순위가 매겨진 신품/중고 오퍼 |
 | [`airbnb-stay-finder`](airbnb-stay-finder/SKILL.ko.md) | `read` | 읽기 전용. 명시적 요청 없이는 예약하거나 호스트에게 메시지를 보내지 않음 | 1박 상한가 이하의 순위별 숙소 목록, 표시 총액 및 1박 가격 |
 | [`tiktok-video-research`](tiktok-video-research/SKILL.ko.md) | `read` | 읽기 전용. 명시적 요청 없이는 좋아요, 댓글, 팔로우를 하지 않음 | 크리에이터 표시 이름, 캡션, 반응 수치, 광고 여부, 구조화된 핵심 요약 |
+| [`social-trend-to-mobile-action`](social-trend-to-mobile-action/SKILL.ko.md) | `read`, `act` | 읽기 전용 프로필 조회. 명시적 요청 없이는 구독, 팔로우, 좋아요, 댓글, DM을 하지 않음 | 순위가 매겨진 `/v1/search` 영상 탐색, 최상위 크리에이터 선택, 네이티브 채널/프로필 정보 (`writeActionExecuted: false`) |
 | [`authenticated-purchase`](authenticated-purchase/SKILL.ko.md) | `read`, `act`, `transact` | 주문 전 사용자 승인 (`awaiting_human`)에서 멈춤. Vault 비밀 값은 모델에 전달되지 않음 | 영수증 요약, 상품 가격, 세금, 총액, 승인 상태, 녹화 참조 |
 
 ## 스킬 설치하기

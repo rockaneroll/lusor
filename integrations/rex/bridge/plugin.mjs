@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
@@ -9,6 +9,7 @@ import {
   dispatchLocal,
   getScreenSize,
   imageSize,
+  mapCloudPoint,
   orientedSize,
   toCloudDirectActions,
   unsupportedReason,
@@ -17,22 +18,29 @@ import {
 import {
   PHONES_URL,
   PRODUCTION_API,
+  credentialIdentityKey,
   defaultRexphoneHome,
   formatLusorError,
+  pressCloudDeviceKey,
   readPersistentEnvFile,
   readSecureEnvJsonFile,
   resolveApiOrigin,
   resolveEnvOrPersistentCredentials,
   runCloudTurn,
+  swipeCloudDevice,
+  tapCloudDevice,
+  typeCloudDevice,
 } from "./lusor.mjs";
 import {
   discoverAll,
+  discoverWda,
   formatPhoneLabel,
+  isValidWdaUdid,
   matchPhone,
   normalizeWdaUrl,
   probeWda,
 } from "./phones.mjs";
-import { FrameProducer, isPng } from "./stream.mjs";
+import { CloudFrameStream, FrameProducer, isPng, resolveFfmpegPath } from "./stream.mjs";
 import { TerminalPhoneUI } from "./terminal-ui.mjs";
 
 export const PLUGIN_VERSION = "0.2.0";
@@ -362,6 +370,58 @@ function targetKey(target) {
   return target && typeof target.key === "string" ? target.key : null;
 }
 
+function isPairedCloudTarget(target) {
+  return Boolean(target && target.route === "cloud" && (target.tier === "paired" || target.link === "paired"));
+}
+
+function wdaUdidTarget(udid, normalizedUrl) {
+  const digest = createHash("sha256").update(`${udid}\n${normalizedUrl}`).digest("hex");
+  return `device:wda-udid-sha256:${digest}`;
+}
+
+function canonicalTargetFor(target, options = {}) {
+  if (!target || typeof target.key !== "string" || !target.key || typeof target.route !== "string" || !target.route) {
+    return null;
+  }
+  if (target.route === "adb") {
+    return target.key.startsWith("adb:") && target.key.length > 4 ? `device:${target.key}` : null;
+  }
+  if (target.route === "cloud") {
+    return target.key.startsWith("cloud:") && target.key.length > 6 ? `device:${target.key}` : null;
+  }
+  if (target.route === "wda") {
+    const rawUrl = typeof target.url === "string" && target.url
+      ? target.url
+      : target.key.startsWith("wda:")
+        ? target.key.slice(4)
+        : "";
+    const normalizedUrl = normalizeWdaUrl(rawUrl);
+    if (!normalizedUrl || target.key !== `wda:${normalizedUrl}`) return null;
+    const requestedDevice = typeof options.device === "string" ? options.device : "";
+    const requestedWdaUrl = typeof options.wda_url === "string" ? options.wda_url : "";
+    const isUdidPinned = requestedDevice.startsWith("wda-udid:");
+    const isUrlOnly = !isUdidPinned && (
+      Boolean(requestedWdaUrl)
+      || requestedDevice.startsWith("wda:")
+      || requestedDevice.startsWith("http://")
+      || requestedDevice.startsWith("https://")
+    );
+    if (isUrlOnly) {
+      return `device:wda:${normalizedUrl}`;
+    }
+    if (isUdidPinned) {
+      const expectedUdid = requestedDevice.slice("wda-udid:".length);
+      if (!isValidWdaUdid(expectedUdid) || target.udid !== expectedUdid) return null;
+      return wdaUdidTarget(expectedUdid, normalizedUrl);
+    }
+    if (typeof target.udid === "string" && isValidWdaUdid(target.udid)) {
+      return wdaUdidTarget(target.udid, normalizedUrl);
+    }
+    return `device:wda:${normalizedUrl}`;
+  }
+  return null;
+}
+
 function summarizeTarget(target) {
   if (!target) return null;
   return {
@@ -374,6 +434,8 @@ function summarizeTarget(target) {
     label: formatPhoneLabel(target),
     ready: target.ready !== false,
     state: target.state ?? "",
+    ...(typeof target.url === "string" && target.url ? { url: target.url } : {}),
+    ...(typeof target.udid === "string" && target.udid ? { udid: target.udid } : {}),
   };
 }
 
@@ -417,9 +479,19 @@ class PhoneBlockSession {
     this.frameDims = null;
     this.screenDims = null;
     this.screenDimsPromise = null;
-    this.cloudTaskId = null;
     this.liveViewUrl = null;
+    this.cloudFallbackMode = false;
+    this.cloudTaskId = null;
+    this.fallbackGeo = null;
     this.refreshPending = false;
+    this.cloudWorkspaceId = null;
+    this.cloudGeometry = null;
+    this.cloudGeometrySeq = null;
+    this.geometryFirstFrameSeq = null;
+    this.paintedFrame = null;
+    this.pendingCloudFrame = null;
+    this.cloudCredIdentity = null;
+    this.cloudFrameWaiters = [];
     this.producer = null;
     this.watched = true;
     this.closed = false;
@@ -441,6 +513,7 @@ class PhoneBlockSession {
     this.onSocketDrain = null;
     this.ui = new TerminalPhoneUI({
       write: (text) => this.writeTerminalText(text),
+      onImageRendered: (frameMeta) => this.onTerminalImageRendered(frameMeta),
       onAction: (action) => {
         this.enqueueAction(action).catch((err) => {
           this.ui.showToast(`Error: ${err?.message ?? err}`);
@@ -517,6 +590,8 @@ class PhoneBlockSession {
       if (this.pendingTerminalRedraw) {
         this.pendingTerminalRedraw = false;
         this.ui.redraw(true);
+      } else {
+        this.ui.commitBufferedRender();
       }
     };
     this.onSocketDrain = onDrain;
@@ -525,23 +600,28 @@ class PhoneBlockSession {
 
   writeTerminalText(text) {
     const sock = this.dataSocket;
-    if (!sock || sock.destroyed || !sock.writable) return;
+    if (!sock || sock.destroyed || !sock.writable) return false;
     if (!this.detachingTerminal && (this.terminalBackpressured || (sock.writableLength ?? 0) >= MAX_TERMINAL_BACKLOG)) {
       this.terminalBackpressured = true;
       this.pendingTerminalRedraw = true;
       this.armTerminalDrain(sock);
-      return;
+      return false;
     }
     const frames = encodeTerminalDataFrames(text);
+    if (frames.length === 0) return false;
     let backpressured = false;
     for (const frame of frames) {
-      if (this.dataSocket !== sock || sock.destroyed || !sock.writable) break;
+      if (this.dataSocket !== sock || sock.destroyed || !sock.writable) {
+        return false;
+      }
       if (sock.write(frame) === false) backpressured = true;
     }
     if (!this.detachingTerminal && (backpressured || (sock.writableLength ?? 0) >= MAX_TERMINAL_BACKLOG)) {
       this.terminalBackpressured = true;
       this.armTerminalDrain(sock);
+      return "buffered";
     }
+    return true;
   }
 
   setStatus(nextStatus, message) {
@@ -554,18 +634,162 @@ class PhoneBlockSession {
     });
   }
 
+  clearCloudState() {
+    this.cloudFallbackMode = false;
+    this.cloudTaskId = null;
+    this.fallbackGeo = null;
+    this.refreshPending = false;
+    this.cloudWorkspaceId = null;
+    this.cloudGeometry = null;
+    this.cloudGeometrySeq = null;
+    this.geometryFirstFrameSeq = null;
+    this.paintedFrame = null;
+    this.pendingCloudFrame = null;
+    this.cloudCredIdentity = null;
+    this.ui.clearFrameMeta();
+    this.resolveCloudFrameWaiters(null);
+  }
+
+  hasLiveDecoder() {
+    if (typeof this.deps.resolveFfmpegPath === "function") {
+      return Boolean(this.deps.resolveFfmpegPath());
+    }
+    if (this.deps.CloudFrameStream !== CloudFrameStream) {
+      return true;
+    }
+    return Boolean(resolveFfmpegPath());
+  }
+
+  commitCloudPaintedFrame(candidate) {
+    if (!candidate || candidate.geometrySeq !== this.cloudGeometrySeq) return false;
+    if (this.geometryFirstFrameSeq === null) {
+      this.geometryFirstFrameSeq = candidate.frameSeq;
+    }
+    this.paintedFrame = candidate;
+    this.frameDims = candidate.dims;
+    this.screenDims = {
+      width: candidate.geometry.displayWidth,
+      height: candidate.geometry.displayHeight,
+    };
+    return true;
+  }
+
+  onTerminalImageRendered(frameMeta) {
+    if (this.closed || this.target?.route !== "cloud") return;
+    const pending = this.pendingCloudFrame;
+    if (
+      pending
+      && frameMeta
+      && frameMeta.frameSeq === pending.frameSeq
+      && frameMeta.geometrySeq === pending.geometrySeq
+    ) {
+      this.commitCloudPaintedFrame(pending);
+    } else if (!frameMeta) {
+      this.paintedFrame = null;
+    }
+  }
+
+  resolveCloudFrameWaiters(frame) {
+    if (this.cloudFrameWaiters.length === 0) return;
+    const waiters = this.cloudFrameWaiters.splice(0, this.cloudFrameWaiters.length);
+    for (const resolve of waiters) resolve(frame);
+  }
+
+  waitForCloudFrame(timeoutMs = 6_000) {
+    if (this.latestFrame && isPng(this.latestFrame)) {
+      return Promise.resolve(this.latestFrame);
+    }
+    return new Promise((resolve) => {
+      let settled = false;
+      const done = (frame) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        const idx = this.cloudFrameWaiters.indexOf(done);
+        if (idx !== -1) this.cloudFrameWaiters.splice(idx, 1);
+        resolve(frame);
+      };
+      const timer = setTimeout(() => done(null), timeoutMs);
+      timer.unref?.();
+      this.cloudFrameWaiters.push(done);
+    });
+  }
+
   onFrame(frameBytes) {
     if (this.closed || !isPng(frameBytes)) return;
     const dims = imageSize(frameBytes);
     this.latestFrame = frameBytes;
     if (dims) this.frameDims = dims;
+    if (this.cloudFallbackMode) {
+      const geo = orientedSize(this.screenDims ?? this.frameDims, this.frameDims);
+      const key = `${dims?.width ?? 0}x${dims?.height ?? 0}|${geo?.width ?? 0}x${geo?.height ?? 0}`;
+      if (key !== this.fallbackGeo?.key) this.fallbackGeo = { seq: (this.fallbackGeo?.seq ?? 0) + 1, key };
+    }
     this.status = "live";
     this.message = "";
-    this.ui.pushFrame(frameBytes);
+    this.ui.pushFrame(frameBytes, this.cloudFallbackMode && this.fallbackGeo ? { geometrySeq: this.fallbackGeo.seq } : null);
+  }
+
+  onCloudFrame(frame) {
+    const frameBytes = frame?.bytes;
+    if (this.closed || !isPng(frameBytes)) return;
+    const dims = frame.dims ?? imageSize(frameBytes);
+    if (!dims) return;
+    const candidate = (
+      frame.geometry
+      && typeof frame.geometrySeq === "number"
+      && frame.geometrySeq === this.cloudGeometrySeq
+      && typeof frame.frameSeq === "number"
+    )
+      ? {
+          frameSeq: frame.frameSeq,
+          geometry: frame.geometry,
+          geometrySeq: frame.geometrySeq,
+          dims,
+        }
+      : null;
+    const frameMeta = candidate
+      ? { frameSeq: candidate.frameSeq, geometrySeq: candidate.geometrySeq }
+      : null;
+    this.latestFrame = frameBytes;
+    this.pendingCloudFrame = candidate;
+    this.status = "live";
+    this.message = "";
+    this.ui.pushFrame(frameBytes, frameMeta);
+    this.resolveCloudFrameWaiters(frameBytes);
   }
 
   async resolveTarget() {
     const { device, wda_url, local_only } = this.options;
+    if (device.startsWith("wda-udid:")) {
+      const expectedUdid = device.slice("wda-udid:".length);
+      if (!isValidWdaUdid(expectedUdid)) {
+        throw new Error(`invalid iPhone UDID key: ${device}`);
+      }
+      if (wda_url) {
+        const normalized = normalizeWdaUrl(wda_url);
+        if (!normalized) throw new Error(`invalid wda_url: ${wda_url}`);
+        const probed = await this.deps.probeWda(normalized);
+        if (!probed) throw new Error(`no iPhone runner responded at ${normalized}/status`);
+        if (probed.udid !== expectedUdid) {
+          throw new Error(`iPhone runner UDID mismatch: expected "${expectedUdid}", reported ${probed.udid ?? "none"}`);
+        }
+        return probed;
+      }
+      const wda = this.deps.discoverWda
+        ? await this.deps.discoverWda()
+        : this.deps.discoverAll !== discoverAll
+          ? await this.deps.discoverAll({ includeCloud: false })
+          : await discoverWda();
+      const wdaPhones = (wda?.phones ?? []).filter((p) => p.route === "wda");
+      const matched = wdaPhones.find((p) => p.udid === expectedUdid);
+      if (matched) return matched;
+      if (wdaPhones.length > 0) {
+        const reported = wdaPhones.map((p) => p.udid ?? "none").join(", ");
+        throw new Error(`iPhone runner UDID mismatch: expected "${expectedUdid}", reported ${reported}`);
+      }
+      throw new Error(`no iPhone runner matched UDID "${expectedUdid}"`);
+    }
     if (wda_url) {
       const normalized = normalizeWdaUrl(wda_url);
       if (!normalized) throw new Error(`invalid wda_url: ${wda_url}`);
@@ -579,6 +803,9 @@ class PhoneBlockSession {
       const probed = await this.deps.probeWda(normalized);
       if (!probed) throw new Error(`no iPhone runner responded at ${normalized}/status`);
       return probed;
+    }
+    if (local_only && device.startsWith("cloud:")) {
+      throw new Error(`cannot open cloud device "${device}" with local_only`);
     }
     const creds = this.effectiveCredentials();
     const found = await this.deps.discoverAll({
@@ -604,6 +831,9 @@ class PhoneBlockSession {
   async stopProducer() {
     const active = this.producer;
     this.producer = null;
+    if (this.target?.route === "cloud" || active instanceof CloudFrameStream) {
+      this.clearCloudState();
+    }
     if (active) {
       await active.stop().catch(() => {});
     }
@@ -627,8 +857,77 @@ class PhoneBlockSession {
       });
       this.producer = producer;
       producer.start();
-    } else if (this.target.route === "cloud" && !this.latestFrame && !this.refreshPending) {
-      this.enqueueCloudRefresh().catch(() => {});
+    } else if (this.target.route === "cloud") {
+      const creds = this.effectiveCredentials();
+      if (!creds.apiKey) {
+        this.setStatus("error", "Set LUSOR_API_KEY in your shell to reach Lusor Cloud");
+        return;
+      }
+      if (this.cloudFallbackMode || (isPairedCloudTarget(this.target) && !this.hasLiveDecoder())) {
+        this.cloudFallbackMode = true;
+        if (!this.latestFrame && !this.refreshPending) {
+          this.enqueueCloudRefresh().catch(() => {});
+        }
+        return;
+      }
+      if (this.producer) return;
+      this.cloudCredIdentity = credentialIdentityKey(creds);
+      const CloudStreamCtor = this.deps.CloudFrameStream;
+      const stream = new CloudStreamCtor(this.target, {
+        credentials: creds,
+        preferPng: true,
+        onDecoderUnavailable: isPairedCloudTarget(this.target)
+          ? () => {
+              if (this.producer !== stream || this.closed) return;
+              this.producer = null;
+              this.cloudFallbackMode = true;
+              if (!this.latestFrame && !this.refreshPending) {
+                this.enqueueCloudRefresh().catch(() => {});
+              }
+            }
+          : undefined,
+        onMeta: (meta) => {
+          if (this.producer !== stream || this.closed) return;
+          this.cloudWorkspaceId = typeof meta?.workspaceId === "string" && meta.workspaceId ? meta.workspaceId : null;
+        },
+        onGeometry: ({ geometry, geometrySeq }) => {
+          if (this.producer !== stream || this.closed) return;
+          this.cloudGeometry = geometry ?? null;
+          this.cloudGeometrySeq = typeof geometrySeq === "number" ? geometrySeq : null;
+          this.geometryFirstFrameSeq = null;
+          this.pendingCloudFrame = null;
+          if (!geometry) {
+            this.latestFrame = null;
+            this.frameDims = null;
+            this.screenDims = null;
+            this.paintedFrame = null;
+            this.ui.clearFrameMeta();
+          }
+        },
+        onFrame: (frame) => {
+          if (this.producer === stream) this.onCloudFrame(frame);
+        },
+        onStatus: (nextStatus, message) => {
+          if (this.producer !== stream || this.closed) return;
+          if (nextStatus !== "live") {
+            this.latestFrame = null;
+            this.frameDims = null;
+            this.screenDims = null;
+            this.cloudGeometry = null;
+            this.cloudGeometrySeq = null;
+            this.geometryFirstFrameSeq = null;
+            this.paintedFrame = null;
+            this.pendingCloudFrame = null;
+            this.ui.clearFrameMeta();
+            if (nextStatus === "error") {
+              this.resolveCloudFrameWaiters(null);
+            }
+          }
+          this.setStatus(nextStatus, message);
+        },
+      });
+      this.producer = stream;
+      stream.start();
     }
   }
 
@@ -640,8 +939,8 @@ class PhoneBlockSession {
     this.frameDims = null;
     this.screenDims = null;
     this.screenDimsPromise = null;
-    this.cloudTaskId = null;
     this.liveViewUrl = null;
+    this.clearCloudState();
     this.invalidateTargetQueue("phone target changed before action ran");
     this.setStatus("connecting", "Connecting to phone...");
 
@@ -657,10 +956,7 @@ class PhoneBlockSession {
         this.setStatus("waiting", `${target.name}: ${target.state || "not ready"}`);
         return;
       }
-      this.setStatus(
-        "connecting",
-        target.route === "cloud" ? `Taking a screenshot of ${target.name}...` : `Connecting to ${target.name}...`,
-      );
+      this.setStatus("connecting", `Connecting to ${target.name}...`);
       this.startProducerIfReady();
     } catch (error) {
       if (this.closed || epoch !== this.connectEpoch) return;
@@ -727,8 +1023,12 @@ class PhoneBlockSession {
       message: this.message,
     });
     this.ui.open(size);
-    if (this.latestFrame) {
-      this.ui.pushFrame(this.latestFrame);
+    if (this.latestFrame && this.ui.latestFrame !== this.latestFrame) {
+      const pending = this.pendingCloudFrame ?? this.paintedFrame;
+      const frameMeta = pending
+        ? { frameSeq: pending.frameSeq, geometrySeq: pending.geometrySeq }
+        : this.cloudFallbackMode && this.fallbackGeo ? { geometrySeq: this.fallbackGeo.seq } : null;
+      this.ui.pushFrame(this.latestFrame, frameMeta);
     }
     this.startProducerIfReady();
     return true;
@@ -831,8 +1131,8 @@ class PhoneBlockSession {
     return this.screenDimsPromise;
   }
 
-  async executeCloudTurn(
-    directActions,
+  async executeCloudAction(
+    action,
     epoch = this.targetEpoch,
     expectedTarget = this.target,
     expectedKey = targetKey(expectedTarget),
@@ -841,34 +1141,80 @@ class PhoneBlockSession {
     if (!expectedTarget || expectedTarget.route !== "cloud") {
       throw new Error("Target is not a Lusor Cloud phone.");
     }
+    const creds = this.effectiveCredentials();
+    if (!creds.apiKey) {
+      throw Object.assign(new Error("Set LUSOR_API_KEY in your shell to reach Lusor Cloud"), { code: "conflict" });
+    }
+    if (!this.cloudCredIdentity || credentialIdentityKey(creds) !== this.cloudCredIdentity) {
+      throw Object.assign(new Error("Lusor Cloud credentials changed. Reload the phone pane."), { code: "conflict" });
+    }
+    const workspaceId = this.cloudWorkspaceId;
+    if (!workspaceId) {
+      throw Object.assign(new Error("Cloud phone stream is not connected yet."), { code: "conflict" });
+    }
+    const currentGeo = this.cloudGeometry;
+    const currentGeoSeq = this.cloudGeometrySeq;
+    const painted = this.paintedFrame;
+    if (
+      !currentGeo
+      || currentGeoSeq === null
+      || !painted
+      || !painted.geometry
+      || painted.geometrySeq !== currentGeoSeq
+    ) {
+      throw Object.assign(
+        new Error("Phone screen geometry is not ready yet. Wait for the next live frame."),
+        { code: "conflict" },
+      );
+    }
+    if (action.geometrySeq !== undefined && action.geometrySeq !== currentGeoSeq) {
+      throw Object.assign(new Error("Screen geometry changed before action ran."), { code: "conflict" });
+    }
+    if (
+      action.frameSeq !== undefined
+      && (this.geometryFirstFrameSeq === null
+        || action.frameSeq < this.geometryFirstFrameSeq
+        || action.frameSeq > painted.frameSeq)
+    ) {
+      throw Object.assign(new Error("Painted frame is stale; wait for the next live frame."), { code: "conflict" });
+    }
+
     try {
-      const creds = this.effectiveCredentials();
-      const reply = await this.deps.runCloudTurn({
+      const common = {
+        workspaceId,
         deviceId: expectedTarget.id,
-        taskId: this.cloudTaskId,
-        actions: directActions,
         apiKey: creds.apiKey,
         apiUrl: creds.apiUrl,
-      });
+      };
+      if (action.type === "tap") {
+        const pt = mapCloudPoint(action.x, action.y, painted.geometry, painted.dims);
+        if (!pt) throw Object.assign(new Error("Phone screen geometry is not ready yet."), { code: "conflict" });
+        await this.deps.tapCloudDevice({ ...common, x: pt.x, y: pt.y, longPress: action.longPress });
+      } else if (action.type === "swipe") {
+        const start = mapCloudPoint(action.startX, action.startY, painted.geometry, painted.dims);
+        const end = mapCloudPoint(action.endX, action.endY, painted.geometry, painted.dims);
+        if (!start || !end) throw Object.assign(new Error("Phone screen geometry is not ready yet."), { code: "conflict" });
+        await this.deps.swipeCloudDevice({
+          ...common,
+          startX: start.x,
+          startY: start.y,
+          endX: end.x,
+          endY: end.y,
+          durationMs: action.durationMs,
+        });
+      } else if (action.type === "type") {
+        await this.deps.typeCloudDevice({ ...common, text: action.text });
+      } else if (action.type === "key") {
+        await this.deps.pressCloudDeviceKey({ ...common, key: action.key });
+      }
       this.assertTargetEpoch(epoch, expectedTarget, expectedKey);
-      if (reply.taskId) this.cloudTaskId = reply.taskId;
-      if (reply.liveViewUrl) this.liveViewUrl = reply.liveViewUrl;
-      if (reply.screen) this.screenDims = reply.screen;
-      if (!reply.ok) {
-        if (!this.latestFrame) this.setStatus("error", reply.error);
-        throw new Error(reply.error);
-      }
-      if (reply.png) {
-        this.onFrame(reply.png);
-      }
       return { ok: true, live_view_url: this.liveViewUrl };
     } catch (error) {
       if (this.closed || this.switching || epoch !== this.targetEpoch || this.target !== expectedTarget || targetKey(this.target) !== expectedKey) {
         throw this.staleTargetError();
       }
-      const msg = formatLusorError(error);
-      if (!this.latestFrame) this.setStatus("error", msg);
-      throw new Error(msg);
+      const msg = formatLusorError(error, [creds.apiKey]);
+      throw Object.assign(new Error(msg), error?.code ? { code: error.code } : {});
     }
   }
 
@@ -914,6 +1260,52 @@ class PhoneBlockSession {
     });
   }
 
+  async executeCloudTurn(
+    directActions,
+    epoch = this.targetEpoch,
+    expectedTarget = this.target,
+    expectedKey = targetKey(expectedTarget),
+  ) {
+    this.assertTargetEpoch(epoch, expectedTarget, expectedKey);
+    if (!expectedTarget || expectedTarget.route !== "cloud") {
+      throw new Error("Target is not a Lusor Cloud phone.");
+    }
+    const creds = this.effectiveCredentials();
+    if (!creds.apiKey) {
+      const msg = "Set LUSOR_API_KEY in your shell to reach Lusor Cloud";
+      if (!this.latestFrame) this.setStatus("error", msg);
+      throw Object.assign(new Error(msg), { code: "conflict" });
+    }
+    try {
+      const reply = await this.deps.runCloudTurn({
+        deviceId: expectedTarget.id,
+        taskId: this.cloudTaskId,
+        actions: directActions,
+        apiKey: creds.apiKey,
+        apiUrl: creds.apiUrl,
+      });
+      this.assertTargetEpoch(epoch, expectedTarget, expectedKey);
+      if (reply.taskId) this.cloudTaskId = reply.taskId;
+      if (reply.liveViewUrl) this.liveViewUrl = reply.liveViewUrl;
+      if (reply.screen) this.screenDims = reply.screen;
+      if (!reply.ok) {
+        if (!this.latestFrame) this.setStatus("error", reply.error);
+        throw new Error(reply.error);
+      }
+      if (reply.png) {
+        this.onFrame(reply.png);
+      }
+      return { ok: true, live_view_url: this.liveViewUrl };
+    } catch (error) {
+      if (this.closed || this.switching || epoch !== this.targetEpoch || this.target !== expectedTarget || targetKey(this.target) !== expectedKey) {
+        throw this.staleTargetError();
+      }
+      const msg = formatLusorError(error, [creds.apiKey]);
+      if (!this.latestFrame) this.setStatus("error", msg);
+      throw Object.assign(new Error(msg), error?.code ? { code: error.code } : {});
+    }
+  }
+
   enqueueCloudRefresh() {
     if (this.refreshPending) {
       return Promise.reject(Object.assign(new Error("Refresh already in progress."), { code: "conflict" }));
@@ -922,10 +1314,12 @@ class PhoneBlockSession {
     const expectedTarget = this.target;
     const expectedKey = targetKey(expectedTarget);
     this.refreshPending = true;
-    return this.enqueueWork((entryEpoch) => this.executeCloudTurn([{ type: "state" }, { type: "screenshot" }], entryEpoch, expectedTarget, expectedKey), epoch)
-      .finally(() => {
-        this.refreshPending = false;
-      });
+    return this.enqueueWork(
+      (entryEpoch) => this.executeCloudTurn([{ type: "state" }, { type: "screenshot" }], entryEpoch, expectedTarget, expectedKey),
+      epoch,
+    ).finally(() => {
+      this.refreshPending = false;
+    });
   }
 
   async runActionNow(rawAction, entry = {}) {
@@ -939,13 +1333,17 @@ class PhoneBlockSession {
     if (reason) throw Object.assign(new Error(reason), { code: "not_supported" });
 
     if (target.route === "cloud") {
-      const geometry = orientedSize(this.screenDims ?? this.frameDims, this.frameDims);
-      if (!geometry && (action.type === "tap" || action.type === "swipe")) {
-        throw Object.assign(new Error("Phone screen size is not available yet."), { code: "conflict" });
+      if (this.cloudFallbackMode) {
+        if ((action.type === "tap" || action.type === "swipe") && entry.fallbackGeoSeq !== undefined && (action.geometrySeq ?? entry.fallbackGeoSeq) !== (this.fallbackGeo?.seq ?? null)) throw Object.assign(new Error("Screen orientation changed; retry on the updated frame."), { code: "conflict" });
+        const geometry = orientedSize(this.screenDims ?? this.frameDims, this.frameDims);
+        if (!geometry && (action.type === "tap" || action.type === "swipe")) {
+          throw Object.assign(new Error("Phone screen size is not available yet."), { code: "conflict" });
+        }
+        const direct = toCloudDirectActions(action, geometry ?? { width: 1080, height: 2400 });
+        this.assertTargetEpoch(epoch, expectedTarget, expectedKey);
+        return this.executeCloudTurn(direct, epoch, expectedTarget, expectedKey);
       }
-      const direct = toCloudDirectActions(action, geometry ?? { width: 1080, height: 2400 });
-      this.assertTargetEpoch(epoch, expectedTarget, expectedKey);
-      return this.executeCloudTurn(direct, epoch, expectedTarget, expectedKey);
+      return this.executeCloudAction(action, epoch, expectedTarget, expectedKey);
     }
 
     if (!this.screenDims) {
@@ -988,8 +1386,9 @@ class PhoneBlockSession {
     const epoch = this.targetEpoch;
     const expectedTarget = this.target;
     const expectedKey = targetKey(expectedTarget);
+    const fallbackGeoSeq = action?.geometrySeq ?? this.fallbackGeo?.seq ?? null;
     return this.enqueueWork(
-      (entryEpoch) => this.runActionNow(action, { epoch: entryEpoch, expectedTarget, expectedKey }),
+      (entryEpoch) => this.runActionNow(action, { epoch: entryEpoch, expectedTarget, expectedKey, fallbackGeoSeq }),
       epoch,
     );
   }
@@ -1095,7 +1494,13 @@ class PhoneBlockSession {
   async takeScreenshot(args = {}) {
     if ((!this.latestFrame || !isPng(this.latestFrame)) && this.target && this.target.ready !== false) {
       if (this.target.route === "cloud") {
-        await this.enqueueCloudRefresh();
+        if (this.cloudFallbackMode || (isPairedCloudTarget(this.target) && !this.hasLiveDecoder())) {
+          this.cloudFallbackMode = true;
+          await this.enqueueCloudRefresh();
+        } else {
+          this.startProducerIfReady();
+          await this.waitForCloudFrame(6_000);
+        }
       } else {
         const ProducerCtor = this.deps.FrameProducer;
         const oneShot = this.producer ?? new ProducerCtor(this.target, {
@@ -1136,7 +1541,7 @@ class PhoneBlockSession {
   }
 
   async reload() {
-    if (this.target?.route === "cloud") {
+    if (this.target?.route === "cloud" && this.cloudFallbackMode && !this.hasLiveDecoder()) {
       await this.enqueueCloudRefresh();
       return this.statusPayload();
     }
@@ -1174,21 +1579,26 @@ class PhoneBlockSession {
   }
 
   statusPayload() {
+    const isCloudStream = this.target?.route === "cloud" && !this.cloudFallbackMode;
+    const activeTarget = this.switching ? null : this.target;
     return {
       block_id: this.blockId,
       status: this.status,
       message: this.message,
       title: this.displayTitle(),
       label: this.label(),
-      device: summarizeTarget(this.target),
+      target: canonicalTargetFor(activeTarget, this.options),
+      device: summarizeTarget(activeTarget),
       requested_device: this.options.device || null,
       wda_url: this.options.wda_url || null,
       local_only: this.options.local_only,
       reuse_key: this.options.reuse_key || null,
       watched: this.watched,
       has_frame: Boolean(this.latestFrame),
-      frame_size: this.frameDims,
+      frame_size: isCloudStream ? (this.paintedFrame?.dims ?? null) : this.frameDims,
       screen_size: this.screenDims,
+      geometry_seq: isCloudStream ? (this.paintedFrame?.geometrySeq ?? null) : null,
+      frame_seq: isCloudStream ? (this.paintedFrame?.frameSeq ?? null) : null,
       terminal_size: this.ui.size,
       live_view_url: this.liveViewUrl,
     };
@@ -1245,6 +1655,7 @@ class PhoneBlockSession {
     this.pickerEpoch++;
     this.pendingStreamId = null;
     this.ui.closePicker({ redraw: false });
+    this.clearCloudState();
     this.invalidateTargetQueue("block closed");
     this.detachTerminal();
     await this.stopProducer();
@@ -1264,9 +1675,15 @@ export function createPluginHost({
     discoverAll: deps.discoverAll ?? discoverAll,
     probeWda: deps.probeWda ?? probeWda,
     FrameProducer: deps.FrameProducer ?? FrameProducer,
+    CloudFrameStream: deps.CloudFrameStream ?? CloudFrameStream,
+    resolveFfmpegPath: deps.resolveFfmpegPath ?? null,
     dispatchLocal: deps.dispatchLocal ?? dispatchLocal,
     getScreenSize: deps.getScreenSize ?? getScreenSize,
     runCloudTurn: deps.runCloudTurn ?? runCloudTurn,
+    tapCloudDevice: deps.tapCloudDevice ?? tapCloudDevice,
+    swipeCloudDevice: deps.swipeCloudDevice ?? swipeCloudDevice,
+    typeCloudDevice: deps.typeCloudDevice ?? typeCloudDevice,
+    pressCloudDeviceKey: deps.pressCloudDeviceKey ?? pressCloudDeviceKey,
     connectDataEndpoint: deps.connectDataEndpoint ?? defaultConnectDataEndpoint,
     readSecureEnvJsonFile: deps.readSecureEnvJsonFile ?? readSecureEnvJsonFile,
     readPersistentEnvFile: deps.readPersistentEnvFile ?? readPersistentEnvFile,

@@ -5,6 +5,9 @@
 /lusor-blood
 *.exe
 
-# Temporary benchmark artifacts
+# Temporary benchmark and staticlib artifacts
 bench/out/
+capi/out/
+*.a
+*.o
 *.tmp

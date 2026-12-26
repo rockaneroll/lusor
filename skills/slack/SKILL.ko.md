@@ -10,7 +10,7 @@ bundle_id: com.tinyspeck.chatlyio
 # Slack
 
 ## 앱 실행
-- Android에서는 `device_openApp({app: "com.Slack"})`, iPhone에서는 `device_openApp({app: "com.tinyspeck.chatlyio"})`로 앱을 엽니다.
+- Android에서는 `phone_open({app: "com.Slack"})`, iPhone에서는 `phone_open({app: "com.tinyspeck.chatlyio"})`로 앱을 엽니다.
 - 로그아웃 상태에서는 "Picture this: a messaging app, but built for work." 문구와 "Go on...", "Sign in" 두 버튼이 있는 시작 화면이 나타납니다. 바로 로그인 화면으로 가려면 "Sign in"을 탭합니다.
 - "Go on..."을 누르면 4장짜리 인트로가 재생됩니다. 이 경우 "Skip intro"를 누른 뒤 Get Started를 탭합니다.
 

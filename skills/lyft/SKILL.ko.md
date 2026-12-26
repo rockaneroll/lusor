@@ -10,7 +10,7 @@ bundle_id: com.zimride.instant
 # Lyft
 
 ## 앱 실행
-- Android에서는 `device_openApp({app: "me.lyft.android"})`, iPhone에서는 `device_openApp({app: "com.zimride.instant"})`로 앱을 엽니다.
+- Android에서는 `phone_open({app: "me.lyft.android"})`, iPhone에서는 `phone_open({app: "com.zimride.instant"})`로 앱을 엽니다.
 - 환영 화면에 "Let's get you there"와 Get started 버튼이 표시됩니다. Get started를 누르면 가입 및 로그인용 전화번호 입력 화면인 "Welcome to Lyft"로 이어집니다.
 
 ## 로그인 장벽

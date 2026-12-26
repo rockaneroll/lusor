@@ -11,7 +11,7 @@ export interface ScrapeWaitOptions extends BaseRequestOptions {
     timeoutSeconds?: number;
 }
 
-/** The document a completed scrape answers: Firecrawl's shape. */
+/** The document a completed scrape returns. */
 export interface ScrapeDocument {
     markdown?: string;
     json?: Record<string, unknown>;

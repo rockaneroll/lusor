@@ -144,6 +144,6 @@ function continueFromScreen(screen: string | null | false): string {
       ? `${SCREEN_FOLLOWS}${screen}`
       : screen === false
         ? "Continue from the conversation above."
-        : "Call device_snapshot first to read the current screen, then continue from what it shows.")
+        : "Call phone_snapshot first to read the current screen, then continue from what it shows.")
   );
 }

@@ -52,7 +52,7 @@ Start Pi and ask for something on your phone. The tools call the Lusor API at `h
 | `lusor_crawl` | Starts at one screen and reads each page its rows and tabs open, within a page limit and a depth. |
 | `lusor_search` | Searches TikTok, Instagram or YouTube on a phone and reads each video it finds. Not every workspace has search yet; where it is missing, the tool says so. |
 | `lusor_agent` | Runs Lusor's phone agent on a task in plain words. Also checks a task, answers its question or stops it. |
-| `lusor_interact` | Works on one screen turn by turn, with a prompt, a `page` script (`page.snapshot()`, `page.getByRef()`, `page.tap()`, `page.fill()`, and `page.getBy*` locators), or exact `direct` actions (`state` with `seq` and `e0..eN` refs, `tap` and `fill` by ref or selector, swipes, typing and screenshots). |
+| `lusor_interact` | Works on one screen turn by turn, with a prompt, a `phone` script (`phone.snapshot()`, `phone.tap()`, `phone.type()`, `phone.press()`, `phone.open()`, `phone.wait()`, `phone.text()`, and object targets like `{ ref, seq }`, `{ text, index }`, or `{ describe }`), or exact `direct` actions (`state` with `seq` and `e0..eN` refs, `tap` and `fill` by ref or selector, swipes, typing and screenshots). |
 | `lusor_account` | Shows the plan and the credits left, gives the steps to connect your own phone, lists and installs catalog apps on a Lusor Phone, and adds, removes or wipes a Lusor Phone. |
 
 An app address is `app://<app>/<path>`: the app's name, then each screen's name in lowercase with dashes, such as `app://settings/general/about`.

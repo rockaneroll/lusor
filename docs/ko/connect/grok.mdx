@@ -58,7 +58,7 @@ grok mcp add --transport http lusor https://mcp.lusor.ai/mcp
 
 ### Grok Build VM 내부에서 로컬 `npx lusor-ai` 실행
 
-원시 스크린샷 클릭 대신 Grok Build VM 내부에서 구조화된 접근성 트리 읽기와 Playwright 스타일의 결정적 동작을 원한다면, 오픈소스 [Local CLI](/ko/core/local-cli)(`npx lusor-ai`)를 VM의 에뮬레이터나 시뮬레이터에 직접 실행하세요. 트리 읽기와 `--direct`, `--code` 턴에는 Lusor 계정도, 모델 API 키도 필요하지 않습니다.
+원시 스크린샷 클릭 대신 Grok Build VM 내부에서 구조화된 접근성 트리 읽기와 결정적 `phone.*` 동작을 원한다면, 오픈소스 [Local CLI](/ko/core/local-cli)(`npx lusor-ai`)를 VM의 에뮬레이터나 시뮬레이터에 직접 실행하세요. 트리 읽기와 `--direct`, `--code` 턴에는 Lusor 계정도, 모델 API 키도 필요하지 않습니다.
 
 ```bash
 # Linux Grok Build VM (nested KVM Android Emulator on adb)
@@ -71,7 +71,7 @@ export LUSOR_WDA_URL="http://127.0.0.1:8100"
 npx lusor-ai devices --wda-url "$LUSOR_WDA_URL"
 npx lusor-ai scrape app://settings --wda-url "$LUSOR_WDA_URL" --formats markdown
 npx lusor-ai interact app://settings --wda-url "$LUSOR_WDA_URL" \
-  --code 'await page.getByText("General").tap()' --formats markdown
+  --code 'await phone.tap({ text: "General" })' --formats markdown
 ```
 
 Lusor가 MCP를 통해 허용하는 내용은 [AI 앱 연결](/ko/connect)을, Cloud iPhone 및 Cloud Android에 대한 자세한 내용은 [내 휴대폰 vs Lusor Cloud Phone](/ko/phones/personal-vs-cloud)을 참고하세요.
@@ -84,7 +84,7 @@ Lusor가 MCP를 통해 허용하는 내용은 [AI 앱 연결](/ko/connect)을, C
 
 ### Grok은 Lusor를 통해 어떤 휴대폰을 제어할 수 있나요?
 
-Grok은 연결된 워크스페이스의 모든 휴대폰을 제어합니다. [Lusor Launcher](/ko/help/connect-your-android)를 통해 페어링된 Android 12 이상 휴대폰, 컴퓨터 없이 [Lusor iPhone TestFlight 베타](/ko/help/install-the-iphone-app)에서 Wi-Fi로 페어링된 iOS 27 iPhone(Lusor 계정 필요), 전체 Xcode가 설치된 Apple silicon Mac에서 [Lusor Mac 앱](/ko/help/connect-your-iphone)을 통해 페어링된 iOS 17~26 iPhone, Cloud Android Lusor Phone(월 $40, 연간 결제 시 월 $32로 연 $384, 하드웨어 불필요), 또는 iOS 27의 Cloud iPhone(월 $150, 연간 결제 시 월 $120으로 연 $1,440, 첫 유료 Cloud iPhone에 만료되지 않는 10,000 크레딧 일회성 보너스 포함, 로컬 하드웨어 불필요)입니다.
+Grok은 연결된 워크스페이스의 모든 휴대폰을 제어합니다. [Lusor Launcher](/ko/help/connect-your-android)를 통해 페어링된 Android 12 이상 휴대폰, 컴퓨터 없이 [Lusor AI](/ko/help/install-the-iphone-app)(TestFlight 베타)에서 Wi-Fi로 페어링된 iOS 27+ iPhone(Lusor 계정 필요), **Lusor AI**와 Chrome 또는 Edge의 일회성 USB 페어링 및 **Lusor Link**로 Wi-Fi 페어링된 iOS 26(iOS 26.4+) iPhone(Mac 및 Xcode 불필요, 현재 Wi-Fi 전용), 전체 Xcode가 설치된 Apple silicon Mac에서 [Lusor for Mac](/ko/help/connect-your-iphone)을 통해 페어링된 iOS 17부터 25 iPhone, Cloud Android Lusor Phone(월 $40, 연간 결제 시 월 $32로 연 $384, 하드웨어 불필요), 또는 iOS 27의 Cloud iPhone(월 $150, 연간 결제 시 월 $120으로 연 $1,440, 첫 유료 Cloud iPhone에 만료되지 않는 10,000 크레딧 일회성 보너스 포함, 로컬 하드웨어 불필요)입니다.
 
 ### Grok Build에서 `--transport http`가 필요한 이유는 무엇인가요?
 

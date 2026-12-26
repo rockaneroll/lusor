@@ -214,7 +214,8 @@ fn relay_connection(client: TcpStream, port: u16) {
     }
     let _ = client.set_nodelay(true);
     let _ = upstream.set_nodelay(true);
-    let (Ok(mut client_reader), Ok(mut upstream_writer)) = (client.try_clone(), upstream.try_clone())
+    let (Ok(mut client_reader), Ok(mut upstream_writer)) =
+        (client.try_clone(), upstream.try_clone())
     else {
         let _ = client.shutdown(Shutdown::Both);
         let _ = upstream.shutdown(Shutdown::Both);
@@ -286,7 +287,10 @@ fn reusable_listener(ip: IpAddr, port: u16) -> std::io::Result<TcpListener> {
                 address: u32::from_ne_bytes(ip.octets()),
                 zero: [0; 8],
             };
-            ((&v4 as *const SockAddrIn).cast(), std::mem::size_of::<SockAddrIn>() as u32)
+            (
+                (&v4 as *const SockAddrIn).cast(),
+                std::mem::size_of::<SockAddrIn>() as u32,
+            )
         }
         IpAddr::V6(ip) => {
             v6 = SockAddrIn6 {
@@ -297,7 +301,10 @@ fn reusable_listener(ip: IpAddr, port: u16) -> std::io::Result<TcpListener> {
                 address: ip.octets(),
                 scope_id: 0,
             };
-            ((&v6 as *const SockAddrIn6).cast(), std::mem::size_of::<SockAddrIn6>() as u32)
+            (
+                (&v6 as *const SockAddrIn6).cast(),
+                std::mem::size_of::<SockAddrIn6>() as u32,
+            )
         }
     };
     let result = unsafe {
@@ -310,8 +317,7 @@ fn reusable_listener(ip: IpAddr, port: u16) -> std::io::Result<TcpListener> {
         ) != 0
         {
             Err(std::io::Error::last_os_error())
-        } else if socket_bind(socket, address, address_length) != 0
-        {
+        } else if socket_bind(socket, address, address_length) != 0 {
             Err(std::io::Error::last_os_error())
         } else if listen(socket, 128) != 0 {
             Err(std::io::Error::last_os_error())
@@ -342,8 +348,15 @@ fn reusable_listener(ip: IpAddr, port: u16) -> std::io::Result<TcpListener> {
 /// an H.264 IDR, or — since every AAC-LC access unit is independent — any
 /// audio packet. It is what recovery attaches to.
 enum Packet {
-    Config { generation: u64, bytes: Vec<u8> },
-    Media { generation: u64, sync: bool, bytes: Vec<u8> },
+    Config {
+        generation: u64,
+        bytes: Vec<u8>,
+    },
+    Media {
+        generation: u64,
+        sync: bool,
+        bytes: Vec<u8>,
+    },
 }
 
 impl Packet {
@@ -571,10 +584,7 @@ impl<W: Write> Fanout<W> {
     /// Returns true when the encoder must be asked for a key frame.
     fn deliver(&mut self, packet: Packet) -> bool {
         match packet {
-            Packet::Config {
-                generation,
-                bytes,
-            } => {
+            Packet::Config { generation, bytes } => {
                 self.clients.retain_mut(|client| {
                     // The frames that follow are encoded against these
                     // parameter sets, and the first of them is a key frame by
@@ -710,10 +720,9 @@ impl Broadcaster {
             .attach_waker
             .lock()
             .unwrap_or_else(|error| error.into_inner());
-        if registered
-            .as_ref()
-            .is_some_and(|current| Arc::as_ptr(current).cast::<()>() == Arc::as_ptr(waker).cast::<()>())
-        {
+        if registered.as_ref().is_some_and(|current| {
+            Arc::as_ptr(current).cast::<()>() == Arc::as_ptr(waker).cast::<()>()
+        }) {
             *registered = None;
         }
     }

@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Lusor Local</string>
+    <string name="accessibility_service_label">Lusor Local 자동화</string>
+    <string name="accessibility_service_description">HTTP 또는 WebSocket 기반 로컬 자동화를 위해 구조화된 UI 트리를 읽고, 스크린샷을 캡처하며, 탭, 스와이프, 드래그, 텍스트 입력 동작을 수행합니다.</string>
+    <string name="notification_service_label">Lusor Local 알림</string>
+
+    <string name="header_subtitle">기기 내 Android 제어 v%1$s</string>
+    <string name="mode_full_access_dex">전체 권한 DEX</string>
+    <string name="mode_accessibility">접근성</string>
+    <string name="mode_setup_needed">설정 필요</string>
+
+    <string name="section_local_control_server">로컬 제어 서버</string>
+    <string name="action_start_server">서버 시작</string>
+    <string name="action_stop_server">서버 중지</string>
+    <string name="server_status_running">실행 중</string>
+    <string name="server_status_starting">시작 중</string>
+    <string name="server_status_stopped">중지됨</string>
+    <string name="server_address_starting">%1$s:%2$d (시작 중)</string>
+    <string name="server_address_stopped">%1$s:%2$d (중지됨)</string>
+    <string name="lan_title">Wi-Fi / LAN 허용</string>
+    <string name="lan_subtitle">기본값은 루프백 127.0.0.1 전용입니다. LAN에서는 Bearer 토큰 인증이 필요합니다.</string>
+    <string name="bearer_token_label">Bearer 토큰 (/health 외 모든 엔드포인트에 필요):</string>
+    <string name="bearer_token_unavailable">사용할 수 없음</string>
+    <string name="action_show">표시</string>
+    <string name="action_hide">숨기기</string>
+    <string name="action_copy_token">토큰 복사</string>
+    <string name="action_rotate_token">토큰 재발급</string>
+    <string name="clipboard_bearer_token_label">Lusor Local Bearer 토큰</string>
+    <string name="toast_bearer_token_copied">Bearer 토큰을 복사했습니다</string>
+    <string name="toast_bearer_token_copy_failed">토큰 복사에 실패했습니다</string>
+    <string name="toast_bearer_token_rotated">Bearer 토큰을 재발급했습니다</string>
+    <string name="toast_bearer_token_rotate_failed">토큰 재발급에 실패했습니다</string>
+
+    <string name="section_setup_and_features">설정 및 기능</string>
+    <string name="setup_accessibility_title">접근성 서비스</string>
+    <string name="setup_accessibility_enabled">활성화되어 실행 중</string>
+    <string name="setup_accessibility_disabled">꺼짐. 기기 내 즉시 제어를 위해 활성화하세요.</string>
+    <string name="action_open_settings">설정 열기</string>
+    <string name="setup_notifications_title">알림 액세스</string>
+    <string name="setup_notifications_enabled">활성화됨 (%1$d개 저장됨)</string>
+    <string name="setup_notifications_disabled">꺼짐. 알림을 수집하고 /ws로 스트리밍하려면 활성화하세요.</string>
+    <string name="setup_overlay_title">상호작용 요소 오버레이</string>
+    <string name="setup_overlay_subtitle">클릭 가능한 컨트롤의 경계 상자와 인덱스를 표시합니다.</string>
+    <string name="setup_dex_title">전체 권한 엔진 (DEX)</string>
+    <string name="action_pair">페어링</string>
+    <string name="action_connect">연결</string>
+    <string name="action_disconnect">연결 해제</string>
+    <string name="action_grant_shizuku">Shizuku 권한 허용</string>
+    <string name="toast_connecting_dex">전체 권한 DEX 엔진에 연결 중</string>
+    <string name="dex_connected_via">%1$s 연결됨</string>
+    <string name="dex_transport_shizuku">Shizuku</string>
+    <string name="dex_transport_wireless_debugging">무선 디버깅</string>
+    <string name="shizuku_status_ready">Shizuku: 권한 허용됨 (준비 완료)</string>
+    <string name="shizuku_status_permission_required">Shizuku: 실행 중, 권한 필요</string>
+    <string name="shizuku_status_not_running">Shizuku: 실행 중이 아님 (선택 사항)</string>
+
+    <string name="toast_pairing_instructions">페어링 코드로 기기 페어링을 열고 알림에 6자리 코드를 입력하세요</string>
+    <string name="dialog_pairing_notifications_title">페어링 알림 활성화</string>
+    <string name="dialog_pairing_notifications_channel_disabled">무선 디버깅 페어링에서는 6자리 코드를 입력하기 위해 무선 디버깅 페어링 알림을 사용합니다. 앱 알림 설정에서 해당 알림 채널을 활성화한 뒤 페어링을 다시 탭하세요.</string>
+    <string name="dialog_pairing_notifications_disabled">무선 디버깅 페어링에서는 Android 설정이 열려 있는 동안 답장 알림으로 6자리 코드를 전송합니다. Lusor Local 알림을 활성화한 뒤 페어링을 다시 탭하세요.</string>
+    <string name="action_open_notification_settings">알림 설정 열기</string>
+    <string name="action_cancel">취소</string>
+    <string name="action_allow_now">지금 허용</string>
+
+    <string name="channel_server_name">로컬 제어 서버</string>
+    <string name="channel_pairing_name">무선 디버깅 페어링</string>
+    <string name="notification_mode_setup_needed">설정 필요</string>
+    <string name="notification_server_running">%1$s (%2$s)</string>
+    <string name="notification_server_active">제어 서비스 활성 (%1$s)</string>
+    <string name="notification_pairing_title">무선 디버깅 페어링</string>
+    <string name="notification_pairing_prompt">6자리 무선 디버깅 페어링 코드를 입력하세요</string>
+    <string name="notification_pairing_retry_wrong_code">코드가 일치하지 않습니다. 현재 표시된 6자리 코드를 입력하세요.</string>
+    <string name="notification_pairing_retry_failed">페어링에 실패했습니다. 현재 표시된 6자리 코드를 입력하세요.</string>
+    <string name="notification_pairing_input_label">6자리 페어링 코드</string>
+    <string name="notification_pairing_action">코드 입력</string>
+
+    <string name="dex_status_not_connected">연결되지 않음</string>
+    <string name="dex_status_pairing_code_invalid">페어링 코드는 6자리 숫자여야 합니다</string>
+    <string name="dex_status_pairing_interrupted">페어링이 중단되었습니다</string>
+    <string name="dex_status_pairing_failed">페어링 실패: %1$s</string>
+    <string name="dex_status_no_pairing_port_found">페어링 포트를 찾을 수 없습니다</string>
+    <string name="dex_status_paired">무선 디버깅 페어링 완료</string>
+    <string name="dex_status_pairing_code_wrong">페어링 코드가 올바르지 않습니다</string>
+    <string name="dex_status_reconnecting">다시 연결 중</string>
+    <string name="dex_status_connected_shizuku">연결됨 (Shizuku)</string>
+    <string name="dex_status_shizuku_failed_trying_wireless">Shizuku 연결 실패, 무선 디버깅 시도 중</string>
+    <string name="dex_status_discovery_interrupted">무선 디버깅 검색이 중단되었습니다</string>
+    <string name="dex_status_wireless_port_not_found">무선 디버깅 포트를 찾을 수 없습니다</string>
+    <string name="dex_status_connected_wireless">연결됨 (무선 디버깅)</string>
+    <string name="dex_status_connect_failed">연결 실패: %1$s</string>
+    <string name="dex_status_disconnected">연결 해제됨</string>
+    <string name="dex_status_adb_disconnected">ADB 엔진 연결이 끊어졌습니다</string>
+    <string name="dex_status_shizuku_disconnected">Shizuku 엔진 연결이 끊어졌습니다</string>
+    <string name="dex_status_shizuku_lost">Shizuku 엔진 연결이 유실되었습니다</string>
+    <string name="dex_status_adb_lost">ADB 엔진 연결이 유실되었습니다</string>
+</resources>

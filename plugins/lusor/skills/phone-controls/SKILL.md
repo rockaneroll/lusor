@@ -41,7 +41,7 @@ Use `lusor_interact` for multi-step deterministic turns or mixed `direct`, `code
 
 - Start with `direct: [{ type: "state" }]` (with or without `url`) to receive an `id`, `seq`, and `e0..eN` refs.
 - Target elements with generational `{ ref, seq }` refs or 0-based selectors (`{ text | desc | res, index? }`). Never use legacy 1-based bare `index` targeting.
-- In `code` turns, use `page.snapshot()`, `page.getByRef`, `page.getByText`, `page.getByLabel`, `page.getByTestId`, `page.getByDescription`, `page.tap`, `page.longTap`, `page.fill`, `page.scroll`, `page.goto`, and `page.textContent`.
+- In `code` turns, use `phone.snapshot()`, `phone.screenshot()`, `phone.tap(target)`, `phone.longTap(target)`, `phone.type(target, text)`, `phone.press(key)`, `phone.back()`, `phone.home()`, `phone.scroll(direction)`, `phone.swipe(...)`, `phone.open(appOrUrl)`, `phone.wait(target)`, `phone.text(target)`, `phone.visible(target)`, and `phone.count(target)` with target objects (`{ ref, seq? }`, `{ text | desc | res, index? }`, or `{ describe }`, plus `{ x, y }` coordinates on `phone.tap` and `phone.longTap` only).
 - On `stale_ref`, read the fresh screen returned in the error (or run `state`) and retry only the refused action.
 - Close the session with `lusor_interact_stop({ id })` when finished.
 

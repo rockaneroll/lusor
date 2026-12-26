@@ -2,7 +2,7 @@
 
 export interface CrawlErrors {
     errors: CrawlErrors.Errors.Item[];
-    /** Always empty. Firecrawl's field; an app has no robots.txt. */
+    /** Always empty; mobile apps have no robots.txt. */
     robotsBlocked: string[];
 }
 
