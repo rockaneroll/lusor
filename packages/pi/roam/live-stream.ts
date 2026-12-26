@@ -569,7 +569,8 @@ export function parseAdbDevicesOutput(stdout: string, adbPath: string): LocalStr
     if (!trimmed || trimmed.startsWith("*") || trimmed.startsWith("List of devices")) continue;
     const parts = trimmed.split(/\s+/);
     const serial = parts[0];
-    const rawState = parts[1];
+    // adb writes "no permissions" as a two-word state, followed by a parenthesised hint.
+    const rawState = parts[1] === "no" && parts[2] === "permissions" ? "no permissions" : parts[1];
     if (!serial || !rawState || !SERIAL_RE.test(serial)) continue;
     const model = parts.find((part) => part.startsWith("model:"))?.slice(6).replaceAll("_", " ");
     const normalizedState = rawState.toLowerCase() === "device" ? "ready" : rawState.toLowerCase();
@@ -589,6 +590,14 @@ export function parseAdbDevicesOutput(stdout: string, adbPath: string): LocalStr
     });
   }
   return out;
+}
+
+/** Why a phone that is attached but not ready can't be streamed, and what to do about it. */
+export function localPhoneNotReady(device: LocalStreamDevice): string {
+  if (device.state === "no permissions") {
+    return `${device.name} can't be opened over USB. Give your user permission to access it and refresh.`;
+  }
+  return `${device.name} is ${device.state}. Unlock or reconnect it and refresh.`;
 }
 
 function formatSimRuntime(runtimeKey: string): string | undefined {

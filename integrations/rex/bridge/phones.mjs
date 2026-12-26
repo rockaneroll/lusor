@@ -19,6 +19,7 @@ const ADB_STATES = {
   unauthorized: "Allow debugging on the phone",
   offline: "Offline",
   authorizing: "Authorizing",
+  "no permissions": "Allow USB access on this computer",
 };
 
 const LINK_LABELS = {
@@ -70,7 +71,9 @@ export function androidLink(serial) {
 
 export function parseAndroidDevices(stdout, adb) {
   return stdout.split("\n").flatMap((line) => {
-    const [serial, state, ...rest] = line.trim().split(/\s+/);
+    const [serial, word, ...rest] = line.trim().split(/\s+/);
+    // adb writes "no permissions" as a two-word state, followed by a parenthesised hint.
+    const state = word === "no" && rest[0] === "permissions" ? "no permissions" : word;
     if (!serial || !state || serial === "List" || serial.startsWith("*") || !/^[\w.:@%-]+$/.test(serial)) {
       return [];
     }

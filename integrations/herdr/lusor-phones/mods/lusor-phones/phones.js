@@ -30,7 +30,7 @@ const LINKS = {
   paired: "Paired phone",
 };
 const PLATFORMS = { android: "Android", ios: "iPhone" };
-const ADB_STATES = { device: "Ready", unauthorized: "Allow debugging on the phone", offline: "Offline", authorizing: "Authorizing" };
+const ADB_STATES = { device: "Ready", unauthorized: "Allow debugging on the phone", offline: "Offline", authorizing: "Authorizing", "no permissions": "Allow USB access on this computer" };
 
 export function lastJson(stdout) {
   const line = stdout.trim().split("\n").findLast((l) => l.trim().startsWith("{"));
@@ -49,7 +49,9 @@ export function androidLink(serial) {
 
 export function androidPhones(stdout, adb) {
   return stdout.split("\n").flatMap((line) => {
-    const [serial, state, ...rest] = line.trim().split(/\s+/);
+    const [serial, word, ...rest] = line.trim().split(/\s+/);
+    // adb writes "no permissions" as a two-word state, followed by a parenthesised hint.
+    const state = word === "no" && rest[0] === "permissions" ? "no permissions" : word;
     if (!serial || !state || serial === "List" || serial.startsWith("*") || !/^[\w.:@%-]+$/.test(serial)) return [];
     const model = rest.find((part) => part.startsWith("model:"))?.slice(6).replaceAll("_", " ");
     return [{

@@ -48,6 +48,7 @@ import { LUSOR_SWITCHES, type LusorToolsId, LusorToolsKind } from "./contract.ts
 import { sanitizeSecret } from "./format.ts";
 import {
   discoverLocalStreamDevices,
+  localPhoneNotReady,
   mapCloudTapPoint,
   parseImageDimensions,
   queryLocalScreenSize,
@@ -1374,7 +1375,7 @@ export default defineFacet((host) => {
           }
           if (!localTarget.connected) {
             streamStatus = "error";
-            streamError = `${localTarget.name} is ${localTarget.state}. Unlock or reconnect it and refresh.`;
+            streamError = localPhoneNotReady(localTarget);
             bump();
             return snapshotState();
           }

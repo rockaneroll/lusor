@@ -25,6 +25,7 @@ import {
   encodeVarint,
   extractProtobufImageField,
   findEmulatorGrpcTarget,
+  localPhoneNotReady,
   mapClickToDeviceCoords,
   mapCloudTapPoint,
   mapNormalizedPointToDevice,
@@ -613,6 +614,21 @@ describe("Emulator gRPC, protobuf, and local discovery parsers", () => {
 });
 
 describe("Frame decoding, throttling, tap mapping, and live stream teardown", () => {
+  it("keeps adb's two-word no permissions state whole and points it to USB access, not to unlocking the phone", () => {
+    const [blocked, offline] = parseAdbDevicesOutput(
+      [
+        "List of devices attached",
+        "R3CN123456A            no permissions (user in plugdev group; are your udev rules wrong?); see [http://developer.android.com/tools/device.html] usb:1-1 transport_id:1",
+        "R5CW123456A            offline usb:1-2 transport_id:2",
+      ].join("\n"),
+      "/usr/bin/adb",
+    );
+    assert.equal(blocked!.connected, false);
+    assert.equal(blocked!.state, "no permissions");
+    assert.equal(localPhoneNotReady(blocked!), "R3CN123456A can't be opened over USB. Give your user permission to access it and refresh.");
+    assert.equal(localPhoneNotReady(offline!), "R5CW123456A is offline. Unlock or reconnect it and refresh.");
+  });
+
   it("parses PNG and JPEG dimensions and enforces size bounds", () => {
     const png = makeMinimalPng(1080, 2400);
     assert.deepEqual(parseImageDimensions(png), { mime: "image/png", width: 1080, height: 2400 });
